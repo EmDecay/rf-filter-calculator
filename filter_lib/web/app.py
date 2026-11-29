@@ -23,6 +23,7 @@ from ..design.capacitor_policy_inputs import (
     GRADE_HELP,
     STRAY_FIELD_HELP,
     STRAY_FIELD_LABEL,
+    SUB_PF_HELP,
     TOLERANCE_FIELD_HELP,
     TOLERANCE_FIELD_LABEL,
 )
@@ -82,6 +83,7 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
     # Labels whose text error messages repeat; one definition keeps them identical.
     templates.env.globals["labels"] = {
         "allow_sub_pf": SUB_PF_OPTION_LABEL,
+        "allow_sub_pf_help": SUB_PF_HELP,
         "capacitor_grade": CAPACITOR_GRADE_LABEL,
         "capacitor_grade_choices": GRADE_CHOICES,
         "capacitor_tolerance": TOLERANCE_FIELD_LABEL,

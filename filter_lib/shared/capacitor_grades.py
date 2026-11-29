@@ -7,6 +7,12 @@ exact decimals in pF (``Fraction``) so a value at a range boundary is never misr
 
 A value the sourced table does not list has no sourced tolerance; capacitor matching then
 keeps the legacy nominal rule and labels the choice "tolerance not sourced".
+
+Below 1 pF every series chooses from the sourced fine steps (``fine_step_values_pf``), and
+no part is chosen below the smallest sourced value (``SMALLEST_SOURCED_PF``). A value
+without a sourced part varies by at least its grade's floor (``grade_floor_pf``): the
+tolerance of the row it falls in, the looser of its two neighbours between rows, the
+first row below the table and the last above it.
 """
 
 from __future__ import annotations
@@ -28,7 +34,8 @@ from .packaged_data import (
 
 GRADE_NAMES = ("standard", "tight")
 DEFAULT_GRADE = "standard"
-# The tolerance assumed, for the build simulation, for a part the sourced table does not list.
+# p: the percentage assumed for a value without a sourced part when no tolerance is entered
+# (it varies by the larger of p% and its grade floor, `grade_floor_pf`).
 ASSUMED_TOLERANCE_PCT = 5.0
 
 _LABEL = "capacitor grade data"
@@ -208,6 +215,27 @@ def made_values_pf() -> tuple[Fraction, ...]:
     return tuple(fine + e24)
 
 
+# The smallest value with a sourced part; below it no capacitor gets a part.
+SMALLEST_SOURCED_PF = _FINE_FROM
+SMALLEST_SOURCED_TEXT = f"{_number(SMALLEST_SOURCED_PF)} pF"
+# Why a capacitor below the smallest sourced value has no part (every surface, every kind).
+BELOW_SMALLEST_SOURCED_REASON = f"below the smallest sourced value ({SMALLEST_SOURCED_TEXT})"
+# The label for a part chosen from the fine steps below 1 pF, and where it names one among
+# chosen parts (build rows, SPICE comments).
+FINE_STEP_LABEL = "fine-step value"
+FINE_STEP_PARTS_TEXT = f"with a {FINE_STEP_LABEL} below 1 pF"
+
+
+def has_fine_step(values_f) -> bool:
+    """Whether any of these chosen capacitor parts (farads) is a fine step below 1 pF."""
+    return any(value < 1e-12 for value in values_f)
+
+
+def fine_step_values_pf() -> tuple[Fraction, ...]:
+    """The sourced values below 1 pF (0.5–0.9 pF), which every series uses there."""
+    return tuple(value for value in made_values_pf() if value < 1)
+
+
 def _check_rows_cover_the_series() -> None:
     for grade in GRADES.values():
         for value in made_values_pf():
@@ -234,6 +262,73 @@ def sourced_tolerance_pf(value_pf: Fraction, grade: str) -> Fraction | None:
         return None
     row = require_grade(grade).row_for(value_pf)
     return None if row is None else row.tolerance_at(value_pf)
+
+
+def floor_row(value_pf: Fraction, grade: str) -> GradeRow:
+    """The grade row whose tolerance is the floor of a ``value_pf`` capacitor.
+
+    The row that holds the value; between two rows, the looser of the two at that value;
+    below the first row, the first; above the last, the last.
+    """
+    table = require_grade(grade)
+    row = table.row_for(value_pf)
+    if row is not None:
+        return row
+    below = [row for row in table.rows if row.to_pf < value_pf]
+    above = [row for row in table.rows if row.from_pf > value_pf]
+    neighbours = ([below[-1]] if below else []) + ([above[0]] if above else [])
+    return max(neighbours, key=lambda row: row.tolerance_at(value_pf))
+
+
+def grade_floor_pf(value_pf: Fraction, grade: str) -> Fraction:
+    """The smallest ± tolerance in pF a ``value_pf`` capacitor without a sourced part can have."""
+    return floor_row(value_pf, grade).tolerance_at(value_pf)
+
+
+def _floor_spans(grade: str) -> list[tuple[str, Fraction | None, Fraction | None]]:
+    """``(tolerance, low, high)`` per joined span; the first has no low end, the last no high."""
+    spans = _tolerance_spans(grade)
+    return [
+        (tolerance, None if index == 0 else low, None if index == len(spans) - 1 else high)
+        for index, (tolerance, low, high) in enumerate(spans)
+    ]
+
+
+def floor_rule_text(grade: str) -> str:
+    """The grade's floors, for the policy: ``±0.1 pF (up to 0.9 pF), ..., ±5% (from 10 pF)``.
+
+    Between two ranges the looser of the two applies.
+    """
+
+    def where(low: Fraction | None, high: Fraction | None) -> str:
+        if low is None:
+            return f"up to {_number(high)} pF"
+        if high is None:
+            return f"from {_number(low)} pF"
+        return f"{_number(low)}–{_number(high)} pF"
+
+    return ", ".join(
+        f"{tolerance} ({where(low, high)})" for tolerance, low, high in _floor_spans(grade)
+    )
+
+
+def floor_rule_compact(grade: str) -> str:
+    """The same floors for the CSV policy, without commas or spaces.
+
+    The standard grade reads ``<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%``.
+    """
+
+    def where(low: Fraction | None, high: Fraction | None) -> str:
+        if low is None:
+            return f"<={_number(high)}pF"
+        if high is None:
+            return f">={_number(low)}pF"
+        return f"{_number(low)}-{_number(high)}pF"
+
+    return "/".join(
+        f"{where(low, high)}:{tolerance.lstrip('±').replace(' ', '')}"
+        for tolerance, low, high in _floor_spans(grade)
+    )
 
 
 def _tolerance_spans(grade: str) -> list[list]:

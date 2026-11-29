@@ -63,7 +63,8 @@ assumed 0.2 pF stray across a pair) ends closest to the target, a pair only when
 least 0.5 percentage points better. At VHF a pair of small parts can beat one larger part,
 because parts below 10 pF have tolerances in pF rather than percent; `--capacitor-grade tight`
 narrows them. Below 1 pF no part is chosen automatically; add `--allow-sub-pf` (**Allow capacitors below 1 pF** in the
-wizard and web UI) to have those chosen too. Inductors are not E-series matched; an inductor
+wizard and web UI) to have them chosen from the sourced 0.5–0.9 pF fine steps. Nothing below
+0.5 pF is sourced, so such a value never gets a part. Inductors are not E-series matched; an inductor
 suggestion is an option, not a suitability claim.
 
 Example: Need 196.73 pF (`uv run filter-calc lp bw pi 10MHz -n 5`)

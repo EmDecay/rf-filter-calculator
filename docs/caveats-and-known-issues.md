@@ -68,15 +68,20 @@ Each capacitor gets one choice, by its worst case within tolerance:
   nominal rule (the nearest single part within 1%, otherwise a pair at least 0.5 points
   closer), is labelled "tolerance not sourced" (JSON and CSV status `tolerance_not_sourced`; the
   CSV policy and the chosen-parts SPICE comment state the assumption), and in the build
-  simulation each part not in the table uses an assumed ±5% (or the override) while a listed
-  part of the same pair keeps its own tolerance; and
+  simulation each part not in the table uses the larger of its grade floor and an assumed 5%
+  (or the override) while a listed part of the same pair keeps its own tolerance;
 - below 1 pF no part is chosen automatically, unless `--allow-sub-pf` (**Allow capacitors below
-  1 pF** in the wizard and web UI) is on. The sourced table lists no E-series value below 1 pF, so
-  those choices are always "tolerance not sourced".
+  1 pF** in the wizard and web UI) is on. It chooses from the sourced fine steps 0.5–0.9 pF,
+  whatever the E-series, so those choices have a sourced tolerance; and
+- below 0.5 pF, the smallest sourced value, no part is chosen even with `--allow-sub-pf`.
 
-Without that option, a target below 1 pF keeps its calculated value, the row reads
-`Use: none (below 1 pF; see warning)`, and the build simulation and chosen-parts SPICE deck use
-the calculated value (JSON status `expert_override_required`, an exact fallback). JSON and CSV
+Without a part, a target keeps its calculated value, the row reads `Use: none (below 1 pF; see
+warning)` or `Use: none (below 0.5 pF; see warning)`, and the build simulation and chosen-parts
+SPICE deck use the calculated value (JSON status `expert_override_required` or
+`below_smallest_sourced_value`, an exact fallback). The build varies it by the larger of its
+grade floor and 5% (±0.1 pF below 1 pF on the standard grade); when that floor is at least the
+value its tolerance is unavailable, the build keeps it fixed, and a band-pass tank whose sizing
+depends on it is not a demonstrated fit. JSON and CSV
 record the rule, the grade, any override and the stray (`standard_match.policy`, CSV
 `RecommendationPolicy`) and at most one choice per capacitor. Inductors are not E-series
 matched.
@@ -113,7 +118,7 @@ loss in each resonator inductor rather than separate inductor and capacitor Q. S
 3. the fixed tolerance cases; and
 4. optional extra random tolerance cases, repeatable for the same seed.
 
-The fixed cases are nominal, all parts low, all parts high, and each part low and high alone. They show spread but do not guarantee the true worst case. Each capacitor varies by its own tolerance (its grade's, or the larger override; ±5% assumed where the tolerance is not sourced) and each inductor by `--inductor-tolerance`; without it, a chip inductor varies by its own guaranteed tolerance and a toroid winding or calculated value by 10%. The extra random cases draw each part uniformly within its tolerance; they are not a Monte Carlo yield estimate or a probability model. The percentiles in the spread table come from only these cases.
+The fixed cases are nominal, all parts low, all parts high, and each part low and high alone. They show spread but do not guarantee the true worst case. Each capacitor varies by its own tolerance (its grade's, or the larger override; where the tolerance is not sourced, the larger of its grade floor and 5% or the entered tolerance, and a value whose floor is at least the value is kept fixed, its tolerance unavailable) and each inductor by `--inductor-tolerance`; without it, a chip inductor varies by its own guaranteed tolerance and a toroid winding or calculated value by 10%. The extra random cases draw each part uniformly within its tolerance; they are not a Monte Carlo yield estimate or a probability model. The percentiles in the spread table come from only these cases.
 
 A parallel pair also gets its assumed stray (`--stray-capacitance`, default 0.2 pF) as a fixed capacitor across the pair's terminals. It is the same in every case and is never varied, so it does not change the list of cases or the random draws of the real parts; a stray of 0 adds nothing. The chosen-parts SPICE deck contains the same element, named `CSTRAY_<part>`. The build's `Parts used:` list shows the stray on each pair; when no pair carries one (every pair lost, or the stray is 0) it adds a line stating the assumed stray, because the stray decides whether a pair can win.
 

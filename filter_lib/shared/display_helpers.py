@@ -7,9 +7,23 @@ import re
 import textwrap
 from collections.abc import Callable
 
-from .capacitor_choice import assumed_tolerance_pct
-from .capacitor_grades import SERIES, require_grade, tolerance_rule_text
-from .eseries import DEFAULT_MATCH_POLICY, TOLERANCE_NOT_SOURCED, ESeriesMatch, MatchPolicy
+from .capacitor_choice import not_sourced_parts_text, policy_not_sourced_pct
+from .capacitor_grades import (
+    FINE_STEP_LABEL,
+    SERIES,
+    SMALLEST_SOURCED_TEXT,
+    floor_rule_text,
+    has_fine_step,
+    require_grade,
+    tolerance_rule_text,
+)
+from .eseries import (
+    BELOW_SMALLEST_SOURCED_STATUS,
+    DEFAULT_MATCH_POLICY,
+    TOLERANCE_NOT_SOURCED,
+    ESeriesMatch,
+    MatchPolicy,
+)
 from .formatting import format_fixed
 
 
@@ -32,12 +46,28 @@ _WARNING_WIDTH = 80
 _RULE_WIDTH = 88
 
 
-def not_sourced_note(policy: MatchPolicy) -> str:
+def not_sourced_note(match: ESeriesMatch) -> str:
     """The table note under a choice whose part values the sourced table does not list."""
     return (
         "  Tolerance not sourced (a part is not in the sourced table): chosen by nominal "
-        f"value, ±{assumed_tolerance_pct(policy):g}% assumed for it."
+        f"value; assumed {not_sourced_parts_text(match)} (the larger of its grade floor and "
+        f"{policy_not_sourced_pct(match.policy):g}%)."
     )
+
+
+def fine_step_note(
+    values_f: tuple[float, ...], unit_formatter: Callable[[float], str]
+) -> str | None:
+    """The table note naming each chosen part below 1 pF, a fine-step value; else None."""
+    fine = [unit_formatter(value) for value in values_f if has_fine_step((value,))]
+    if not fine:
+        return None
+    subject = (
+        f"{fine[0]} is a {FINE_STEP_LABEL}"
+        if len(fine) == 1
+        else (f"{' and '.join(fine)} are {FINE_STEP_LABEL}s")
+    )
+    return f"  {subject} (sourced in 0.1 pF steps below 1 pF, whatever the E-series)."
 
 
 def eseries_section_lines(
@@ -67,6 +97,15 @@ def eseries_section_lines(
     ]
 
 
+def _floor_lines(policy: MatchPolicy) -> list[str]:
+    """What a value without a sourced part varies by: its grade floor or p% of it."""
+    return _wrap_pieces(
+        "Without a sourced part a value varies by the larger of "
+        f"{policy_not_sourced_pct(policy):g}% and its grade floor:",
+        [*floor_rule_text(policy.grade).split(", "), "the looser between ranges"],
+    )
+
+
 def _policy_lines(policy: MatchPolicy) -> list[str]:
     """The grade, its tolerances, any override and the stray, wrapped for the table."""
     grade = require_grade(policy.grade).label.lower()
@@ -80,6 +119,7 @@ def _policy_lines(policy: MatchPolicy) -> list[str]:
     stray_pf = policy.stray_capacitance_f * 1e12
     return [
         *_wrap_pieces(tolerance, tolerance_rule_text(policy.grade).split(", ")),
+        *_floor_lines(policy),
         f"Stray: {stray_pf:g} pF across the second part of a pair (an assumption).",
     ]
 
@@ -110,24 +150,30 @@ def format_eseries_match(match: ESeriesMatch, unit_formatter: Callable[[float], 
     Returns:
         List of indented lines: the chosen option, then any reference or warning lines
     """
-    single = f"{unit_formatter(match.single_value)} ({_signed_error_pct(match.single_error_pct)}%)"
-    nearest = (
-        f"{unit_formatter(match.nearest_value)} ({_signed_error_pct(match.nearest_error_pct)}%)"
+    nearest_error = (
+        "error too large to state"
+        if match.nearest_error_pct is None
+        else f"{_signed_error_pct(match.nearest_error_pct)}%"
     )
-    notes = (
-        textwrap.wrap(
-            not_sourced_note(match.policy),
-            width=_WARNING_WIDTH,
-            subsequent_indent="    ",
+    nearest = f"{unit_formatter(match.nearest_value)} ({nearest_error})"
+    notes = [
+        line
+        for note in (
+            not_sourced_note(match) if match.status == TOLERANCE_NOT_SOURCED else None,
+            fine_step_note(match.selected_components or (), unit_formatter),
         )
-        if match.status == TOLERANCE_NOT_SOURCED
-        else []
-    )
+        if note is not None
+        for line in wrap_keeping_units(note, _WARNING_WIDTH, subsequent_indent="    ")
+    ]
 
     if match.selected_value is None:
-        floor_pf = match.policy.minimum_capacitance_f * 1e12
+        floor = (
+            SMALLEST_SOURCED_TEXT
+            if match.status == BELOW_SMALLEST_SOURCED_STATUS
+            else f"{match.policy.minimum_capacitance_f * 1e12:g} pF"
+        )
         lines = [
-            f"{_USE_LABEL}none (below {floor_pf:g} pF; see warning)",
+            f"{_USE_LABEL}none (below {floor}; see warning)",
             f"{_NEAREST_LABEL}{nearest}, for reference only",
         ]
         for warning in match.warnings:
@@ -150,6 +196,7 @@ def format_eseries_match(match: ESeriesMatch, unit_formatter: Callable[[float], 
             f"({_signed_error_pct(match.parallel_error_pct)}%)"
         )
         return [f"{_USE_LABEL}{pair}", f"{_NEAREST_LABEL}{nearest}", *notes]
+    single = f"{unit_formatter(match.single_value)} ({_signed_error_pct(match.single_error_pct)}%)"
     return [f"{_USE_LABEL}{single}", *notes]
 
 

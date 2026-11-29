@@ -223,9 +223,9 @@ def test_the_table_and_json_report_the_same_tuning(monkeypatch, capsys):
     nominal = cp1["trimmer"]["nominal_setting"]
     knob, effective = nominal["setting_f"] * 1e12, nominal["effective_capacitance_f"] * 1e12
     assert (
-        f"trimmer BFC280820508 set to {knob:.2f} pF ({effective:.2f} pF effective at 145.974 MHz)"
+        f"trimmer BFC280824508 set to {knob:.2f} pF ({effective:.2f} pF effective at 145.974 MHz)"
     ) in table
-    assert cp1["trimmer"]["series_inductance_basis"] == "bound_from_minimum_srf"
+    assert cp1["trimmer"]["series_inductance_basis"] == "assumed"
 
 
 def test_a_cancel_between_a_case_s_two_measurements_returns_no_partial_case(monkeypatch):
@@ -286,6 +286,7 @@ def test_a_knob_that_reaches_its_series_resonance_is_tuned_on_its_capacitive_sid
         trimmer=trimmer,
         fixed_parts_f=(),
         fixed_tolerances_f=(),
+        fixed_tolerance_fractions=(),
         stray_f=0.0,
         series_inductance_h=inductance,
         series_inductance_assumed=False,

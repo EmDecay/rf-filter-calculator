@@ -12,6 +12,7 @@ from ..shared.eseries import (
     CAPACITOR_GRADE_LABEL,
     CAPACITOR_TOLERANCE_LABEL,
     DEFAULT_STRAY_CAPACITANCE_F,
+    SUB_PF_OPTION_HELP,
     require_capacitor_tolerance_pct,
 )
 from ..shared.parsing import parse_stray_capacitance
@@ -25,9 +26,11 @@ GRADE_HELP = (
 TOLERANCE_FIELD_LABEL = f"{CAPACITOR_TOLERANCE_LABEL} (±%)"
 TOLERANCE_FIELD_HELP = (
     "Blank = the grade's tolerance. A value can only loosen it: each capacitor uses the "
-    "larger of the two. A value the sourced table does not list uses it instead of the "
-    "assumed 5%."
+    "larger of the two. A value without a sourced part uses the larger of it (instead of "
+    "the assumed 5%) and the grade's floor."
 )
+# "Allow capacitors below 1 pF" (``SUB_PF_OPTION_LABEL``); the CLI help says the same.
+SUB_PF_HELP = f"{SUB_PF_OPTION_HELP}. Needs E12, E24, or E96."
 STRAY_FIELD_LABEL = "Stray capacitance per extra part"
 STRAY_FIELD_HELP = (
     "Assumed layout capacitance across the second part of a parallel pair, e.g. 0.2pF; "
@@ -61,6 +64,7 @@ __all__ = [
     "GRADE_HELP",
     "STRAY_FIELD_HELP",
     "STRAY_FIELD_LABEL",
+    "SUB_PF_HELP",
     "TOLERANCE_FIELD_HELP",
     "TOLERANCE_FIELD_LABEL",
     "parse_stray_field",

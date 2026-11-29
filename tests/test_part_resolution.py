@@ -657,6 +657,8 @@ def test_a_cancelled_build_is_a_cancelled_design():
 SELECTORS = {
     "match_component": set(),
     "choose_capacitor": {"shared/eseries.py"},
+    "with_fallback_tolerance": {"shared/eseries.py"},
+    "capacitor_candidates": {"shared/capacitor_choice.py"},
     "best_pair": {"shared/capacitor_choice.py", "shared/tank_trimmers.py"},
     "find_core_candidates": {"shared/toroid_selection.py"},
     "recommend_cores": set(),

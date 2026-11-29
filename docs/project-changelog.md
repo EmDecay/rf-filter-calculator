@@ -67,6 +67,37 @@ compatibility aliases.
   pF tolerance instead of 5%). Calculated values, toroid suggestions, response checks and the
   exact SPICE deck are unchanged.
 
+### Small capacitors: fine steps, a 0.5 pF limit and tolerance floors
+
+- **Changed: capacitors below 1 pF.** With `--allow-sub-pf` (**Allow capacitors below 1 pF**)
+  every E-series now chooses from the sourced fine steps 0.5–0.9 pF below 1 pF, as singles and
+  as pair members, so those choices have a sourced tolerance (the 5 GHz low-pass's 636.62 fF
+  gets 0.6 pF ±0.1 pF instead of an unsourced 75 fF ∥ 560 fF). The table labels such a part a
+  "fine-step value". E96 1.52 pF gets 0.50 ∥ 1.02 pF, still "tolerance not sourced" because
+  1.02 pF is not made.
+- **Changed: no part below 0.5 pF.** Below the smallest sourced value no capacitor gets a part,
+  even with `--allow-sub-pf`: status `below_smallest_sourced_value`, `Use: none (below 0.5 pF;
+  see warning)`, and a warning naming "below the smallest sourced value (0.5 pF)".
+- **Changed: tolerance of a value without a sourced part.** A part the table does not list, and
+  a calculated value used without a part (in the build simulation and the band-pass tank
+  sizing), now varies by the larger of its grade floor (the grade's tolerance for its value
+  range: ±0.1, ±0.25 and ±0.5 pF below 10 pF on the standard grade, the looser between ranges)
+  and 5% or the entered `--capacitor-tolerance`; an explicit 0 is the floor alone. An E96
+  1.02 pF part is ±0.25 pF, not ±0.051 pF. Four HF baseline builds change by this (kind g).
+- **Added: tolerance unavailable.** When the floor is at least the value (a calculated 0.0013 pF
+  coupler against ±0.1 pF), the capacitor's warning says so, the build keeps it fixed in every
+  tolerance case (JSON `circuit_elements[].fixed_reason`) instead of failing, and a tank whose
+  need holds it fixed is "Not a demonstrated fit" (JSON `need_basis: "not_demonstrated"`,
+  `held_fixed`, `fits: false` and each split's `fit: "not_demonstrated"`; CSV `TrimmerFit`). A
+  tank capacitor below 0.5 pF gets no trimmer either (JSON `reason_none`). No simulated element
+  varies by its whole value or more, even at a tolerance just below 100%.
+- JSON `standard_match` gains each part's `tolerance_farads`, `fallback_tolerance_farads` and
+  `tolerance_unavailable`; `policy` gains `grade_floors` and `smallest_sourced_capacitance_f`
+  (`assumed_tolerance_pct_when_not_sourced` keeps its name and meaning). The CSV policy gains
+  `not-sourced-floor=` and states `minimum-cap=0.5pF` with sub-pF parts allowed (it said
+  `disabled`). The table's E-series section states the floors; the not-sourced note and the
+  chosen-parts SPICE comment state each part's assumed tolerance (`±0.5 pF`, not `5%`).
+
 ### Python API (breaking)
 
 - `DesignRequest` is the one carrier of the part policy and build settings: it gains

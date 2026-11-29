@@ -345,9 +345,10 @@ def test_a_value_too_low_to_couple_the_ports_turns_the_search_upward():
 @pytest.mark.parametrize(
     ("argv", "advised"),
     [
-        # With parts below 1 pF allowed, 30 nH gets each coupler a pair of 0.51 pF parts and
-        # 31 nH a 1 pF part: the value above the estimate is tried before going down.
-        (("-f", "146MHz", "-b", "5.84MHz", "-n", "3", "-r", "0.5", "--allow-sub-pf"), "31nH"),
+        # With parts below 1 pF allowed, 30 and 31 nH (the values either side of the 30.7 nH
+        # estimate) leave each coupler a 0.9 pF fine step, which scores better than 1 pF
+        # (±0.1 against ±0.25 pF); the search then goes down and 28 nH gets 1.1 pF parts.
+        (("-f", "146MHz", "-b", "5.84MHz", "-n", "3", "-r", "0.5", "--allow-sub-pf"), "28nH"),
         # 17 nH is too low to couple 1350 ohm ports, and the failure names about 24.71 nH:
         # the search jumps there instead of spending its trials one value at a time.
         (("-f", "140MHz", "-b", "4.2MHz", "-n", "3", "-r", "0.5", "-z", "1350"), "25nH"),

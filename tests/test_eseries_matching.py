@@ -15,6 +15,7 @@ from fractions import Fraction
 import pytest
 
 from filter_lib.shared.eseries import (
+    BELOW_SMALLEST_SOURCED_STATUS,
     DEFAULT_MATCH_POLICY,
     E_SERIES,
     LEGACY_SINGLE_WITHIN_PCT,
@@ -24,6 +25,7 @@ from filter_lib.shared.eseries import (
     find_parallel_combo,
     match_component,
 )
+from tests.capacitor_interval_oracle import best_choice
 
 PF = 1e-12
 NF = 1e-9
@@ -576,7 +578,7 @@ class TestRecommendationPolicy:
         assert match.selected_components == (PF,)
         assert match.warnings == ()
 
-    @pytest.mark.parametrize("target", [math.nextafter(PF, 0), 0.62 * PF, 5e-324])
+    @pytest.mark.parametrize("target", [math.nextafter(PF, 0), 0.62 * PF, 0.5 * PF])
     def test_capacitance_below_one_picofarad_requires_expert_override(self, target):
         match = match_component(target, "E24", parallel_mode="additive")
 
@@ -599,29 +601,47 @@ class TestRecommendationPolicy:
         assert match.recommended_kind == "single"
         assert match.selected_value == pytest.approx(0.62 * PF, rel=1e-12, abs=0)
 
+    @pytest.mark.parametrize("target", [math.nextafter(0.5 * PF, 0), 0.0899 * PF, 5e-324])
+    def test_capacitance_below_half_a_picofarad_never_gets_a_part(self, target):
+        for policy in (DEFAULT_MATCH_POLICY, MatchPolicy(allow_sub_pf=True)):
+            match = match_component(target, "E24", parallel_mode="additive", policy=policy)
+
+            assert match.status == BELOW_SMALLEST_SOURCED_STATUS
+            assert match.recommendation_reason == "target_below_smallest_sourced_value"
+            assert match.selected_components is None and match.best_value == target
+            assert match.warnings[0] == (
+                "No part is chosen: the calculated value is below the smallest sourced value "
+                '(0.5 pF), even with "Allow capacitors below 1 pF". Choose one manually.'
+            )
+            # The reference is the smallest sourced part; its error is left out when it is too
+            # large for a float (a subnormal target), never replaced by an unsourced value.
+            assert match.nearest_value == 0.5 * PF
+            assert (match.nearest_error_pct is None) is (target == 5e-324)
+
     def test_default_floor_excludes_sub_pf_parts_from_pairs(self):
-        """1.37 pF = 0.62 pF + 0.75 pF, but every pair of >= 1 pF parts sums to >= 2 pF."""
+        """1.37 pF: every pair of >= 1 pF parts sums to >= 2 pF, so no pair without the switch."""
         default = match_component(1.37 * PF, "E24", parallel_mode="additive")
         assert default.recommended_kind == "single"
         assert default.selected_value == pytest.approx(1.3 * PF, rel=1e-12, abs=0)
         assert default.recommendation_reason == "single_worst_case_is_best"
 
-        # The series makes no sub-pF E24 value, so the pair keeps the nominal rule.
+        # With it, pairs of fine steps (0.5 + 0.9 pF) compete; 1.3 pF still scores best.
         expert = match_component(
             1.37 * PF, "E24", parallel_mode="additive", policy=MatchPolicy(allow_sub_pf=True)
         )
-        assert expert.recommended_kind == "parallel"
-        assert expert.parallel == pytest.approx((0.62 * PF, 0.75 * PF), rel=1e-12, abs=0)
-        assert expert.status == TOLERANCE_NOT_SOURCED
+        expected, _score = best_choice(Fraction("1.37"), allow_sub_pf=True)
+        assert expected == (Fraction("1.3"),)
+        assert expert.selected_components == (1.3e-12,)
+        assert expert.status == "recommended"
 
-    def test_expert_override_selects_a_sub_pf_single_part(self):
+    def test_expert_override_selects_a_sourced_fine_step(self):
         match = match_component(
             0.62 * PF, "E24", parallel_mode="additive", policy=MatchPolicy(allow_sub_pf=True)
         )
 
-        assert match.status == TOLERANCE_NOT_SOURCED
+        assert match.status == "recommended" and match.tolerance_sourced is True
         assert match.recommended_kind == "single"
-        assert match.selected_value == pytest.approx(0.62 * PF, rel=1e-12, abs=0)
+        assert match.selected_components == (0.6e-12,)
 
     def test_pair_search_skips_overflowing_candidates_at_float_maximum(self):
         match = match_component(sys.float_info.max, "E24", parallel_mode="additive")
@@ -638,8 +658,9 @@ class TestRecommendationPolicy:
             "worst-case;grade=standard;"
             "grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;"
             "part-tolerance=larger-of-grade-and-override;tolerance-override=none;"
-            "not-sourced-tolerance=5%(assumed);stray=0.2pF(assumed);"
-            "parallel-improvement>=0.5pp;minimum-cap=1pF"
+            "not-sourced-tolerance=5%(assumed);"
+            "not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;"
+            "stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF"
         )
         expert = MatchPolicy(
             min_parallel_improvement_pct_points=0,
@@ -653,7 +674,9 @@ class TestRecommendationPolicy:
             "grade-tolerance=0.5-0.9pF:0.05pF/1-5pF:0.1pF/5.1-9.9pF:0.25pF/10-910pF:2%/1000-10000pF:5%;"
             "part-tolerance=larger-of-grade-and-override;"
             "tolerance-override=3%;not-sourced-tolerance=3%(assumed);"
-            "stray=0pF(assumed);parallel-improvement>=0pp;minimum-cap=disabled"
+            "not-sourced-floor=<=0.9pF:0.05pF/1-5pF:0.1pF/5.1-9.9pF:0.25pF/10-910pF:2%/"
+            ">=1000pF:5%;"
+            "stray=0pF(assumed);parallel-improvement>=0pp;minimum-cap=0.5pF"
         )
         assert expert.as_dict() == {
             "rule": "worst_case_interval",
@@ -663,6 +686,9 @@ class TestRecommendationPolicy:
             "(5.1–9.9 pF), ±2% (10–910 pF), ±5% (1000–10000 pF)",
             "tolerance_override_pct": 3,
             "assumed_tolerance_pct_when_not_sourced": 3,
+            "grade_floors": "±0.05 pF (up to 0.9 pF), ±0.1 pF (1–5 pF), ±0.25 pF "
+            "(5.1–9.9 pF), ±2% (10–910 pF), ±5% (from 1000 pF)",
+            "smallest_sourced_capacitance_f": 5e-13,
             "stray_capacitance_f": 0,
             "stray_capacitance_basis": "assumption",
             "min_parallel_improvement_pct_points": 0,

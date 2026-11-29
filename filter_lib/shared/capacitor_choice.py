@@ -15,22 +15,37 @@ larger of the override percentage and the sourced tolerance (an override can onl
 loosen a guarantee). A part whose tolerance is not smaller than its value is not
 eligible. When the nominal rule's choice uses a part the sourced table does not list, that
 choice is kept with status ``tolerance_not_sourced`` and an assumed tolerance.
+
+Below 1 pF both rules choose from the sourced fine steps, whatever the series
+(``eseries.capacitor_candidates``). A value without a sourced part (a part the table does not
+list, or a calculated value used without a part) varies by the larger of its grade floor
+(``capacitor_grades.grade_floor_pf``) and p% of it, where p is the override or 5%; an
+explicit 0 is the floor alone. Its tolerance is unavailable when that floor is at least
+the value. No chosen part can be unavailable (every part is at least 0.5 pF and every
+floor below 5.1 pF is at most 0.25 pF), so only a calculated value used without a part is.
 """
 
 from __future__ import annotations
 
+import math
 from bisect import bisect_left, bisect_right
 from dataclasses import replace
 from fractions import Fraction
 from functools import cache
 
-from .capacitor_grades import ASSUMED_TOLERANCE_PCT, is_made, made_values_pf, sourced_tolerance_pf
+from .capacitor_grades import (
+    ASSUMED_TOLERANCE_PCT,
+    floor_row,
+    grade_floor_pf,
+    is_made,
+    sourced_tolerance_pf,
+)
 from .eseries import (
-    _SERIES_HUNDREDTHS,
     TOLERANCE_NOT_SOURCED,
     ESeriesMatch,
     MatchPolicy,
     _error_pct,
+    capacitor_candidates,
 )
 
 _PF_PER_F = Fraction(10) ** 12
@@ -51,20 +66,30 @@ def _farads(value_pf: Fraction) -> float:
     return float(value_pf / _PF_PER_F)
 
 
+_BELOW_ONE = math.nextafter(1.0, 0.0)
+
+
+def tolerance_fraction(tolerance_pf: Fraction, value_pf: Fraction) -> float:
+    """A tolerance below its value as a fraction of it, rounded but never to 1."""
+    return min(float(tolerance_pf / value_pf), _BELOW_ONE)
+
+
+# The decades (farads) that hold the sourced table, 0.5 pF to 10 nF.
+_TABLE_DECADES = range(-13, -7)
+
+
 @cache
 def _series_values_pf(series: str) -> tuple[Fraction, ...]:
-    """The values of ``series`` that the sourced table lists, ascending, in pF."""
-    hundredths = set(_SERIES_HUNDREDTHS[series])
-    values = []
-    for value in made_values_pf():
-        mantissa = value
-        while mantissa >= 10:
-            mantissa /= 10
-        while mantissa < 1:
-            mantissa *= 10
-        if (mantissa * 100).denominator == 1 and int(mantissa * 100) in hundredths:
-            values.append(value)
-    return tuple(values)
+    """The capacitor values of ``series`` that the sourced table lists, ascending, in pF.
+
+    The same list the nominal rule chooses from (``capacitor_candidates``: the series from
+    1 pF up, the fine steps below it), less the values the table does not list.
+    """
+    values = (
+        Fraction(count, 100) * Fraction(10) ** (decade + 12)
+        for _value, (count, decade) in capacitor_candidates(series, _TABLE_DECADES)
+    )
+    return tuple(value for value in values if is_made(value))
 
 
 def part_tolerance_pf(value_pf: Fraction, policy: MatchPolicy) -> Fraction | None:
@@ -75,10 +100,92 @@ def part_tolerance_pf(value_pf: Fraction, policy: MatchPolicy) -> Fraction | Non
     return max(_exact(policy.tolerance_override_pct) * value_pf / 100, sourced)
 
 
-def assumed_tolerance_pct(policy: MatchPolicy) -> float:
-    """The tolerance assumed for a part the sourced table does not list: the override, or 5%."""
+def policy_not_sourced_pct(policy: MatchPolicy) -> float:
+    """The policy's percentage p for values without a sourced part: the override, or 5%.
+
+    For policy displays only: a value's own tolerance also has its grade floor
+    (``unsourced_tolerance_pf``).
+    """
     override = policy.tolerance_override_pct
     return override if override is not None else ASSUMED_TOLERANCE_PCT
+
+
+def unsourced_tolerance_pf(value_pf: Fraction, policy: MatchPolicy) -> Fraction:
+    """The ± pF of a value without a sourced part: its grade floor or p% of it, the larger."""
+    pct = _exact(policy_not_sourced_pct(policy))
+    return max(grade_floor_pf(value_pf, policy.grade), value_pf * pct / 100)
+
+
+def capacitor_tolerance_pf(value_pf: Fraction, policy: MatchPolicy) -> Fraction:
+    """The ± tolerance in pF of one capacitor of ``value_pf``: the rule for every part.
+
+    A part the sourced table lists has the larger of the override and its sourced
+    tolerance; any other value the larger of its grade floor and p% of it.
+    """
+    sourced = part_tolerance_pf(value_pf, policy)
+    return unsourced_tolerance_pf(value_pf, policy) if sourced is None else sourced
+
+
+def unsourced_tolerance_text(value_f: float, policy: MatchPolicy) -> str:
+    """``±0.25 pF`` or ``±5%``: the tolerance assumed for a value without a sourced part.
+
+    The percentage p when it decides, else the grade floor as its row states it.
+    """
+    value = part_pf(value_f)
+    pct = _exact(policy_not_sourced_pct(policy))
+    row = floor_row(value, policy.grade)
+    if value * pct / 100 >= row.tolerance_at(value):
+        return f"±{float(pct):g}%"
+    return row.describe()
+
+
+def not_sourced_parts_text(match: ESeriesMatch) -> str:
+    """The tolerance assumed for each part of ``match`` the sourced table does not list.
+
+    ``±0.25 pF`` for a single part; ``31.60 pF ±5%`` for each such member of a pair.
+    """
+    from .formatting import format_capacitance
+
+    selected = match.selected_components or ()
+    if len(selected) == 1:
+        return unsourced_tolerance_text(selected[0], match.policy)
+    return ", ".join(
+        f"{format_capacitance(value)} {unsourced_tolerance_text(value, match.policy)}"
+        for value in selected
+        if not is_made(part_pf(value))
+    )
+
+
+def tolerance_unavailable_reason(floor_pf: Fraction) -> str:
+    """Why a value has no tolerance: its floor is not smaller than it (build and tank texts)."""
+    return (
+        f"tolerance unavailable: its grade floor (±{float(floor_pf):g} pF) is not smaller than "
+        "its value"
+    )
+
+
+def with_fallback_tolerance(nominal: ESeriesMatch, policy: MatchPolicy) -> ESeriesMatch:
+    """A capacitor with no part: the tolerance its calculated value varies by, if any.
+
+    When the floor is at least the value, the match carries the reason (the one text the
+    build and the tank sizing name) and a warning built from it.
+    """
+    value = _exact(nominal.target) * _PF_PER_F
+    tolerance = unsourced_tolerance_pf(value, policy)
+    # Compared exactly first: a subnormal value's ratio would overflow a float.
+    fraction = tolerance_fraction(tolerance, value) if tolerance < value else 1.0
+    if fraction < 1.0:
+        return replace(
+            nominal, fallback_tolerance_f=_farads(tolerance), fallback_tolerance_fraction=fraction
+        )
+    reason = tolerance_unavailable_reason(grade_floor_pf(value, policy.grade))
+    warning = (
+        f"{reason[0].upper()}{reason[1:]}, so a build keeps it at its calculated value in every "
+        "tolerance case and a tank fit that depends on it is not demonstrated."
+    )
+    return replace(
+        nominal, tolerance_unavailable_reason=reason, warnings=(*nominal.warnings, warning)
+    )
 
 
 def _candidates(policy: MatchPolicy, series: str) -> list[tuple[Fraction, Fraction]]:
@@ -98,19 +205,14 @@ def _not_sourced(nominal: ESeriesMatch, policy: MatchPolicy) -> ESeriesMatch:
     """Keep the nominal choice; each part gets its own tolerance.
 
     A part the table lists keeps its sourced tolerance (with the override floor); only a
-    part the table does not list gets the assumed tolerance.
+    part the table does not list gets the assumed one, its grade floor or p% of it.
     """
-    assumed = assumed_tolerance_pct(policy) / 100.0
     tolerances, fractions = [], []
     for value in nominal.selected_components or ():
         exact = part_pf(value)
-        sourced = part_tolerance_pf(exact, policy)
-        if sourced is None:
-            tolerances.append(value * assumed)
-            fractions.append(assumed)
-        else:
-            tolerances.append(_farads(sourced))
-            fractions.append(float(sourced / exact))
+        tolerance = capacitor_tolerance_pf(exact, policy)
+        tolerances.append(_farads(tolerance))
+        fractions.append(tolerance_fraction(tolerance, exact))
     return replace(
         nominal,
         status=TOLERANCE_NOT_SOURCED,
@@ -170,7 +272,10 @@ def choose_capacitor(
                 recommendation_reason="parallel_worst_case_materially_better",
                 raw_parallel_improvement_pct_points=improvement,
                 part_tolerances_f=(_farads(low_tol), _farads(high_tol)),
-                part_tolerance_fractions=(float(low_tol / low), float(high_tol / high)),
+                part_tolerance_fractions=(
+                    tolerance_fraction(low_tol, low),
+                    tolerance_fraction(high_tol, high),
+                ),
                 worst_case_error_f=_farads(pair_score),
                 **common,
             )
@@ -188,7 +293,7 @@ def choose_capacitor(
         ),
         raw_parallel_improvement_pct_points=improvement,
         part_tolerances_f=(_farads(single_tolerance),),
-        part_tolerance_fractions=(float(single_tolerance / single_value),),
+        part_tolerance_fractions=(tolerance_fraction(single_tolerance, single_value),),
         worst_case_error_f=_farads(single_score),
         **common,
     )

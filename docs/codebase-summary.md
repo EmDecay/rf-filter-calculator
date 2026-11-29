@@ -132,9 +132,14 @@ interval (nominal ± tolerance, plus the assumed stray for a pair) ends closest 
 a pair only when it is at least 0.5 percentage points better. Tolerances come from the sourced
 grade table (`shared/capacitor_grades.py`, `capacitor_grade_data.json`); a value the table
 does not list keeps the nominal rule (single within 1%, else a pair) and is marked
-`tolerance_not_sourced`. Below 1 pF no part is chosen unless `DesignRequest.allow_sub_pf`
-(`--allow-sub-pf`, wizard/web **Allow capacitors below 1 pF**) is set; the warning names that
-option.
+`tolerance_not_sourced`. Both rules choose from `eseries.capacitor_candidates`: the series from
+1 pF up and the sourced fine steps 0.5–0.9 pF below it. Below 1 pF no part is chosen unless
+`DesignRequest.allow_sub_pf` (`--allow-sub-pf`, wizard/web **Allow capacitors below 1 pF**) is
+set; the warning names that option. Below 0.5 pF no part is chosen at all
+(`below_smallest_sourced_value`). A value without a sourced part varies by the larger of its
+grade floor and the assumed percentage (`capacitor_choice.capacitor_tolerance_pf`); when the
+floor is at least the value its tolerance is unavailable (`ESeriesMatch.tolerance_unavailable`)
+and the build holds it fixed.
 
 Inductors are not E-series matched. Each inductor gets inductor suggestions
 (`shared/inductor_suggestion.py`): one record for every kind, listed in the fixed order

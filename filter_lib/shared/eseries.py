@@ -4,6 +4,7 @@ Reference: IEC 60063 (Preferred number series for resistors and capacitors)
 """
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from decimal import Decimal
 from fractions import Fraction
@@ -92,8 +93,8 @@ CAPACITOR_TOLERANCE_RANGE_MESSAGE = (
 CAPACITOR_TOLERANCE_HELP = (
     "Capacitor tolerance in ± percent, 0 to under 100. Each standard capacitor uses the "
     "larger of this and its grade's tolerance, so it can only loosen the grade; a value "
-    "the sourced table does not list uses it instead of the assumed 5% (default: the grade's "
-    "tolerance)"
+    "without a sourced part uses the larger of this (instead of the assumed 5%) and its "
+    "grade's floor (default: the grade's tolerance)"
 )
 STRAY_CAPACITANCE_HELP = (
     "Assumed layout capacitance across the second part of a parallel pair, e.g. 0.2pF; "
@@ -146,8 +147,8 @@ class MatchPolicy:
 
     def as_dict(self) -> dict[str, object]:
         """JSON-safe policy fields for machine-readable exports."""
-        from .capacitor_choice import assumed_tolerance_pct
-        from .capacitor_grades import SERIES, tolerance_rule_text
+        from .capacitor_choice import policy_not_sourced_pct
+        from .capacitor_grades import SERIES, floor_rule_text, tolerance_rule_text
 
         return {
             "rule": "worst_case_interval",
@@ -155,7 +156,10 @@ class MatchPolicy:
             "capacitor_grade": self.grade,
             "grade_tolerances": tolerance_rule_text(self.grade),
             "tolerance_override_pct": self.tolerance_override_pct,
-            "assumed_tolerance_pct_when_not_sourced": assumed_tolerance_pct(self),
+            # p: a value without a sourced part varies by the larger of its floor and p%.
+            "assumed_tolerance_pct_when_not_sourced": policy_not_sourced_pct(self),
+            "grade_floors": floor_rule_text(self.grade),
+            "smallest_sourced_capacitance_f": smallest_sourced_capacitance_f(),
             "stray_capacitance_f": self.stray_capacitance_f,
             "stray_capacitance_basis": "assumption",
             "min_parallel_improvement_pct_points": self.min_parallel_improvement_pct_points,
@@ -165,24 +169,32 @@ class MatchPolicy:
 
     def summary(self) -> str:
         """Compact, deterministic policy description for CSV output."""
-        floor_pf = self.minimum_capacitance_f * 1e12
-        floor = "disabled" if self.allow_sub_pf else f"{floor_pf:g}pF"
+        from .capacitor_choice import policy_not_sourced_pct
+        from .capacitor_grades import (
+            SMALLEST_SOURCED_PF,
+            floor_rule_compact,
+            tolerance_rule_compact,
+        )
+
+        # With sub-pF parts allowed the smallest part is the smallest sourced value.
+        floor_pf = (
+            float(SMALLEST_SOURCED_PF) if self.allow_sub_pf else self.minimum_capacitance_f * 1e12
+        )
         override = (
             "none" if self.tolerance_override_pct is None else f"{self.tolerance_override_pct:g}%"
         )
-        from .capacitor_choice import assumed_tolerance_pct
-        from .capacitor_grades import tolerance_rule_compact
-
-        # Each part uses the larger of the override and its grade's tolerance.
+        # Each sourced part uses the larger of the override and its grade's tolerance; a
+        # value without one the larger of its grade floor and the not-sourced percentage.
         return (
             f"worst-case;grade={self.grade};"
             f"grade-tolerance={tolerance_rule_compact(self.grade)};"
             "part-tolerance=larger-of-grade-and-override;"
             f"tolerance-override={override};"
-            f"not-sourced-tolerance={assumed_tolerance_pct(self):g}%(assumed);"
+            f"not-sourced-tolerance={policy_not_sourced_pct(self):g}%(assumed);"
+            f"not-sourced-floor={floor_rule_compact(self.grade)};"
             f"stray={self.stray_capacitance_f * 1e12:g}pF(assumed);"
             f"parallel-improvement>={self.min_parallel_improvement_pct_points:g}pp;"
-            f"minimum-cap={floor}"
+            f"minimum-cap={floor_pf:g}pF"
         )
 
 
@@ -201,6 +213,35 @@ def sub_pf_warning(floor_pf: float) -> str:
         f"Below {floor_pf:g} pF no part is chosen automatically. Choose one manually, "
         f'or turn on "{SUB_PF_OPTION_LABEL}" ({SUB_PF_CLI_FLAG}).'
     )
+
+
+# The help for that switch, shared by the CLI, the wizard and the web form.
+SUB_PF_OPTION_HELP = (
+    "Also choose capacitors below 1 pF, from the sourced fine-step values 0.5–0.9 pF "
+    "(whatever the E-series); below 0.5 pF no part is ever chosen. When off, no part is "
+    "chosen below 1 pF and you choose one manually"
+)
+
+
+def below_smallest_sourced_warning() -> str:
+    """Warning for a capacitor target below the smallest sourced value (no part, ever)."""
+    from .capacitor_grades import BELOW_SMALLEST_SOURCED_REASON
+
+    return (
+        f"No part is chosen: the calculated value is {BELOW_SMALLEST_SOURCED_REASON}, even "
+        f'with "{SUB_PF_OPTION_LABEL}". Choose one manually.'
+    )
+
+
+# Status of a capacitor whose target is below the smallest sourced value: no part.
+BELOW_SMALLEST_SOURCED_STATUS = "below_smallest_sourced_value"
+
+
+def smallest_sourced_capacitance_f() -> float:
+    """The smallest sourced capacitor value in farads (0.5 pF), correctly rounded."""
+    from .capacitor_grades import SMALLEST_SOURCED_PF
+
+    return float(SMALLEST_SOURCED_PF / 10**12)
 
 
 # The largest value ratio of a parallel pair's two parts.
@@ -222,7 +263,10 @@ class ESeriesMatch:
     ``part_tolerance_fractions`` the same as a fraction of the part, exactly rounded),
     ``tolerance_sourced`` whether those come from the sourced grade table, and
     ``worst_case_error_f`` the chosen option's score (its larger interval endpoint
-    error), which only the worst-case rule sets.
+    error), which only the worst-case rule sets. A capacitor with no part has
+    ``fallback_tolerance_f`` (and ``fallback_tolerance_fraction``): the ± tolerance its
+    calculated value varies by in a build, or ``tolerance_unavailable_reason`` when its grade
+    floor is at least the value, and a build then holds it at that value.
     """
 
     target: float  # Original target value
@@ -243,11 +287,19 @@ class ESeriesMatch:
     part_tolerance_fractions: tuple[float, ...] | None = None
     tolerance_sourced: bool | None = None
     worst_case_error_f: float | None = None
+    fallback_tolerance_f: float | None = None
+    fallback_tolerance_fraction: float | None = None
+    tolerance_unavailable_reason: str | None = None
 
     def __post_init__(self) -> None:
         if self.nearest_value is None:
             self.nearest_value = self.single_value
             self.nearest_error_pct = self.single_error_pct
+
+    @property
+    def tolerance_unavailable(self) -> bool:
+        """Whether no tolerance can be given (the floor is at least the value): held fixed."""
+        return self.tolerance_unavailable_reason is not None
 
     @property
     def prefers_parallel(self) -> bool:
@@ -350,22 +402,60 @@ def find_closest_single(target: float, series: str = "E24") -> tuple[float, floa
     return best_value, _error_pct(best_value, target)
 
 
-def _closest_single_part(target: float, series: str) -> tuple[float, tuple[int, int]]:
+# A preferred value and its exact ``(hundredths, decade)`` identity.
+_Part = tuple[float, tuple[int, int]]
+_PartsFor = Callable[[str, range], list[_Part]]
+
+
+def _series_parts(series: str, decades: range) -> list[_Part]:
+    """Every finite value of ``series`` in ``decades``, ascending."""
+    return [
+        (candidate, (count, decade))
+        for decade in decades
+        for value, count in zip(E_SERIES[series], _SERIES_HUNDREDTHS[series])
+        if (candidate := _finite_candidate(value, decade)) is not None
+    ]
+
+
+# Capacitor values are in farads, so this decade holds 1 pF to 9.x pF.
+_ONE_PF_DECADE = -12
+
+
+def capacitor_candidates(series: str, decades: range) -> list[_Part]:
+    """The capacitor values (farads) capacitor selection may use in ``decades``, ascending.
+
+    The ``series`` values from 1 pF up and, below 1 pF, the sourced fine steps
+    (``capacitor_grades.fine_step_values_pf``, 0.5–0.9 pF) whatever the series; nothing
+    below them. The nominal rule and the worst-case rule both choose from this list.
+    """
+    from .capacitor_grades import fine_step_values_pf
+
+    parts: list[_Part] = []
+    for decade in decades:
+        if decade >= _ONE_PF_DECADE:
+            parts += _series_parts(series, range(decade, decade + 1))
+        elif decade == _ONE_PF_DECADE - 1:
+            for value_pf in fine_step_values_pf():
+                # 0.1 pF to under 1 pF: hundredths of 10**-13 F (0.5 pF is 500).
+                count = value_pf * 1000
+                assert count.denominator == 1 and 100 <= count < 1000
+                candidate = _finite_candidate(int(count) / 100, decade)
+                assert candidate is not None
+                parts.append((candidate, (int(count), decade)))
+    return parts
+
+
+def _closest_single_part(target: float, series: str, parts_for: _PartsFor = _series_parts) -> _Part:
     """Return the closest preferred value and its exact ``(hundredths, decade)`` identity."""
     _, decade = _normalize(target)
-    series_values = E_SERIES[series]
-    hundredths = _SERIES_HUNDREDTHS[series]
     # Every value in the target's decade, then the boundary values of adjacent decades.
-    parts = [(value, (count, decade)) for value, count in zip(series_values, hundredths)]
-    parts.append((series_values[0], (hundredths[0], decade + 1)))
-    parts.append((series_values[-1], (hundredths[-1], decade - 1)))
+    parts = parts_for(series, range(decade, decade + 1))
+    parts += parts_for(series, range(decade + 1, decade + 2))[:1]
+    parts += parts_for(series, range(decade - 1, decade))[-1:]
 
-    best: tuple[float, tuple[int, int]] | None = None
+    best: _Part | None = None
     best_error = float("inf")
-    for value, nominal in parts:
-        candidate = _finite_candidate(value, nominal[1])
-        if candidate is None:
-            continue
+    for candidate, nominal in parts:
         err = abs(_error_pct(candidate, target))
         if err < best_error:
             best_error, best = err, (candidate, nominal)
@@ -461,11 +551,26 @@ def find_parallel_combo(
             'additive'/'harmonic'.
     """
     series = _validate_series(series)
-
     if mode not in ("additive", "harmonic"):
         raise ValueError(f"Mode is required: use 'additive' or 'harmonic' (got {mode!r}).")
+    return _parallel_pair(target, series, mode, ratio_limit, minimum_value, _series_parts)
+
+
+def _require_ratio_limit(ratio_limit: object) -> None:
     if not _finite_real(ratio_limit) or ratio_limit < 1:
         raise ValueError("ratio_limit must be finite and >= 1")
+
+
+def _parallel_pair(
+    target: float,
+    series: str,
+    mode: str,
+    ratio_limit: float,
+    minimum_value: float | None,
+    parts_for: _PartsFor,
+) -> tuple[tuple[float, float], float, float] | None:
+    """``find_parallel_combo`` over the values ``parts_for`` gives (``capacitor_candidates``)."""
+    _require_ratio_limit(ratio_limit)
     if minimum_value is not None and (not _finite_real(minimum_value) or minimum_value <= 0):
         raise ValueError("minimum_value must be positive and finite")
 
@@ -476,12 +581,7 @@ def find_parallel_combo(
     # Span one decade below through two above the target: additive halves can
     # sit a decade down, while harmonic companions sit above the target (up
     # to ratio_limit times it), which can reach two decades up.
-    candidates = [
-        (candidate, (count, d))
-        for d in range(decade - 1, decade + 3)
-        for sv, count in zip(E_SERIES[series], _SERIES_HUNDREDTHS[series])
-        if (candidate := _finite_candidate(sv, d)) is not None
-    ]
+    candidates = parts_for(series, range(decade - 1, decade + 3))
 
     best = _PairChoice()
 
@@ -590,10 +690,12 @@ def match_component(
         raise ValueError("policy must be a MatchPolicy or None")
     active_policy = DEFAULT_MATCH_POLICY if policy is None else policy
     nominal = _nominal_match(target, series, parallel_mode, ratio_limit, active_policy)
-    if parallel_mode != "additive" or nominal.selected_components is None:
+    if parallel_mode != "additive":
         return nominal
-    from .capacitor_choice import choose_capacitor
+    from .capacitor_choice import choose_capacitor, with_fallback_tolerance
 
+    if nominal.selected_components is None:
+        return with_fallback_tolerance(nominal, active_policy)
     return choose_capacitor(nominal, series, ratio_limit, active_policy)
 
 
@@ -604,18 +706,36 @@ def _nominal_match(
     ratio_limit: float,
     active_policy: MatchPolicy,
 ) -> ESeriesMatch:
-    """The nominal rule: nearest single, or a pair that is materially closer."""
-    single_val, single_err = find_closest_single(target, series)
-    minimum_value = None
-    if parallel_mode == "additive" and not active_policy.allow_sub_pf:
-        minimum_value = active_policy.minimum_capacitance_f
-    parallel_result = find_parallel_combo(
-        target,
-        series,
-        parallel_mode,
-        ratio_limit,
-        minimum_value=minimum_value,
-    )
+    """The nominal rule: nearest single, or a pair that is materially closer.
+
+    Capacitors (``additive``) choose from ``capacitor_candidates``: the series from 1 pF up and
+    the sourced fine steps below it. Below the smallest sourced value no part is chosen;
+    below the policy's floor (1 pF) none unless sub-pF parts are allowed.
+    """
+    series = _validate_series(series)
+    require_positive_finite(target, "Value")
+    if parallel_mode == "additive" and target < smallest_sourced_capacitance_f():
+        _require_ratio_limit(ratio_limit)
+        # Every part is larger, so the smallest is the nearest (shown for reference only).
+        single_val, _nominal = _closest_single_part(
+            smallest_sourced_capacitance_f(), series, capacitor_candidates
+        )
+        single_err: float | None = _error_pct(single_val, target)
+        if not math.isfinite(single_err):
+            # A subnormal target: its error against 0.5 pF is too large for a float, so it
+            # is not stated (JSON stays strictly finite).
+            single_err = None
+        parallel_result = None
+    elif parallel_mode == "additive":
+        single_val, _nominal = _closest_single_part(target, series, capacitor_candidates)
+        single_err = _error_pct(single_val, target)
+        minimum_value = None if active_policy.allow_sub_pf else active_policy.minimum_capacitance_f
+        parallel_result = _parallel_pair(
+            target, series, parallel_mode, ratio_limit, minimum_value, capacitor_candidates
+        )
+    else:
+        single_val, single_err = find_closest_single(target, series)
+        parallel_result = find_parallel_combo(target, series, parallel_mode, ratio_limit)
 
     if parallel_result:
         combo, par_val, par_err = parallel_result
@@ -623,7 +743,12 @@ def _nominal_match(
         combo, par_val, par_err = None, None, None
 
     warnings: list[str] = []
-    if (
+    if parallel_mode == "additive" and target < smallest_sourced_capacitance_f():
+        recommended_kind = "none"
+        status = BELOW_SMALLEST_SOURCED_STATUS
+        reason = "target_below_smallest_sourced_value"
+        warnings.append(below_smallest_sourced_warning())
+    elif (
         parallel_mode == "additive"
         and not active_policy.allow_sub_pf
         and target < active_policy.minimum_capacitance_f

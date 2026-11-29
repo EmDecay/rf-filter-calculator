@@ -10,8 +10,10 @@ extreme corners of its tolerance (``tank_susceptance`` defines a node's admittan
 The branches at a node are its inductor (a chip inductor at both tolerance ends, each at
 its minimum SRF and with no drift; a toroid winding or a calculated value at its assumed
 tolerance), its coupling capacitors (the chosen parts at both ends of their tolerance plus
-the assumed stray across a pair; no chosen part: the calculated value at the assumed
-tolerance), and an end capacitor in series with its port resistance, whose effective shunt
+the assumed stray across a pair; no chosen part: the calculated value at the larger of its
+grade floor and the assumed percentage, or held at that value when its tolerance is
+unavailable, which the need names: no fit of it is then demonstrated), and an end
+capacitor in series with its port resistance, whose effective shunt
 ``Ce / (1 + (omega R Ce)^2)`` is largest at ``Ce = 1 / (omega R)``: both ends of its interval
 and that stationary point are used. Every term keeps the part Q the build applies. The terms
 are independent, so their extremes add, in pF.
@@ -44,13 +46,22 @@ from .build_loss_models import LossModel, derive_series_resistance, loss_model
 from .build_types import DEFAULT_INDUCTOR_TOLERANCE_PCT, BuildConfig
 from .cancellation import CancellationCheck, raise_if_cancelled
 from .capacitor_choice import (
-    assumed_tolerance_pct,
     best_pair,
     eligible_parts_pf,
+    not_sourced_parts_text,
+    tolerance_fraction,
+    unsourced_tolerance_text,
 )
+from .capacitor_grades import BELOW_SMALLEST_SOURCED_REASON
 from .circuit_display_names import display_component_name
 from .circuit_model import CircuitElement, NamedCircuit
-from .eseries import PAIR_RATIO_LIMIT, TOLERANCE_NOT_SOURCED, ESeriesMatch, MatchPolicy
+from .eseries import (
+    BELOW_SMALLEST_SOURCED_STATUS,
+    PAIR_RATIO_LIMIT,
+    TOLERANCE_NOT_SOURCED,
+    ESeriesMatch,
+    MatchPolicy,
+)
 from .resolved_parts import InductorParts
 from .tank_susceptance import TWO_PI, node_susceptance
 from .trimmer_data import TrimmerPart, trimmer_parts
@@ -70,16 +81,24 @@ class TankNeed:
 
     The capacitance equivalent (susceptance over omega) at the tank frequency.
     ``assumptions`` names each input whose tolerance is not sourced (``(part, text)``);
-    the need is conditional on them, and sourced when there are none.
+    the need is conditional on them, and sourced when there are none. ``held_fixed`` names
+    each input whose tolerance is unavailable (``(part, reason)``): the need holds it at its
+    calculated value, so no fit of this need is demonstrated.
     """
 
     low_f: float
     high_f: float
     assumptions: tuple[tuple[str, str], ...] = ()
+    held_fixed: tuple[tuple[str, str], ...] = ()
 
     @property
     def conditional(self) -> bool:
         return bool(self.assumptions)
+
+    @property
+    def demonstrated(self) -> bool:
+        """Whether a fit of this need is demonstrated: no input is held at its value."""
+        return not self.held_fixed
 
 
 @dataclass(frozen=True)
@@ -87,7 +106,8 @@ class TankSplit:
     """One fitting split: a fixed part (or none) plus a trimmer.
 
     ``fixed_parts_f`` and ``fixed_tolerances_f`` are the fixed part's values and ±
-    tolerances (empty for the trimmer alone); ``stray_f`` is the assumed stray across the
+    tolerances (empty for the trimmer alone), ``fixed_tolerance_fractions`` the same as
+    fractions of each part, exactly rounded; ``stray_f`` is the assumed stray across the
     extra parts. ``series_inductance_h`` is the trimmer's series inductance the fit
     assumes (``series_inductance_assumed``: the labelled default, not a bound from the
     maker's minimum SRF). ``trimmer_range_f`` is the trimmer's range at the tank frequency
@@ -97,6 +117,7 @@ class TankSplit:
     trimmer: TrimmerPart
     fixed_parts_f: tuple[float, ...]
     fixed_tolerances_f: tuple[float, ...]
+    fixed_tolerance_fractions: tuple[float, ...]
     stray_f: float
     series_inductance_h: float
     series_inductance_assumed: bool
@@ -116,7 +137,9 @@ class TankParts:
     ``name`` is the tank capacitor's circuit name (``CT1``) at ``node``;
     ``target_susceptance_s`` is the calculated design's susceptance there at
     ``tuning_frequency_hz``, which the build's trimmer setting restores. ``ports_ohm`` is
-    the source and load resistance the end capacitors were sized through.
+    the source and load resistance the end capacitors were sized through. ``reason_none``
+    says why no split is offered when the tank itself gets no part (below the smallest
+    sourced value), whatever a trimmer could reach.
     """
 
     name: str
@@ -126,6 +149,7 @@ class TankParts:
     need: TankNeed
     ports_ohm: tuple[float, float]
     splits: tuple[TankSplit, ...] = ()
+    reason_none: str | None = None
 
     @property
     def split(self) -> TankSplit | None:
@@ -316,33 +340,43 @@ def port_branch_range(
 
 
 def _tolerance_ends(
-    values: tuple[float, ...], tolerances: tuple[float, ...]
+    values: tuple[float, ...], tolerances: tuple[float, ...], fractions: tuple[float, ...]
 ) -> tuple[float, float]:
-    """The sum of parts with every one at the low end of its tolerance, then the high end."""
+    """The sum of parts with every one at the low end of its tolerance, then the high end.
+
+    A part whose ± tolerance in farads has rounded to its whole value (a tolerance just
+    below 100%) takes its low end from its fractional tolerance, which is below 1, so the
+    end stays positive; every other part is ``value - tolerance`` as written.
+    """
     return (
-        math.fsum(v - t for v, t in zip(values, tolerances)),
+        math.fsum(
+            v - t if t < v else v * (1.0 - f) for v, t, f in zip(values, tolerances, fractions)
+        ),
         math.fsum(v + t for v, t in zip(values, tolerances)),
     )
 
 
 @dataclass(frozen=True)
 class _Values:
-    """A capacitor's parts as (values, tolerances), its stray, and any assumption."""
+    """A capacitor's parts as (values, tolerances), its stray, any assumption, and why it
+    is held at its calculated value (``held_fixed``: its tolerance is unavailable)."""
 
     values: tuple[float, ...]
     tolerances: tuple[float, ...]
+    fractions: tuple[float, ...]
     stray_f: float
     assumption: str | None
+    held_fixed: str | None = None
 
 
-def not_sourced_assumption(pct: float) -> str:
-    """A capacitor whose tolerance the sourced table does not give."""
-    return f"tolerance not sourced; ±{pct:g}% assumed"
+def not_sourced_assumption(tolerance: str) -> str:
+    """A capacitor whose tolerance the sourced table does not give (``±0.25 pF``)."""
+    return f"tolerance not sourced; {tolerance} assumed"
 
 
-def no_part_assumption(pct: float) -> str:
+def no_part_assumption(tolerance: str) -> str:
     """A capacitor with no chosen part: its calculated value at an assumed tolerance."""
-    return f"no standard part chosen; its calculated value at ±{pct:g}% assumed"
+    return f"no standard part chosen; its calculated value at {tolerance} assumed"
 
 
 def toroid_assumption(pct: float) -> str:
@@ -358,15 +392,29 @@ def calculated_inductor_assumption(pct: float) -> str:
 def _capacitor_values(element: CircuitElement, match: ESeriesMatch, policy: MatchPolicy) -> _Values:
     selected = match.selected_components
     if selected is None:
-        pct = assumed_tolerance_pct(policy)
+        if match.tolerance_unavailable:
+            return _Values(
+                (element.value,), (0.0,), (0.0,), 0.0, None, match.tolerance_unavailable_reason
+            )
+        tolerance = no_part_assumption(unsourced_tolerance_text(element.value, policy))
         return _Values(
-            (element.value,), (element.value * pct / 100.0,), 0.0, no_part_assumption(pct)
+            (element.value,),
+            (match.fallback_tolerance_f,),
+            (match.fallback_tolerance_fraction,),
+            0.0,
+            tolerance,
         )
     stray = policy.stray_capacitance_f if len(selected) > 1 else 0.0
     assumption = None
     if match.status == TOLERANCE_NOT_SOURCED:
-        assumption = not_sourced_assumption(assumed_tolerance_pct(policy))
-    return _Values(tuple(selected), tuple(match.part_tolerances_f or ()), stray, assumption)
+        assumption = not_sourced_assumption(not_sourced_parts_text(match))
+    return _Values(
+        tuple(selected),
+        tuple(match.part_tolerances_f or ()),
+        tuple(match.part_tolerance_fractions or ()),
+        stray,
+        assumption,
+    )
 
 
 def _inductor_range(
@@ -422,7 +470,7 @@ def _capacitor_range(
 ) -> tuple[float, float]:
     q = losses.capacitor_q_for(element.name)
     reference = losses.reference_frequency_hz
-    parts_low, parts_high = _tolerance_ends(values.values, values.tolerances)
+    parts_low, parts_high = _tolerance_ends(values.values, values.tolerances, values.fractions)
     if port_resistance is not None:
         return port_branch_range(
             (parts_low, parts_high), values.stray_f, port_resistance, omega, q, reference
@@ -444,8 +492,9 @@ def _farads(value_pf: Fraction) -> float:
     return float(value_pf / _PF_PER_F)
 
 
-# A fixed part as its values and their ± tolerances, in farads (both empty: no fixed part).
-_FixedOption = tuple[tuple[float, ...], tuple[float, ...]]
+# A fixed part as its values, their ± tolerances in farads and those as fractions of each
+# part (all empty: no fixed part).
+_FixedOption = tuple[tuple[float, ...], tuple[float, ...], tuple[float, ...]]
 
 
 def _fixed_options(
@@ -472,11 +521,19 @@ def _fixed_options(
     _score, value, tolerance = min(
         (max(abs(v - t - target), abs(v + t + stray_one - target)), v, t) for v, t in candidates
     )
-    options: list[_FixedOption] = [((_farads(value),), (_farads(tolerance),))]
+    options: list[_FixedOption] = [
+        ((_farads(value),), (_farads(tolerance),), (tolerance_fraction(tolerance, value),))
+    ]
     pair = best_pair(candidates, target, PAIR_RATIO_LIMIT, 2 * stray_one)
     if pair is not None:
         _pair_score, _ratio, _total, (low, low_tol), (high, high_tol) = pair
-        options.append(((_farads(low), _farads(high)), (_farads(low_tol), _farads(high_tol))))
+        options.append(
+            (
+                (_farads(low), _farads(high)),
+                (_farads(low_tol), _farads(high_tol)),
+                (tolerance_fraction(low_tol, low), tolerance_fraction(high_tol, high)),
+            )
+        )
     return options
 
 
@@ -509,7 +566,7 @@ def _best_split_for(
     # A part's capacitance equivalent with its Q (exactly linear in its value).
     scale = _capacitor_admittance(1e-12, omega, q, reference_hz).imag / (omega * 1e-12)
     stray = policy.stray_capacitance_f
-    options: list[_FixedOption] = [((), ())]
+    options: list[_FixedOption] = [((), (), ())]
     key = (middle, window_high, stray, scale)
     fixed = None if found is None else found.get(key)
     if fixed is None:
@@ -518,9 +575,9 @@ def _best_split_for(
             found[key] = fixed
     options.extend(fixed)
     fits = []
-    for values, tolerances in options:
+    for values, tolerances, fractions in options:
         extra_stray = stray * len(values)
-        parts_low, parts_high = _tolerance_ends(values, tolerances)
+        parts_low, parts_high = _tolerance_ends(values, tolerances, fractions)
         low = scale * parts_low
         high = scale * parts_high + extra_stray
         if low < window_low or high > window_high:
@@ -530,6 +587,7 @@ def _best_split_for(
                 trimmer=trimmer,
                 fixed_parts_f=values,
                 fixed_tolerances_f=tolerances,
+                fixed_tolerance_fractions=fractions,
                 stray_f=extra_stray,
                 series_inductance_h=inductance,
                 series_inductance_assumed=assumed,
@@ -598,6 +656,7 @@ def size_tanks(
         target = node_susceptance(circuit, node, frequency, nodes, ports)
         rest_low = rest_high = 0.0
         assumptions: list[tuple[str, str]] = []
+        held_fixed: list[tuple[str, str]] = []
         for element in circuit.elements:
             if element.name == name or node not in (element.node1, element.node2):
                 continue
@@ -610,6 +669,8 @@ def size_tanks(
                 values = _capacitor_values(element, capacitors[element.name], policy)
                 low, high = _capacitor_range(element, values, ports.get(other), omega, losses)
                 assumption = values.assumption
+                if values.held_fixed is not None:
+                    held_fixed.append((display_component_name(element.name), values.held_fixed))
             rest_low += low
             rest_high += high
             if assumption is not None:
@@ -618,10 +679,17 @@ def size_tanks(
             low_f=(target - rest_high) / omega,
             high_f=(target - rest_low) / omega,
             assumptions=tuple(assumptions),
+            held_fixed=tuple(held_fixed),
         )
         q = losses.capacitor_q_for(name)
         fits = []
-        for trimmer in trimmer_parts():
+        # A tank below the smallest sourced value gets no part at all, a trimmer included.
+        reason_none = (
+            BELOW_SMALLEST_SOURCED_REASON
+            if capacitors[name].status == BELOW_SMALLEST_SOURCED_STATUS
+            else None
+        )
+        for trimmer in () if reason_none else trimmer_parts():
             raise_if_cancelled(should_cancel)
             fits.append(
                 _best_split_for(trimmer, need, frequency, q, reference, policy, candidates, found)
@@ -635,5 +703,6 @@ def size_tanks(
             need=need,
             ports_ohm=ports_ohm,
             splits=tuple(splits[:MAX_TANK_SPLITS]),
+            reason_none=reason_none,
         )
     return tanks

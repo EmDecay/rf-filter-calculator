@@ -250,7 +250,7 @@ def test_bandpass_recommendations_choose_no_part_below_one_picofarad():
         # The upper -3 dB edge, which the inductor suggestions are checked up to.
         "f_high": 14.2e6,
         "L_resonant": 1e-6,
-        "c_tank": [1e-15],
+        "c_tank": [0.62e-12],
         "c_coupling": [],
         "c_end_in": None,
         "c_end_out": None,
@@ -351,7 +351,7 @@ class TestFormatBandpassTable:
 
         assert "Below 1 pF no part is chosen automatically" in default
         assert "Below 1 pF no part is chosen automatically" not in allowed
-        assert "Ce_in calculated 909.08 fF\n  Use:            910.00 fF (+0.1%)" in allowed
+        assert "Ce_in calculated 909.08 fF\n  Use:            900.00 fF (-1.0%)" in allowed
 
     def test_chebyshev_ripple_row(self, bandpass_result):
         result = {**bandpass_result, "filter_type": "chebyshev", "ripple_db": 0.5}

@@ -324,13 +324,16 @@ A rule enforced on more than one surface has one message constant or helper; imp
 of restating the text. Examples: `design/render_options.py` (`BUILD_NEEDS_ESERIES_MESSAGE`,
 `BUILD_NEEDS_TABLE_OR_JSON_MESSAGE`, `BUILD_NOT_WITH_VALUES_ONLY_MESSAGE`,
 `SUB_PF_NEEDS_ESERIES_MESSAGE`, `shows_design_warnings`), `shared/eseries.py`
-(`SUB_PF_OPTION_LABEL`, `SUB_PF_CLI_FLAG`, `sub_pf_warning`, `CAPACITOR_GRADE_LABEL`,
-`CAPACITOR_TOLERANCE_LABEL`, `STRAY_CAPACITANCE_LABEL`, `CAPACITOR_TOLERANCE_RANGE_MESSAGE`,
-the `*_HELP` texts), `design/capacitor_policy_inputs.py` (the wizard and web labels, help and
-field parsers for the grade, tolerance and stray), `shared/display_helpers.py`
-(`not_sourced_note`), `shared/nominal_realization.py` (`stray_limitation`),
+(`SUB_PF_OPTION_LABEL`, `SUB_PF_OPTION_HELP`, `SUB_PF_CLI_FLAG`, `sub_pf_warning`,
+`below_smallest_sourced_warning`, `CAPACITOR_GRADE_LABEL`, `CAPACITOR_TOLERANCE_LABEL`,
+`STRAY_CAPACITANCE_LABEL`, `CAPACITOR_TOLERANCE_RANGE_MESSAGE`, the `*_HELP` texts),
+`design/capacitor_policy_inputs.py` (the wizard and web labels, help and field parsers for the
+grade, tolerance and stray, and `SUB_PF_HELP`), `shared/display_helpers.py`
+(`not_sourced_note`, `fine_step_note`), `shared/nominal_realization.py` (`stray_limitation`),
 `shared/physical_input_limits.py` (`STRAY_CAPACITANCE_RANGE_MESSAGE`),
-`shared/capacitor_grades.py` (`require_grade`), `shared/cli_aliases.py`
+`shared/capacitor_grades.py` (`require_grade`, `BELOW_SMALLEST_SOURCED_REASON`,
+`SMALLEST_SOURCED_TEXT`, `FINE_STEP_LABEL`), `shared/capacitor_choice.py`
+(`tolerance_unavailable_reason`, `not_sourced_parts_text`), `shared/cli_aliases.py`
 (`RIPPLE_RANGE_MESSAGE`, `COMPONENT_COUNT_MESSAGE`, `chebyshev_odd_count_message`),
 `bandpass/input_validation.py` (`RESONATOR_COUNT_MESSAGE`, `BANDWIDTH_NOT_BELOW_CENTER`,
 `fbw_untested_warning`, `fbw_impractical_warning`), `bandpass/resonator_math.py`

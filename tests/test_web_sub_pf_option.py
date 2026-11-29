@@ -86,8 +86,8 @@ def test_the_result_shows_a_sub_pf_part_chosen(client):
     on = output_text(client.post("/design/lowpass", data={**LP, **ON}, headers=HTMX).text)
 
     assert "Use:            none (below 1 pF; see warning)" in off
-    assert "Use:            75.00 fF || 560.00 fF (-0.3%)" in on
-    assert "below 1 pF" not in on.split("Toroid")[0]
+    assert "Use:            600.00 fF (-5.8%)" in on
+    assert "(below 1 pF; see warning)" not in on.split("Toroid")[0]
 
 
 @pytest.mark.parametrize("category, form, argv", DESIGNS, ids=DESIGN_IDS)

@@ -99,7 +99,8 @@ def test_bandpass_deck_maps_every_element_name_once(realization):
 
 
 def test_parallel_sub_pf_parts_are_grouped_under_one_table_name():
-    result = calculate_bandpass_filter(500e6, 10e6, 50.0, 3, "butterworth", "top")
+    # Cs12 is 1.40 pF: the fine steps 0.6 and 0.7 pF in parallel.
+    result = calculate_bandpass_filter(146e6, 14.6e6, 50.0, 3, "chebyshev", "top", ripple_db=0.5)
 
     deck = export_spice_deck(
         result,

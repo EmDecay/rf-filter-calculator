@@ -12,7 +12,8 @@ from .build_types import (
     NominalRealization,
     resolve_build_config,
 )
-from .capacitor_choice import assumed_tolerance_pct
+from .capacitor_choice import not_sourced_parts_text
+from .capacitor_grades import FINE_STEP_PARTS_TEXT, SMALLEST_SOURCED_TEXT, has_fine_step
 from .circuit_builders import build_named_circuit
 from .circuit_display_names import (
     SELF_CAPACITANCE_PREFIX,
@@ -24,7 +25,7 @@ from .circuit_display_names import (
 )
 from .circuit_model import CircuitElement
 from .component_realization import FIXED_PLUS_TRIMMER_METHOD
-from .eseries import TOLERANCE_NOT_SOURCED, MatchPolicy
+from .eseries import BELOW_SMALLEST_SOURCED_STATUS, TOLERANCE_NOT_SOURCED
 from .inductor_suggestion import (
     KIND_LABELS,
     NO_QUALIFYING_SUGGESTION,
@@ -107,29 +108,32 @@ def _element_lines(element: CircuitElement) -> list[str]:
 # Plain words for the substitution method/status values; JSON keeps the enum values.
 _FALLBACK_REASONS = {
     "expert_override_required": "(below 1 pF)",
+    BELOW_SMALLEST_SOURCED_STATUS: f"(below {SMALLEST_SOURCED_TEXT})",
     NO_QUALIFYING_SUGGESTION: "(no inductor suggestion used)",
     SUGGESTIONS_NOT_USED: "(inductor suggestions not used)",
 }
 
 
 def _part_description(substitution: ComponentSubstitution, eseries: str) -> str:
+    fine = f" {FINE_STEP_PARTS_TEXT}" if has_fine_step(substitution.physical_parts) else ""
     if substitution.method == "e_series_single":
-        return f"{eseries} single"
+        return f"{eseries} single{fine}"
     if substitution.method == "e_series_parallel":
-        return f"{eseries} parallel pair"
+        return f"{eseries} parallel pair{fine}"
     if substitution.method == SUGGESTED_INDUCTOR_METHOD:
         return KIND_LABELS[substitution.inductor_kind].lower()
     if substitution.method == FIXED_PLUS_TRIMMER_METHOD:
         return (
-            f"{eseries} fixed part plus trimmer" if substitution.physical_parts else "trimmer alone"
+            f"{eseries} fixed part{fine} plus trimmer"
+            if substitution.physical_parts
+            else "trimmer alone"
         )
     reason = _FALLBACK_REASONS.get(substitution.status, "(no part chosen)")
     return f"calculated value {reason}"
 
 
-def _nominal_comments(
-    realization: NominalRealization, eseries: str, policy: MatchPolicy
-) -> list[str]:
+def _nominal_comments(realization: NominalRealization, parts: ResolvedParts) -> list[str]:
+    eseries = parts.eseries
     comments: list[str] = []
     for substitution in realization.substitutions:
         details = [
@@ -150,7 +154,8 @@ def _nominal_comments(
         if substitution.self_capacitance_f is not None:
             details.append(f"self-capacitance={_number(substitution.self_capacitance_f)}")
         if substitution.status == TOLERANCE_NOT_SOURCED:
-            details.append(f"tolerance-not-sourced={assumed_tolerance_pct(policy):g}%-assumed")
+            assumed = not_sourced_parts_text(parts.capacitor(substitution.logical_name))
+            details.append(f"tolerance-not-sourced={assumed.replace(' ', '')}-assumed")
         trimmer = substitution.trimmer
         if trimmer is not None:
             basis = "assumed" if trimmer.series_inductance_assumed else "bound-from-minimum-SRF"
@@ -304,7 +309,7 @@ def export_spice_deck(
     if names is not None:
         lines.append(names)
     if nominal is not None:
-        lines.extend(_nominal_comments(nominal, parts.eseries, parts.match_policy))
+        lines.extend(_nominal_comments(nominal, parts))
     lines.extend(
         (
             "VINPUT NSOURCE 0 AC 1",

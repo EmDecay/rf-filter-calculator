@@ -17,6 +17,7 @@ from .eseries import (
     STRAY_CAPACITANCE_FLAG,
     STRAY_CAPACITANCE_HELP,
     SUB_PF_CLI_FLAG,
+    SUB_PF_OPTION_HELP,
 )
 from .inductor_suggestion import (
     INDUCTOR_DETAILS,
@@ -205,9 +206,8 @@ def add_eseries_args(parser: ArgumentParser) -> None:
         SUB_PF_CLI_FLAG,
         dest="allow_sub_pf",
         action="store_true",
-        help="Also choose standard values for capacitors below 1 pF. Without it no part is "
-        "chosen below 1 pF and you choose one manually. Applies to the E-series list, CSV "
-        "and JSON, --sim-build, and the nominal-build SPICE deck",
+        help=f"{SUB_PF_OPTION_HELP}. Applies to the E-series list, CSV and JSON, --sim-build, "
+        "and the nominal-build SPICE deck",
     )
     parser.add_argument(
         CAPACITOR_GRADE_FLAG,

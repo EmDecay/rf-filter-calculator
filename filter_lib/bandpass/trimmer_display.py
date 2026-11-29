@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..shared.circuit_display_names import display_component_name, format_name_list
-from ..shared.display_helpers import SECTION_RULE, wrap_keeping_units
+from ..shared.display_helpers import SECTION_RULE, fine_step_note, wrap_keeping_units
 from ..shared.formatting import (
     format_capacitance,
     format_fixed,
@@ -61,7 +61,18 @@ def _parallel_text(values_f: tuple[float, ...]) -> str:
 
 
 def _need_basis(tank: TankParts) -> str:
+    if not tank.need.demonstrated:
+        return "not_demonstrated"
     return "conditional" if tank.need.conditional else "sourced"
+
+
+def held_fixed_text(tank: TankParts) -> str:
+    """Why a tank's fit is not demonstrated: the parts its need holds at their values."""
+    groups: dict[str, list[str]] = {}
+    for part, reason in tank.need.held_fixed:
+        groups.setdefault(reason, []).append(part)
+    reasons = "; ".join(f"{format_name_list(parts)} ({reason})" for reason, parts in groups.items())
+    return f"Not a demonstrated fit: the need holds at its calculated value {reasons}."
 
 
 def series_inductance_text(split: TankSplit) -> str:
@@ -143,8 +154,10 @@ def tank_use_lines(tank: TankParts | None, choice_lines: list[str]) -> list[str]
     trimmer = f"trimmer {split.trimmer.part_name}"
     use = f"{fixed} + {trimmer}" if fixed else f"{trimmer} alone"
     plain = choice_lines[0].removeprefix(TANK_USE_LABEL)
+    note = fine_step_note(split.fixed_parts_f, format_capacitance)
     return [
         f"{TANK_USE_LABEL}{use} (see {TANK_TRIMMERS_HEADING})",
+        *([] if note is None else wrap_keeping_units(note, _WRAP_WIDTH, subsequent_indent="    ")),
         f"{NO_TRIMMER_LABEL}{plain}",
         *choice_lines[1:],
     ]
@@ -156,7 +169,9 @@ def tank_lines(tank: TankParts) -> list[str]:
     frequency = format_tank_frequency(tank.tuning_frequency_hz)
     need = _range(tank.need.low_f, tank.need.high_f)
     split = tank.split
-    if split is None:
+    if split is None and tank.reason_none is not None:
+        lines = _wrap(f"{name}: no part is chosen: the tank is {tank.reason_none}.", "")
+    elif split is None:
         lines = _wrap(
             f"{name}: no packaged trimmer fits. The fixed part and trimmer together must supply "
             f"{need} at {frequency}.",
@@ -174,6 +189,8 @@ def tank_lines(tank: TankParts) -> list[str]:
         lines += _wrap(_source_text(split.trimmer), _INDENT)
     if tank.need.conditional:
         lines += _wrap(assumptions_text(tank), _INDENT)
+    if not tank.need.demonstrated:
+        lines += _wrap(held_fixed_text(tank), _INDENT)
     return lines
 
 
@@ -257,7 +274,15 @@ def _inductance_basis(split: TankSplit) -> str:
     return "assumed" if split.series_inductance_assumed else "bound_from_minimum_srf"
 
 
-def _split_payload(split: TankSplit) -> dict[str, Any]:
+def _fit_status(tank: TankParts) -> str:
+    """A fit always rests on the series inductance; one whose need holds a part at its
+    calculated value (its tolerance unavailable) is not demonstrated at all."""
+    if not tank.need.demonstrated:
+        return "not_demonstrated"
+    return "conditional_on_series_inductance"
+
+
+def _split_payload(split: TankSplit, tank: TankParts) -> dict[str, Any]:
     return {
         "fixed_parts_f": list(split.fixed_parts_f),
         "fixed_tolerances_f": list(split.fixed_tolerances_f),
@@ -268,7 +293,7 @@ def _split_payload(split: TankSplit) -> dict[str, Any]:
         "trimmer_range_f": list(split.trimmer_range_f),
         "required_trimmer_f": list(split.required_f),
         # Every fit rests on the stated series inductance; none is guaranteed.
-        "fit": "conditional_on_series_inductance",
+        "fit": _fit_status(tank),
     }
 
 
@@ -301,8 +326,15 @@ def tank_trimmers_payload(parts: ResolvedParts) -> dict[str, Any] | None:
                     {"part": part, "assumption": assumption}
                     for part, assumption in tank.need.assumptions
                 ],
-                "fits": tank.split is not None,
-                "splits": [_split_payload(split) for split in tank.splits],
+                # Parts the need holds at their calculated values (tolerance unavailable);
+                # any fit of such a need is not demonstrated.
+                "held_fixed": [
+                    {"part": part, "reason": reason} for part, reason in tank.need.held_fixed
+                ],
+                # A split fits only when its need is demonstrated (no part held fixed).
+                "fits": tank.split is not None and tank.need.demonstrated,
+                "reason_none": tank.reason_none,
+                "splits": [_split_payload(split, tank) for split in tank.splits],
             }
             for tank in tanks
         ],
@@ -335,10 +367,13 @@ def trimmer_csv_columns(tank: TankParts | None) -> list[str]:
     if tank is None:
         return [""] * len(CSV_TRIMMER_HEADER)
     need = [_pf(tank.need.low_f), _pf(tank.need.high_f), _need_basis(tank)]
-    assumptions = "; ".join(f"{part}: {text}" for part, text in tank.need.assumptions)
+    assumptions = "; ".join(
+        f"{part}: {text}" for part, text in (*tank.need.assumptions, *tank.need.held_fixed)
+    )
     split = tank.split
     if split is None:
-        return ["", "", "", "", "", "", "", "", "no_fit", *need, assumptions]
+        fit = "no_fit" if tank.need.demonstrated else "not_demonstrated"
+        return ["", "", "", "", "", "", "", "", fit, *need, assumptions]
     return [
         _parallel_text(split.fixed_parts_f) or "none",
         split.trimmer.part_name,
@@ -348,7 +383,7 @@ def trimmer_csv_columns(tank: TankParts | None) -> list[str]:
         _pf(split.trimmer_range_f[1]),
         format_fixed(split.series_inductance_h * 1e9, 3),
         _inductance_basis(split),
-        "conditional_on_series_inductance",
+        _fit_status(tank),
         *need,
         assumptions,
     ]

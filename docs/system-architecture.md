@@ -224,7 +224,14 @@ tolerance. Capacitor selection (`shared/capacitor_choice.py`) is deterministic a
   else a pair) and is reported as `tolerance_not_sourced` with an assumed tolerance;
 - below 1 pF, report `expert_override_required` and retain the calculated value rather
   than silently substituting a part, unless `DesignRequest.allow_sub_pf` is set
-  (`--allow-sub-pf`, wizard/web **Allow capacitors below 1 pF**).
+  (`--allow-sub-pf`, wizard/web **Allow capacitors below 1 pF**), which chooses from the
+  sourced fine steps 0.5–0.9 pF whatever the series;
+- below 0.5 pF, report `below_smallest_sourced_value` and retain the calculated value, with or
+  without that option;
+- give every value without a sourced part (an unmade part, or a calculated value used without
+  a part) the larger of its grade floor and the assumed percentage, or mark its tolerance
+  unavailable when the floor is at least the value; the build then holds it fixed and a tank
+  need that holds it is not a demonstrated fit.
 
 `component_realization.py` and `nominal_realization.py` turn that choice into named
 physical branches, each with its own tolerance, plus a fixed `CSTRAY_<part>` capacitor across

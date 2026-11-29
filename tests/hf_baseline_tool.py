@@ -18,7 +18,14 @@ A later change may alter these facts only in the ways the VHF/UHF work permits:
 (f) band-pass build measurements taken from the true peak nearest the center (the
     refinement once took a two-point "plateau" at f0, the sweep's middle point and the
     exact center one rounding step apart, or a noise bump, as the peak; a peak now needs a
-    prominence of at least the gain tolerance; user decision 2026-11-22).
+    prominence of at least the gain tolerance; user decision 2026-11-22);
+(g) tolerance cases in which a value without a sourced part (a part the sourced table does
+    not list, or a calculated value used without a part) varies by the larger of its grade
+    floor and 5%, not by 5% alone (the small-capacitor rules). It explains a build item only
+    where the design recorded under the old 5% rule (``record_without_floor``) shows that
+    the floor moved it, and only when that record is exactly the item's reviewed value from
+    before the floor (``floor_explains``): the floor must explain the whole change. The
+    allow-list keeps that value as ``after_without_floor``, which the test re-checks.
 
 Each changed item is listed in ``tests/fixtures/hf_baseline_allowed_changes.json`` with
 its kind and reason; ``tests/test_hf_baseline.py`` fails on any change that is not listed,
@@ -73,8 +80,8 @@ ITEM_KINDS: dict[str, frozenset[str]] = {
     "build_calculated": frozenset("f"),
     "build_parts": frozenset("abd"),
     "build_nominal": frozenset("abcdf"),
-    "build_summaries": frozenset("abcdef"),
-    "build_cases": frozenset("abcdef"),
+    "build_summaries": frozenset("abcdefg"),
+    "build_cases": frozenset("abcdefg"),
 }
 
 # Relative tolerance for measured numbers: refinement is deterministic, but the last bits
@@ -529,6 +536,31 @@ def _parts_not_at_five_percent(parts: list) -> list[str]:
     return names
 
 
+def _parts_at_their_floor(parts: list) -> list[str]:
+    """Capacitors with a part the sourced table does not list whose floor beats 5%."""
+    from fractions import Fraction
+
+    from filter_lib.shared.capacitor_choice import (
+        part_pf,
+        part_tolerance_pf,
+        unsourced_tolerance_pf,
+    )
+    from filter_lib.shared.eseries import DEFAULT_MATCH_POLICY
+
+    names = []
+    for name, kind, values, *_rest in parts or []:
+        if kind != "C":
+            continue
+        for value in values:
+            exact = part_pf(value)
+            if part_tolerance_pf(exact, DEFAULT_MATCH_POLICY) is None and unsourced_tolerance_pf(
+                exact, DEFAULT_MATCH_POLICY
+            ) != exact * Fraction(5, 100):
+                names.append(name)
+                break
+    return names
+
+
 def classify(
     design: Design,
     item: str,
@@ -537,15 +569,18 @@ def classify(
     changes: dict[str, tuple],
     actual: dict,
     old_peaks: dict | None = None,
+    unfloored: dict | None = None,
 ) -> tuple[list[str], str]:
     """Return the permitted kinds that explain a change, and a reason, by item type.
 
     A build change is explained by the causes present in that build: capacitor choices
     of its series that changed (a), a stray capacitor added across a pair (c), parts
-    whose own tolerance is not the old uniform 5% (e), and the reference-peak correction (f)
+    whose own tolerance is not the old uniform 5% (e), the reference-peak correction (f)
     when ``old_peaks`` (the design recorded under the old peak rule) shows that it moved this
-    item. The ideal circuit's build measurement may change by (f) alone. A deck change is also explained by
-    inductors now built as chip inductors (b), each with its self-capacitance across it (c).
+    item, and the grade floor (g) when ``unfloored`` (the design recorded under the old 5%
+    rule) shows that it moved this item. The ideal circuit's build measurement may change by
+    (f) alone. A deck change is also explained by inductors now built as chip inductors (b),
+    each with its self-capacitance across it (c).
     """
     kind = item_type(item)
     if kind == "capacitor":
@@ -642,6 +677,7 @@ def classify(
             ], f"parts unchanged, labelled tolerance not sourced ({', '.join(relabelled)})"
         return [], "not a permitted change"
     peak_fix = old_peaks is not None and not _same(item, old_peaks.get(item), after)
+    floor_fix = unfloored is not None and not _same(item, unfloored.get(item), after)
     if kind == "build_calculated":
         # Only the fix may move it: under the old rule it must equal the corpus.
         if peak_fix and _same(item, before, old_peaks.get(item)):
@@ -657,6 +693,11 @@ def classify(
                 "f",
                 ["nearest the center"] if peak_fix else [],
                 "-3 dB points measured from the true peak",
+            ),
+            (
+                "g",
+                _parts_at_their_floor(parts) if floor_fix else [],
+                "values without a sourced part at their grade floor",
             ),
         )
         if kind == "build_nominal":
@@ -688,6 +729,48 @@ def record_without_trimmers(design: Design) -> dict[str, object]:
     """
     with _without_trimmers():
         return record(design)
+
+
+@contextlib.contextmanager
+def _without_floor():
+    """Vary every value without a sourced part by 5% (or the override) alone, no floor."""
+    from filter_lib.shared import capacitor_choice
+
+    saved = capacitor_choice.unsourced_tolerance_pf
+
+    def five_percent(value_pf, policy):
+        return (
+            value_pf
+            * capacitor_choice._exact(capacitor_choice.policy_not_sourced_pct(policy))
+            / 100
+        )
+
+    capacitor_choice.unsourced_tolerance_pf = five_percent
+    try:
+        yield
+    finally:
+        capacitor_choice.unsourced_tolerance_pf = saved
+
+
+def record_without_floor(design: Design, *, trimmers: bool = True) -> dict[str, object]:
+    """``record(design)`` under the old rule: a value without a sourced part varies by 5%.
+
+    Only the difference between this and ``record`` is the grade floor's effect (kind g).
+    ``trimmers`` false records it without the trimmer split as well.
+    """
+    with _without_floor():
+        if trimmers:
+            return record(design)
+        with _without_trimmers():
+            return record(design)
+
+
+def _has_unsourced_build_part(record_: dict) -> bool:
+    """Whether the design's build uses a capacitor part the sourced table does not list."""
+    return any(
+        row[1] == "C" and row[-1] == "tolerance_not_sourced"
+        for row in record_.get("build_parts") or []
+    )
 
 
 def record_with_old_peak_rule(design: Design, *, trimmers: bool = True) -> dict[str, object]:
@@ -832,6 +915,7 @@ def _classify_with_trimmers(
     untrimmed: dict,
     untrimmed_changes: dict[str, tuple],
     old_peaks: dict | None,
+    unfloored: dict | None = None,
 ) -> tuple[list[str], str]:
     """Explain an item the trimmer split moved (kind d).
 
@@ -846,7 +930,7 @@ def _classify_with_trimmers(
     if item in untrimmed_changes:
         before, after = untrimmed_changes[item]
         inner, reason = classify(
-            design, item, before, after, untrimmed_changes, untrimmed, old_peaks
+            design, item, before, after, untrimmed_changes, untrimmed, old_peaks, unfloored
         )
         if not inner:
             return [], "not a permitted change"
@@ -855,9 +939,37 @@ def _classify_with_trimmers(
     return kinds, "; ".join(reasons)
 
 
+# No reviewed value before the floor can be found for the item.
+_UNCHECKED = object()
+
+
+def reviewed_without_floor(previous: dict | None, corpus_value: Any) -> Any:
+    """An item's reviewed value from before the floor, or ``_UNCHECKED``.
+
+    That value is the stored ``after_without_floor`` of an entry that already has kind (g),
+    else the reviewed ``after`` of the entry before the floor, else the corpus value. An
+    entry with kind (g) but no stored value has none. It is copied, never re-measured, into
+    each new entry, so regenerating the allow-list cannot move it.
+    """
+    if previous is None:
+        return corpus_value
+    if "after_without_floor" in previous:
+        return previous["after_without_floor"]
+    if "g" not in previous["kinds"]:
+        return previous["after"]
+    return _UNCHECKED
+
+
+def floor_explains(item: str, unfloored: Any, previous: dict | None, corpus_value: Any) -> bool:
+    """Whether switching the floor off returns ``item`` to its reviewed value before the floor."""
+    reviewed = reviewed_without_floor(previous, corpus_value)
+    return reviewed is not _UNCHECKED and _same(item, reviewed, unfloored)
+
+
 def current_changes() -> list[dict]:
     """Every change between the corpus and the current code, classified."""
     corpus = load_corpus()["designs"]
+    allowed = load_allowed()
     changes = []
     for design in designs():
         expected = corpus[design.case_id]
@@ -878,23 +990,43 @@ def current_changes() -> list[dict]:
             record_with_old_peak_rule(design, trimmers=False) if trimmed and measured else None
         )
         untrimmed_changes = {} if untrimmed is None else changed_items(expected, untrimmed)
+        # The grade floor's counterfactual, for builds with a part the table does not list.
+        floored = measured and _has_unsourced_build_part(actual)
+        unfloored = record_without_floor(design) if floored else None
+        untrimmed_unfloored = (
+            record_without_floor(design, trimmers=False) if floored and trimmed else None
+        )
         for item, (before, after) in changed.items():
             if item in trimmed:
                 kinds, reason = _classify_with_trimmers(
-                    design, item, expected, actual, untrimmed, untrimmed_changes, untrimmed_peaks
+                    design,
+                    item,
+                    expected,
+                    actual,
+                    untrimmed,
+                    untrimmed_changes,
+                    untrimmed_peaks,
+                    untrimmed_unfloored,
                 )
             else:
-                kinds, reason = classify(design, item, before, after, changed, actual, old_peaks)
-            changes.append(
-                {
-                    "case": design.case_id,
-                    "item": item,
-                    "kinds": kinds,
-                    "reason": reason,
-                    # The reviewed new facts: any later change to the item fails the test.
-                    "after": after,
-                }
-            )
+                kinds, reason = classify(
+                    design, item, before, after, changed, actual, old_peaks, unfloored
+                )
+            change = {
+                "case": design.case_id,
+                "item": item,
+                "kinds": kinds,
+                "reason": reason,
+                # The reviewed new facts: any later change to the item fails the test.
+                "after": after,
+            }
+            if "g" in kinds:
+                previous = allowed.get((design.case_id, item))
+                if floor_explains(item, unfloored[item], previous, before):
+                    change["after_without_floor"] = reviewed_without_floor(previous, before)
+                else:
+                    change["kinds"], change["reason"] = [], "not a permitted change"
+            changes.append(change)
     return changes
 
 

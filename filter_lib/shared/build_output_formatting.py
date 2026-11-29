@@ -9,12 +9,17 @@ import textwrap
 
 from .build_analysis import RANDOM_CASES_LIMITATION
 from .build_types import BuildAnalysisResult, CircuitMeasurement, ComponentSubstitution
-from .capacitor_choice import assumed_tolerance_pct
-from .capacitor_grades import require_grade
+from .capacitor_choice import policy_not_sourced_pct
+from .capacitor_grades import (
+    FINE_STEP_PARTS_TEXT,
+    SMALLEST_SOURCED_TEXT,
+    has_fine_step,
+    require_grade,
+)
 from .circuit_display_names import display_component_name
 from .component_realization import FIXED_PLUS_TRIMMER_METHOD, inductor_case_tolerance_pct
 from .display_helpers import SECTION_RULE, wrap_keeping_units
-from .eseries import TOLERANCE_NOT_SOURCED
+from .eseries import BELOW_SMALLEST_SOURCED_STATUS, TOLERANCE_NOT_SOURCED
 from .formatting import (
     band_edge_digits,
     format_capacitance,
@@ -49,6 +54,7 @@ METRIC_LABELS = {
 # Why a calculated value was used instead of a chosen part, by substitution status.
 _FALLBACK_REASONS = {
     "expert_override_required": "below 1 pF; no part chosen",
+    BELOW_SMALLEST_SOURCED_STATUS: f"below {SMALLEST_SOURCED_TEXT}; no part chosen",
     NO_QUALIFYING_SUGGESTION: "no inductor suggestion used",
     SUGGESTIONS_NOT_USED: "inductor suggestions not used",
 }
@@ -218,6 +224,8 @@ def trimmer_part_text(substitution: ComponentSubstitution) -> str:
     assert trimmer is not None
     setting = trimmer.setting
     fixed = " || ".join(format_capacitance(value) for value in substitution.physical_parts)
+    if has_fine_step(substitution.physical_parts):
+        fixed += f" ({FINE_STEP_PARTS_TEXT})"
     text = f"{fixed} + " if fixed else ""
     # The knob setting, then what it gives with the series inductance at the tank frequency.
     text += (
@@ -260,7 +268,8 @@ def _format_substitution(substitution: ComponentSubstitution, eseries: str | Non
     elif substitution.inductor_kind is not None:
         detail += f", {KIND_LABELS[substitution.inductor_kind].lower()} {substitution.part_name}"
     elif eseries is not None:
-        detail += f" ({eseries})"
+        fine = f", {FINE_STEP_PARTS_TEXT}" if has_fine_step(substitution.physical_parts) else ""
+        detail += f" ({eseries}{fine})"
     if substitution.stray_capacitance_f:
         detail += f", plus {formatter(substitution.stray_capacitance_f)} stray (assumed)"
     return f"  {name}: {detail}"
@@ -446,11 +455,16 @@ def capacitor_tolerance_text(analysis: BuildAnalysisResult) -> str:
             f"{grade}-grade tolerance"
         )
     assumed = any(
-        item.kind == "C" and item.status in (TOLERANCE_NOT_SOURCED, "expert_override_required")
+        item.kind == "C"
+        and item.status
+        in (TOLERANCE_NOT_SOURCED, "expert_override_required", BELOW_SMALLEST_SOURCED_STATUS)
         for item in analysis.nominal_realization.substitutions
     )
     if assumed:
-        text += f" (±{assumed_tolerance_pct(policy):g}% where not sourced)"
+        text += (
+            " (where not sourced, the larger of the grade floor and "
+            f"±{policy_not_sourced_pct(policy):g}%)"
+        )
     return text
 
 

@@ -21,7 +21,7 @@ import pytest
 from filter_lib.shared.srf_screen import DESIGN_ALLOWANCE_PCT, DRIFT_ALLOWANCE_PCT
 from tests.cli_parity_helpers import cli_stdout
 
-IMPLEMENTED_THROUGH_PHASE = 1
+IMPLEMENTED_THROUGH_PHASE = 2
 LAST_PHASE = 11
 FIXTURE = Path(__file__).parent / "fixtures" / "buildable_matrix_expectations.json"
 INDUCTOR_KINDS = ("toroid", "air-coil", "chip")
@@ -319,7 +319,54 @@ def _check_inductors(monkeypatch, capsys, argv: list[str], expected: dict) -> No
         assert shown[best["rank"] - 1]["part_name"] == want["default"]["part"], name
 
 
-CHECKERS = {"inductors": _check_inductors}
+def _check_capacitors(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
+    """Each capacitor's chosen parts and their tolerances, or why it has no part.
+
+    Parts are resolved from the design alone, so the check runs the cell without its build.
+    ``every_capacitor`` lists every capacitor of the design; ``couplers_and_ends`` only those.
+    A band-pass tank also names the neighbours its need holds at their calculated values.
+    """
+    part_level = [arg for arg in argv if arg != "--sim-build"]
+    data = json.loads(cli_stdout(monkeypatch, capsys, *part_level, "--format", "json"))
+    rows = {
+        row["name"]: row
+        for group in data["components"].values()
+        for row in group
+        if "value_farads" in row
+    }
+    tanks = {tank["name"]: tank for tank in (data.get("tank_trimmers") or {"tanks": []})["tanks"]}
+    [(scope, wanted)] = expected.items()
+    assert scope in ("every_capacitor", "couplers_and_ends"), scope
+    if scope == "every_capacitor":
+        assert set(rows) == set(wanted)
+    for name, want in wanted.items():
+        row = rows[name]
+        match = row["standard_match"]
+        if "target_pf" in want:
+            assert row["value_farads"] * 1e12 == pytest.approx(want["target_pf"], abs=1e-6), name
+        if "part" in want:
+            assert want["part"] is None
+            assert match["selected"] is None, name
+            assert want["reason"] in " ".join(match["warnings"]), name
+            if "fallback_tolerance_pf" in want:
+                fallback = want["fallback_tolerance_pf"]
+                assert match["tolerance_unavailable"] is (fallback is None), name
+                if fallback is not None:
+                    got = match["fallback_tolerance_farads"] * 1e12
+                    assert got == pytest.approx(fallback, rel=1e-9), name
+        else:
+            components = match["selected"]["components"]
+            got = [part["value_farads"] * 1e12 for part in components]
+            assert got == pytest.approx(want["parts_pf"], rel=1e-12), name
+            tolerances = [part["tolerance_farads"] * 1e12 for part in components]
+            assert tolerances == pytest.approx(want["tolerances_pf"], rel=1e-9), name
+            assert match["tolerance_basis"] == want["basis"], name
+        if "tank_need_held_fixed" in want:
+            held = [item["part"] for item in tanks[name]["held_fixed"]]
+            assert held == want["tank_need_held_fixed"], name
+
+
+CHECKERS = {"inductors": _check_inductors, "capacitors": _check_capacitors}
 
 
 @pytest.mark.parametrize(("cell_id", "field"), _due())
@@ -342,8 +389,19 @@ def _every_inductor_has_a_part(item: dict) -> None:
     assert all(inductor["default"] for inductor in field["value"].values())
 
 
+def _sub_pf_series_capacitors(item: dict) -> None:
+    """Every capacitor of the cell (all series parts of a high-pass T) is below 1 pF, unchosen."""
+    cell = next(cell for cell in _cells() if cell["id"] == item["cell"])
+    field = cell["expected"]["capacitors"]
+    assert field["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
+    capacitors = field["value"]["every_capacitor"]
+    assert capacitors
+    for want in capacitors.values():
+        assert want["part"] is None and want["target_pf"] < 1
+
+
 # Named outcomes that hold through a cell's own fields; the rest get checkers in their phases.
-NAMED_CHECKERS = {"F2": _every_inductor_has_a_part}
+NAMED_CHECKERS = {"F2": _every_inductor_has_a_part, "F3": _sub_pf_series_capacitors}
 
 
 @pytest.mark.parametrize(
