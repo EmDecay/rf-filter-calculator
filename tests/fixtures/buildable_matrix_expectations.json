@@ -1135,7 +1135,48 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 57.67044,
+        "parts_pf": [6.8, 51.0],
+        "tolerances_pf": [0.5, 2.55],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp2": {
+        "target_pf": 62.513366,
+        "parts_pf": [62.0],
+        "tolerances_pf": [3.1],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp3": {
+        "target_pf": 57.67044,
+        "parts_pf": [6.8, 51.0],
+        "tolerances_pf": [0.5, 2.55],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cs12": {"target_pf": 0.417012, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Cs23": {"target_pf": 0.417012, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Ce_in": {
+        "target_pf": 5.296711,
+        "parts_pf": [2.2, 3.0],
+        "tolerances_pf": [0.25, 0.25],
+        "basis": "sourced"
+       },
+       "Ce_out": {
+        "target_pf": 5.296711,
+        "parts_pf": [2.2, 3.0],
+        "tolerances_pf": [0.25, 0.25],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "response_check": {"fixed_at_start_of_phase": 5},
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
@@ -1211,7 +1252,48 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 19.977192,
+        "parts_pf": [20.0],
+        "tolerances_pf": [1.0],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp2": {
+        "target_pf": 21.689597,
+        "parts_pf": [3.6, 18.0],
+        "tolerances_pf": [0.25, 0.9],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp3": {
+        "target_pf": 19.977192,
+        "parts_pf": [20.0],
+        "tolerances_pf": [1.0],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cs12": {"target_pf": 0.150764, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Cs23": {"target_pf": 0.150764, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Ce_in": {
+        "target_pf": 1.876739,
+        "parts_pf": [1.8],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       },
+       "Ce_out": {
+        "target_pf": 1.876739,
+        "parts_pf": [1.8],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "response_check": {"fixed_at_start_of_phase": 5},
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
@@ -1287,7 +1369,38 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 13.463573,
+        "parts_pf": [4.3, 9.1],
+        "tolerances_pf": [0.25, 0.5],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs12"]
+       },
+       "Cp2": {
+        "target_pf": 14.221001,
+        "parts_pf": [3.0, 11.0],
+        "tolerances_pf": [0.25, 0.55],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs12", "Cs23"]
+       },
+       "Cp3": {
+        "target_pf": 13.463573,
+        "parts_pf": [4.3, 9.1],
+        "tolerances_pf": [0.25, 0.5],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs23"]
+       },
+       "Cs12": {"target_pf": 0.042549, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
+       "Cs23": {"target_pf": 0.042549, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
+       "Ce_in": {"target_pf": 0.802493, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.1},
+       "Ce_out": {"target_pf": 0.802493, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.1}
+      }
+     }
+    },
     "response_check": {"fixed_at_start_of_phase": 5},
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
@@ -1349,7 +1462,38 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 6.288395,
+        "parts_pf": [6.2],
+        "tolerances_pf": [0.5],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp2": {
+        "target_pf": 7.096316,
+        "parts_pf": [2.7, 4.3],
+        "tolerances_pf": [0.25, 0.25],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp3": {
+        "target_pf": 6.288395,
+        "parts_pf": [6.2],
+        "tolerances_pf": [0.5],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cs12": {"target_pf": 0.111237, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Cs23": {"target_pf": 0.111237, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Ce_in": {"target_pf": 0.934132, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.25},
+       "Ce_out": {"target_pf": 0.934132, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.25}
+      }
+     }
+    },
     "response_check": {"fixed_at_start_of_phase": 5},
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
@@ -1411,7 +1555,38 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 6.912105,
+        "parts_pf": [6.8],
+        "tolerances_pf": [0.5],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs12"]
+       },
+       "Cp2": {
+        "target_pf": 7.306347,
+        "parts_pf": [3.6, 3.6],
+        "tolerances_pf": [0.25, 0.25],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs12", "Cs23"]
+       },
+       "Cp3": {
+        "target_pf": 6.912105,
+        "parts_pf": [6.8],
+        "tolerances_pf": [0.5],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs23"]
+       },
+       "Cs12": {"target_pf": 0.02247, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
+       "Cs23": {"target_pf": 0.02247, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
+       "Ce_in": {"target_pf": 0.41806, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Ce_out": {"target_pf": 0.41806, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1}
+      }
+     }
+    },
     "response_check": {"fixed_at_start_of_phase": 5},
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
@@ -1458,7 +1633,48 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 18.20664,
+        "parts_pf": [18.0],
+        "tolerances_pf": [0.9],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp2": {
+        "target_pf": 21.096454,
+        "parts_pf": [10.0, 11.0],
+        "tolerances_pf": [0.5, 0.55],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp3": {
+        "target_pf": 18.20664,
+        "parts_pf": [18.0],
+        "tolerances_pf": [0.9],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cs12": {"target_pf": 0.507097, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.1},
+       "Cs23": {"target_pf": 0.507097, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.1},
+       "Ce_in": {
+        "target_pf": 3.481111,
+        "parts_pf": [3.6],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       },
+       "Ce_out": {
+        "target_pf": 3.481111,
+        "parts_pf": [3.6],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "response_check": {"fixed_at_start_of_phase": 5},
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
@@ -1519,7 +1735,48 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 19.944345,
+        "parts_pf": [20.0],
+        "tolerances_pf": [1.0],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp2": {
+        "target_pf": 21.652431,
+        "parts_pf": [3.6, 18.0],
+        "tolerances_pf": [0.25, 0.9],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp3": {
+        "target_pf": 19.944345,
+        "parts_pf": [20.0],
+        "tolerances_pf": [1.0],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cs12": {"target_pf": 0.150241, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Cs23": {"target_pf": 0.150241, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Ce_in": {
+        "target_pf": 1.871838,
+        "parts_pf": [1.8],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       },
+       "Ce_out": {
+        "target_pf": 1.871838,
+        "parts_pf": [1.8],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "response_check": {"fixed_at_start_of_phase": 5},
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
@@ -1570,7 +1827,31 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "C1": {
+        "target_pf": 121.680646,
+        "parts_pf": [47.0, 75.0],
+        "tolerances_pf": [2.35, 3.75],
+        "basis": "sourced"
+       },
+       "C2": {
+        "target_pf": 209.554343,
+        "parts_pf": [100.0, 110.0],
+        "tolerances_pf": [5.0, 5.5],
+        "basis": "sourced"
+       },
+       "C3": {
+        "target_pf": 121.680646,
+        "parts_pf": [47.0, 75.0],
+        "tolerances_pf": [2.35, 3.75],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "build": {"fixed_at_start_of_phase": 6},
     "verdict": {"fixed_at_start_of_phase": 6}
    }
@@ -1608,7 +1889,25 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "C1": {
+        "target_pf": 145.49017,
+        "parts_pf": [15.0, 130.0],
+        "tolerances_pf": [0.75, 6.5],
+        "basis": "sourced"
+       },
+       "C2": {
+        "target_pf": 145.49017,
+        "parts_pf": [15.0, 130.0],
+        "tolerances_pf": [0.75, 6.5],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "build": {"fixed_at_start_of_phase": 6},
     "verdict": {"fixed_at_start_of_phase": 6}
    }
@@ -1651,7 +1950,25 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "C1": {
+        "target_pf": 5.158612,
+        "parts_pf": [5.1],
+        "tolerances_pf": [0.5],
+        "basis": "sourced"
+       },
+       "C2": {
+        "target_pf": 5.158612,
+        "parts_pf": [5.1],
+        "tolerances_pf": [0.5],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "build": {"fixed_at_start_of_phase": 6},
     "verdict": {"fixed_at_start_of_phase": 6}
    }
@@ -1703,7 +2020,37 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "C1": {
+        "target_pf": 9.114913,
+        "parts_pf": [9.1],
+        "tolerances_pf": [0.5],
+        "basis": "sourced"
+       },
+       "C2": {
+        "target_pf": 8.713348,
+        "parts_pf": [4.3, 4.3],
+        "tolerances_pf": [0.25, 0.25],
+        "basis": "sourced"
+       },
+       "C3": {
+        "target_pf": 8.713348,
+        "parts_pf": [4.3, 4.3],
+        "tolerances_pf": [0.25, 0.25],
+        "basis": "sourced"
+       },
+       "C4": {
+        "target_pf": 9.114913,
+        "parts_pf": [9.1],
+        "tolerances_pf": [0.5],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "build": {"fixed_at_start_of_phase": 6},
     "verdict": {"fixed_at_start_of_phase": 6}
    }
@@ -1748,7 +2095,43 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "C1": {
+        "target_pf": 2.001606,
+        "parts_pf": [2.0],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       },
+       "C2": {
+        "target_pf": 1.514985,
+        "parts_pf": [1.5],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       },
+       "C3": {
+        "target_pf": 1.49641,
+        "parts_pf": [1.5],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       },
+       "C4": {
+        "target_pf": 1.514985,
+        "parts_pf": [1.5],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       },
+       "C5": {
+        "target_pf": 2.001606,
+        "parts_pf": [2.0],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "build": {"fixed_at_start_of_phase": 6},
     "verdict": {"fixed_at_start_of_phase": 6}
    }
@@ -1798,7 +2181,18 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "C1": {"target_pf": 0.500401, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.1},
+       "C2": {"target_pf": 0.378746, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "C3": {"target_pf": 0.374103, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "C4": {"target_pf": 0.378746, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "C5": {"target_pf": 0.500401, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.1}
+      }
+     }
+    },
     "build": {"fixed_at_start_of_phase": 6},
     "verdict": {"fixed_at_start_of_phase": 6}
    }
@@ -1841,7 +2235,48 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 72.428662,
+        "parts_pf": [36.0, 36.0],
+        "tolerances_pf": [1.8, 1.8],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp2": {
+        "target_pf": 78.526237,
+        "parts_pf": [39.0, 39.0],
+        "tolerances_pf": [1.95, 1.95],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp3": {
+        "target_pf": 72.428662,
+        "parts_pf": [36.0, 36.0],
+        "tolerances_pf": [1.8, 1.8],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cs12": {"target_pf": 0.526477, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.1},
+       "Cs23": {"target_pf": 0.526477, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.1},
+       "Ce_in": {
+        "target_pf": 6.670595,
+        "parts_pf": [6.8],
+        "tolerances_pf": [0.5],
+        "basis": "sourced"
+       },
+       "Ce_out": {
+        "target_pf": 6.670595,
+        "parts_pf": [6.8],
+        "tolerances_pf": [0.5],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "response_check": {"fixed_at_start_of_phase": 5},
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
@@ -1892,7 +2327,31 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "C1": {
+        "target_pf": 91.260484,
+        "parts_pf": [91.0],
+        "tolerances_pf": [4.55],
+        "basis": "sourced"
+       },
+       "C2": {
+        "target_pf": 157.165758,
+        "parts_pf": [75.0, 82.0],
+        "tolerances_pf": [3.75, 4.1],
+        "basis": "sourced"
+       },
+       "C3": {
+        "target_pf": 91.260484,
+        "parts_pf": [91.0],
+        "tolerances_pf": [4.55],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "build": {"fixed_at_start_of_phase": 6},
     "verdict": {"fixed_at_start_of_phase": 6}
    }
@@ -1935,7 +2394,48 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 48.285775,
+        "parts_pf": [9.1, 39.0],
+        "tolerances_pf": [0.5, 1.95],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp2": {
+        "target_pf": 52.350825,
+        "parts_pf": [9.1, 43.0],
+        "tolerances_pf": [0.5, 2.15],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp3": {
+        "target_pf": 48.285775,
+        "parts_pf": [9.1, 39.0],
+        "tolerances_pf": [0.5, 1.95],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cs12": {"target_pf": 0.350984, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Cs23": {"target_pf": 0.350984, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Ce_in": {
+        "target_pf": 4.447063,
+        "parts_pf": [4.3],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       },
+       "Ce_out": {
+        "target_pf": 4.447063,
+        "parts_pf": [4.3],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "response_check": {"fixed_at_start_of_phase": 5},
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
@@ -1986,7 +2486,31 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "C1": {
+        "target_pf": 60.840323,
+        "parts_pf": [22.0, 39.0],
+        "tolerances_pf": [1.1, 1.95],
+        "basis": "sourced"
+       },
+       "C2": {
+        "target_pf": 104.777172,
+        "parts_pf": [43.0, 62.0],
+        "tolerances_pf": [2.15, 3.1],
+        "basis": "sourced"
+       },
+       "C3": {
+        "target_pf": 60.840323,
+        "parts_pf": [22.0, 39.0],
+        "tolerances_pf": [1.1, 1.95],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "build": {"fixed_at_start_of_phase": 6},
     "verdict": {"fixed_at_start_of_phase": 6}
    }
@@ -2029,7 +2553,48 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 41.387807,
+        "parts_pf": [8.2, 33.0],
+        "tolerances_pf": [0.5, 1.65],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp2": {
+        "target_pf": 44.872136,
+        "parts_pf": [18.0, 27.0],
+        "tolerances_pf": [0.9, 1.35],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cp3": {
+        "target_pf": 41.387807,
+        "parts_pf": [8.2, 33.0],
+        "tolerances_pf": [0.5, 1.65],
+        "basis": "sourced",
+        "tank_need_held_fixed": []
+       },
+       "Cs12": {"target_pf": 0.300844, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Cs23": {"target_pf": 0.300844, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Ce_in": {
+        "target_pf": 3.811768,
+        "parts_pf": [3.9],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       },
+       "Ce_out": {
+        "target_pf": 3.811768,
+        "parts_pf": [3.9],
+        "tolerances_pf": [0.25],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "response_check": {"fixed_at_start_of_phase": 5},
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
@@ -2080,7 +2645,31 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "C1": {
+        "target_pf": 52.148848,
+        "parts_pf": [22.0, 30.0],
+        "tolerances_pf": [1.1, 1.5],
+        "basis": "sourced"
+       },
+       "C2": {
+        "target_pf": 89.809004,
+        "parts_pf": [43.0, 47.0],
+        "tolerances_pf": [2.15, 2.35],
+        "basis": "sourced"
+       },
+       "C3": {
+        "target_pf": 52.148848,
+        "parts_pf": [22.0, 30.0],
+        "tolerances_pf": [1.1, 1.5],
+        "basis": "sourced"
+       }
+      }
+     }
+    },
     "build": {"fixed_at_start_of_phase": 6},
     "verdict": {"fixed_at_start_of_phase": 6}
    }
@@ -2123,7 +2712,38 @@
       }
      }
     },
-    "capacitors": {"fixed_at_start_of_phase": 2},
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 113.279432,
+        "parts_pf": [51.0, 62.0],
+        "tolerances_pf": [2.55, 3.1],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs12"]
+       },
+       "Cp2": {
+        "target_pf": 113.679415,
+        "parts_pf": [39.0, 75.0],
+        "tolerances_pf": [1.95, 3.75],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs12", "Cs23"]
+       },
+       "Cp3": {
+        "target_pf": 113.279432,
+        "parts_pf": [51.0, 62.0],
+        "tolerances_pf": [2.55, 3.1],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs23"]
+       },
+       "Cs12": {"target_pf": 0.001343, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
+       "Cs23": {"target_pf": 0.001343, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
+       "Ce_in": {"target_pf": 0.401332, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
+       "Ce_out": {"target_pf": 0.401332, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1}
+      }
+     }
+    },
     "response_check": {"fixed_at_start_of_phase": 5},
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
@@ -2307,7 +2927,7 @@
    "id": "F3",
    "cell": "range-hp-450mhz-n9-t-z200",
    "diagnosis": "sub-pF series capacitors",
-   "fixed_at_start_of_phase": 2
+   "holds_from_phase": 2
   },
   {
    "id": "F4",

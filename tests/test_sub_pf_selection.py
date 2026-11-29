@@ -2,7 +2,7 @@
 
 Without the switch no part is chosen below 1 pF and every output says how to turn it on.
 With it, the table, CSV, JSON, build simulation, and chosen-parts SPICE deck all pick the
-same standard capacitors.
+same sourced fine-step value (0.5–0.9 pF); below 0.5 pF no part is chosen even with it.
 """
 
 from __future__ import annotations
@@ -35,7 +35,8 @@ from tests.cli_parity_helpers import cli_stderr, cli_stdout
 
 # A 5 GHz 3-element Butterworth Pi low-pass has two 636.62 fF shunt capacitors.
 SUB_PF_LOWPASS = ("lp", "bw", "pi", "5GHz", "-n", "3")
-# A 500 MHz, 10 MHz wide bandpass has sub-pF coupling (90 fF) and end (909 fF) capacitors.
+# A 500 MHz, 10 MHz wide bandpass has sub-pF coupling (90 fF, below the smallest sourced
+# value) and end (909 fF) capacitors.
 SUB_PF_BANDPASS = ("bp", "bw", "top", "-f", "500MHz", "-b", "10MHz")
 # Leaves inductor suggestions out, so the table shows only the capacitor choices.
 NO_SUGGESTIONS = ("--inductor-suggestions", "none")
@@ -87,7 +88,10 @@ class TestParser:
             cli.main()
         text = " ".join(capsys.readouterr().out.split())
 
-        assert "--allow-sub-pf Also choose standard values for capacitors below 1 pF." in text
+        assert (
+            "--allow-sub-pf Also choose capacitors below 1 pF, from the sourced fine-step values "
+            "0.5–0.9 pF (whatever the E-series); below 0.5 pF no part is ever chosen." in text
+        )
 
 
 class TestDefaultChoosesNoSubPfPart:
@@ -165,21 +169,20 @@ class TestFlagChoosesSubPfParts:
             monkeypatch, capsys, *SUB_PF_LOWPASS, "--format", "spice", SUB_PF_CLI_FLAG
         )
 
-        assert "  Use:            75.00 fF || 560.00 fF (-0.3%)" in table
+        assert "  Use:            600.00 fF (-5.8%)" in table
         assert "Warning" not in table
-        assert match["status"] == "tolerance_not_sourced"  # no sub-pF E24 value is sourced
+        assert match["status"] == "recommended"  # the 0.6 pF fine step is sourced
+        assert match["tolerance_basis"] == "sourced"
         assert match["policy"]["allow_sub_pf"] is True
-        assert [part["value_farads"] for part in match["selected"]["components"]] == [
-            7.5e-14,
-            5.6e-13,
+        assert match["selected"]["components"] == [
+            {"value_farads": 6e-13, "tolerance_farads": 1e-13}
         ]
-        assert row["RecommendedStdValues"] == "75.00 fF || 560.00 fF"
-        assert row["RecommendationPolicy"].endswith("minimum-cap=disabled")
+        assert row["RecommendedStdValues"] == "600.00 fF"
+        assert row["RecommendationPolicy"].endswith("minimum-cap=0.5pF")
         substitution = build["nominal_build"]["substitutions"][0]
-        assert substitution["physical_parts_si"] == [7.5e-14, 5.6e-13]
+        assert substitution["physical_parts_si"] == [6e-13]
         assert build["build_model"]["match_policy"]["allow_sub_pf"] is True
-        assert re.search(r"^C1A 1 0 7\.5e-14$", deck, re.M)
-        assert re.search(r"^C1B 1 0 5\.6e-13$", deck, re.M)
+        assert re.search(r"^C1 1 0 6e-13$", deck, re.M)
         assert SUB_PF_WARNING not in deck
 
     def test_bandpass_coupling_capacitors_follow_the_flag(self, monkeypatch, capsys):
@@ -191,10 +194,13 @@ class TestFlagChoosesSubPfParts:
             monkeypatch, capsys, *SUB_PF_BANDPASS, "--format", "spice", SUB_PF_CLI_FLAG
         )
 
-        assert "Cs12 calculated 89.95 fF\n  Use:            none (below 1 pF" in default
-        assert "Cs12 calculated 89.95 fF\n  Use:            43.00 fF || 47.00 fF (+0.1%)" in allowed
-        assert re.search(r"^CK1A 1 2 4\.3e-14$", deck, re.M)
-        assert re.search(r"^CIN 4 1 9\.1e-13$", deck, re.M)
+        # 89.95 fF is below the smallest sourced value: no part either way.
+        below = "Cs12 calculated 89.95 fF\n  Use:            none (below 0.5 pF; see warning)"
+        assert below in default and below in allowed
+        assert "Ce_in calculated 909.08 fF\n  Use:            none (below 1 pF" in default
+        assert "Ce_in calculated 909.08 fF\n  Use:            900.00 fF (-1.0%)" in allowed
+        assert re.search(r"^CK1 1 2 8\.99\d*e-14$", deck, re.M)
+        assert re.search(r"^CIN 4 1 9e-13$", deck, re.M)
 
     def test_capacitors_above_one_picofarad_are_unchanged(self, monkeypatch, capsys):
         design_args = ("lp", "bw", "pi", "10MHz", "--format", "json", *NO_SUGGESTIONS)
@@ -255,7 +261,7 @@ class TestCliRejectsTheFlagWhereItHasNoEffect:
         )
 
         # The build block lists the chosen parts; the raw table itself has no E-series rows.
-        assert "75.00 fF" in out and "560.00 fF" in out
+        assert "600.00 fF" in out
         assert "Use:" not in out
 
 
@@ -284,10 +290,11 @@ class TestDesignLayer:
         assert outcome.allow_sub_pf is True
         assert outcome.build_analysis.match_policy.allow_sub_pf is True
         substitution = outcome.build_analysis.nominal_realization.substitutions[0]
-        assert substitution.method == "e_series_parallel"
+        assert substitution.method == "e_series_single"
+        assert substitution.physical_parts == (6e-13,)
         # The table and the chosen-parts deck pick the same capacitors as the build.
         table = "\n".join(render_lines(outcome, RenderOptions()))
-        assert re.search(r"Use: +75.00 fF \|\| 560.00 fF", table)
+        assert re.search(r"Use: +600.00 fF", table)
         assert SUB_PF_WARNING not in export_spice(outcome, "nominal_build")
         assert SUB_PF_WARNING in export_spice(design(_request()), "nominal_build")
 

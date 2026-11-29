@@ -162,6 +162,23 @@ using today's part choices:
 
 Those capacitors keep today's nominal rule, labelled "tolerance not sourced".
 
+**How the calculator uses the coverage below 1 pF and outside it.**
+
+- **Fine steps.** Below 1 pF the only sourced values are 0.5–0.9 pF in 0.1 pF steps (rows
+  above), and no E-series value below 1 pF is among them. So every series chooses from these
+  five values below 1 pF, as singles and as pair members (`--allow-sub-pf`); the table labels
+  such a part a "fine-step value".
+- **Below 0.5 pF.** Nothing is sourced (every request was refused), so no capacitor gets a
+  part there, with or without `--allow-sub-pf`: "below the smallest sourced value (0.5 pF)".
+- **Grade floors.** A value without a sourced part (a nominal-rule part outside the coverage,
+  or a calculated value used without a part) has no sourced tolerance. The calculator assumes
+  the larger of p % (the entered tolerance, else 5 %) and the grade's tolerance for its value
+  range from the table above, open at both ends and the looser of two neighbours between
+  ranges. That floor is the tightest tolerance the series offers at that value: an assumption
+  derived from these rows, not a sourced tolerance. When the floor is at least the value (a
+  calculated 0.04 pF against ±0.1 pF) the tolerance is unavailable and the build keeps the
+  value fixed.
+
 **Worked example.** For 13.4744 pF with E24 values from 1 pF, a 10:1 pair limit and a 0.2 pF
 stray allowance for the second part of a pair, an exhaustive search over this table gives:
 

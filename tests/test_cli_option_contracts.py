@@ -301,8 +301,10 @@ def test_subnormal_capacitor_matching_reports_expert_action_in_default_json(
 
     payload = json.loads(capsys.readouterr().out)
     match = payload["components"]["capacitors"][0]["standard_match"]
-    assert match["status"] == "expert_override_required"
+    assert match["status"] == "below_smallest_sourced_value"
     assert match["selected"] is None
+    assert match["tolerance_unavailable"] is True
+    assert match["nearest"] == {"value_farads": 5e-13, "error_pct": None}
 
 
 def test_subnormal_capacitor_table_does_not_present_nearest_as_recommendation(
@@ -321,12 +323,11 @@ def test_subnormal_capacitor_table_does_not_present_nearest_as_recommendation(
 
     output = capsys.readouterr().out
     assert "Each capacitor gets the single part or parallel pair" in output
-    assert "  Use:            none (below 1 pF; see warning)" in output
-    assert ", for reference only" in output
+    assert "  Use:            none (below 0.5 pF; see warning)" in output
+    assert "  Nearest single: 500.00 fF (error too large to state), for reference only" in output
     assert (
-        "  Warning: Below 1 pF no part is chosen automatically. Choose one manually, or" in output
+        "  Warning: No part is chosen: the calculated value is below the smallest sourced" in output
     )
-    assert '           turn on "Allow capacitors below 1 pF" (--allow-sub-pf).' in output
 
 
 @pytest.mark.parametrize(

@@ -340,7 +340,8 @@ def test_sub_pf_option_is_the_cli_allow_sub_pf_output(monkeypatch, capsys, state
     wizard = _wizard_output(state)
 
     assert _document(wizard) == _document(expected)
-    assert "560.00 fF" in wizard or "5.6e-13" in wizard or "5.60e-13" in wizard
+    # The 0.6 pF fine step that only the switch allows.
+    assert "600.00 fF" in wizard or "6e-13" in wizard or "6.00e-13" in wizard
 
 
 def test_sub_pf_option_reaches_the_saved_json_export(monkeypatch, capsys):

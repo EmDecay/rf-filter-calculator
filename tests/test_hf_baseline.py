@@ -186,3 +186,100 @@ def test_a_trimmer_split_explains_only_its_own_tanks_rows():
     assert kinds([*trimmed, ["CT1Z", "1", "0", 1.0], *others]) == []
     # A tank the build does not split is not explained either.
     assert kinds([*without(*tank_rows), ["CT1", "1", "0", 1.2e-10], *others]) == []
+
+
+# The parent's reviewed build summaries of ``hp-ch-t-30MHz-n9`` (E96 build), before the grade
+# floor: its 8.87 pF parts then varied by 5%. The floor-off record must reproduce them.
+_UNFLOORED_SUMMARIES = [
+    [
+        "peak_transducer_gain_db",
+        -0.004784066610297195,
+        -0.00017375413826454863,
+        1.928654933106574e-15,
+        25,
+        0,
+    ],
+    ["worst_passband_db", -16.778740920841578, -0.8869270063553851, -0.610136784650621, 25, 0],
+    ["cutoff_hz", 27408952.047325067, 29474530.005089927, 31898895.57671136, 25, 0],
+]
+
+
+def _coherent_low(record: dict) -> dict[str, float]:
+    """Each varied part's factor in the build's all-low tolerance case."""
+    return dict(next(case[1] for case in record["build_cases"] if case[0] == "coherent:low"))
+
+
+def test_the_floor_counterfactual_restores_the_old_five_percent_cases():
+    """Switching the grade floor off (kind g) restores the reviewed summaries and factors."""
+    design = next(item for item in tool.designs() if item.case_id == "hp-ch-t-30MHz-n9")
+    actual, unfloored = tool.record(design), tool.record_without_floor(design)
+
+    assert tool._same("build_summaries", _UNFLOORED_SUMMARIES, unfloored["build_summaries"])
+    assert not tool._same("build_cases", unfloored["build_cases"], actual["build_cases"])
+    # C2A is the unsourced 8.87 pF part: 5% without the floor, ±0.5 pF (5.64%) with it.
+    low, old_low = _coherent_low(actual), _coherent_low(unfloored)
+    assert old_low["C2A"] == pytest.approx(0.95, rel=1e-12)
+    assert low["C2A"] == pytest.approx(1 - 0.5 / 8.87, rel=1e-12)
+    # A part the floor does not raise (60.4 pF, whose floor is 5%) keeps its factor.
+    assert low["C1"] == old_low["C1"] == pytest.approx(0.95, rel=1e-12)
+    kinds, reason = tool.classify(
+        design,
+        "build_cases",
+        None,
+        actual["build_cases"],
+        {},
+        actual,
+        None,
+        unfloored,
+    )
+    assert "g" in kinds and "grade floor (C2, C4)" in reason
+
+
+def test_every_floor_change_returns_to_its_reviewed_value_with_the_floor_off():
+    """Each kind (g) entry stores its value before the floor; switching the floor off gives it."""
+    floor_entries = [entry for entry in ALLOWED.values() if "g" in entry["kinds"]]
+    assert {entry["case"] for entry in floor_entries} == {
+        "lp-bw-pi-14.2MHz-n9",
+        "hp-ch-t-30MHz-n9",
+        "bp-ch-top-14.2MHz-350kHz-n5",
+        "bp-bs-top-21.2MHz-500kHz-n3",
+    }
+    by_case = {design.case_id: design for design in DESIGNS}
+    for case_id in {entry["case"] for entry in floor_entries}:
+        unfloored = tool.record_without_floor(by_case[case_id])
+        for entry in (entry for entry in floor_entries if entry["case"] == case_id):
+            item = entry["item"]
+            assert tool._same(item, entry["after_without_floor"], unfloored[item]), (case_id, item)
+
+
+def test_the_floor_cannot_explain_a_change_it_does_not_cause():
+    """A build item whose floor-off record still differs from its reviewed value is refused."""
+    reviewed = [["coherent:low", [["C2A", 0.95], ["L1", 0.9]], {}]]
+    floored_only = [["coherent:low", [["C2A", 1 - 0.5 / 8.87], ["L1", 0.9]], {}]]
+    unfloored_wrong = [["coherent:low", [["C2A", 0.95], ["L1", 0.25]], {}]]
+    entry = {"kinds": ["c"], "after": reviewed}
+
+    assert tool.floor_explains("build_cases", reviewed, entry, None)
+    assert not tool.floor_explains("build_cases", unfloored_wrong, entry, None)
+    # No entry yet: the floor-off record must be the corpus value.
+    assert tool.floor_explains("build_cases", reviewed, None, reviewed)
+    assert not tool.floor_explains("build_cases", floored_only, None, reviewed)
+    # An entry already explained by the floor needs its stored value.
+    assert tool.floor_explains(
+        "build_cases", reviewed, {"kinds": ["g"], "after_without_floor": reviewed}, None
+    )
+    assert not tool.floor_explains("build_cases", reviewed, {"kinds": ["g"], "after": []}, None)
+
+
+def test_regenerating_the_allow_list_keeps_the_reviewed_value_before_the_floor():
+    """Each run compares with, and stores, the first reviewed value: it never creeps."""
+    reviewed = [["coherent:low", [["C2A", 0.95], ["L1", 0.9]], {}]]
+    first = [["coherent:low", [["C2A", 0.95], ["L1", 0.9 * (1 + 7.5e-8)]], {}]]
+    second = [["coherent:low", [["C2A", 0.95], ["L1", 0.9 * (1 + 1.5e-7)]], {}]]
+    entry = {"kinds": ["c"], "after": reviewed}
+
+    assert tool.floor_explains("build_cases", first, entry, None)
+    stored = {"kinds": ["c", "g"], "after_without_floor": tool.reviewed_without_floor(entry, None)}
+    assert stored["after_without_floor"] == reviewed
+    # The next run compares with the original value, so a drift past the tolerance fails.
+    assert not tool.floor_explains("build_cases", second, stored, None)

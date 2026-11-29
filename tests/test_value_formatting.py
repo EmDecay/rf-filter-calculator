@@ -250,16 +250,26 @@ class TestEseriesMatchLines:
         ]
 
     def test_sub_pf_target_chooses_no_part_and_shows_nearest_for_reference(self):
-        lines = _match_lines(1e-15, "E12", format_capacitance, "additive")
+        lines = _match_lines(0.62e-12, "E12", format_capacitance, "additive")
 
-        assert lines[:2] == [
+        assert lines == [
             "  Use:            none (below 1 pF; see warning)",
-            "  Nearest single: 1.00 fF (0.0%), for reference only",
-        ]
-        assert lines[2:] == [
+            "  Nearest single: 600.00 fF (-3.2%), for reference only",
             "  Warning: Below 1 pF no part is chosen automatically. Choose one manually, or",
             '           turn on "Allow capacitors below 1 pF" (--allow-sub-pf).',
         ]
+
+    def test_a_target_below_half_a_picofarad_shows_the_smallest_sourced_part(self):
+        lines = _match_lines(1e-15, "E12", format_capacitance, "additive")
+
+        assert lines[:2] == [
+            "  Use:            none (below 0.5 pF; see warning)",
+            "  Nearest single: 500.00 fF (+49900.0%), for reference only",
+        ]
+        warnings = " ".join(" ".join(line.split()) for line in lines[2:])
+        assert "below the smallest sourced value (0.5 pF)" in warnings
+        # Its tolerance floor (±0.1 pF) is larger than the value: unavailable.
+        assert "Tolerance unavailable" in warnings
 
     def test_non_positive_target_is_rejected_before_any_line_is_formatted(self):
         with pytest.raises(ValueError, match="positive and finite"):

@@ -26,8 +26,9 @@ MetricExtractor = Callable[[CircuitMeasurement], float | None]
 def screened_elements(circuit: NamedCircuit) -> tuple[tuple[str, float], ...]:
     """Return ``(name, fractional tolerance)`` of each part the tolerance cases vary.
 
-    Fixed elements (assumed parasitics) are left out, so adding one never changes the
-    case list or the seeded draws of the real parts.
+    Fixed elements (assumed parasitics, trimmers, and a capacitor held at its calculated
+    value because its tolerance is unavailable, ``fixed_reason``) are left out, so adding one
+    never changes the case list or the seeded draws of the real parts.
     """
     screened = []
     for element in circuit.elements:

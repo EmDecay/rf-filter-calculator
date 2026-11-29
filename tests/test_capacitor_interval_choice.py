@@ -25,7 +25,8 @@ from filter_lib.shared.eseries import (
     match_component,
 )
 from filter_lib.shared.formatting import format_capacitance
-from tests.capacitor_interval_oracle import best_choice
+from tests.capacitor_interval_oracle import SMALLEST_SOURCED, best_choice
+from tests.capacitor_interval_oracle import outcome as oracle_outcome
 from tests.cli_parity_helpers import cli_stdout
 
 PF = 1e-12
@@ -158,6 +159,49 @@ def test_choices_equal_the_brute_force_for_many_targets(config):
         assert max(chosen) <= 10 * min(chosen)
 
 
+# Every 0.01 pF from 0.30 to 2.50 pF: below 0.5 pF, the fine steps, and pairs that use them.
+_SMALL_TARGETS = [F(hundredths, 100) for hundredths in range(30, 251)]
+
+
+@pytest.mark.parametrize("grade", ["standard", "tight"])
+@pytest.mark.parametrize("series", ["E12", "E24"])
+def test_small_capacitors_equal_the_brute_force_with_sub_pf_parts(series, grade):
+    """With ``--allow-sub-pf``: the fine steps below 1 pF, and no part below 0.5 pF."""
+    for decimal_target in _SMALL_TARGETS:
+        target = F(float(decimal_target) * PF) * 10**12
+        # The 0.5 pF limit reads the target as written (the float nearest 0.5 pF is 0.5 pF,
+        # though its binary value is a little below); scores use the binary value.
+        if decimal_target >= SMALLEST_SOURCED:
+            target = max(target, SMALLEST_SOURCED)
+        expected = oracle_outcome(target, series=series, grade=grade, allow_sub_pf=True)
+        match = match_component(
+            float(decimal_target) * PF,
+            series,
+            parallel_mode="additive",
+            policy=MatchPolicy(grade=grade, allow_sub_pf=True),
+        )
+        if expected["parts"] is None:
+            assert match.selected_components is None, target
+            assert match.tolerance_unavailable is (expected["fallback_tolerance"] is None)
+            continue
+        chosen = tuple(F(repr(value)) * 10**12 for value in match.selected_components)
+        assert chosen == expected["parts"], target
+        tolerances = tuple(F(repr(value)) * 10**12 for value in match.part_tolerances_f)
+        assert tolerances == pytest.approx(expected["tolerances"], rel=1e-12), target
+        assert match.status == "recommended", target
+
+
+@pytest.mark.parametrize("target", ["0.3", "0.62", "0.95"])
+def test_without_sub_pf_parts_a_small_target_falls_back_at_its_floor(target):
+    expected = oracle_outcome(F(target))
+    match = match_component(float(F(target)) * PF, "E24", parallel_mode="additive")
+
+    assert expected["parts"] is None and match.selected_components is None
+    assert F(repr(match.fallback_tolerance_f)) * 10**12 == pytest.approx(
+        expected["fallback_tolerance"], rel=1e-12
+    )
+
+
 # -- Tie-breaks, margin, ratio, floor ---------------------------------------------------
 
 
@@ -271,7 +315,8 @@ def test_override_reaches_the_chosen_parts_tolerances():
     [
         (13.3e-12, "E96", None, 0.05),  # 13.3 pF: a three-digit value
         (22.7e-9, "E24", None, 0.05),  # above 10 nF
-        (13.3e-12, "E96", 3.0, 0.03),  # the override replaces the assumed 5%
+        (13.3e-12, "E96", 3.0, 0.05),  # 3% is under the 5% floor of 10-910 pF
+        (13.3e-12, "E96", 8.0, 0.08),  # the override replaces the assumed 5%
     ],
 )
 def test_values_the_series_does_not_make_keep_the_nominal_rule(target, series, override, fraction):
@@ -325,7 +370,8 @@ def test_a_pair_with_one_part_outside_the_table_keeps_the_sourced_tolerance_of_t
 
     141.55 pF is a band-pass tank (``bp bs top -f 21.2MHz -b 500kHz -n 3``, Cp2).
     """
-    for override, fractions in ((None, (0.05, 0.05)), (0.0, (0.0, 0.05)), (8.0, (0.08, 0.08))):
+    # An explicit 0 is the floor alone: 5% for 31.6 pF on the standard grade.
+    for override, fractions in ((None, (0.05, 0.05)), (0.0, (0.05, 0.05)), (8.0, (0.08, 0.08))):
         match = match_component(
             TANK_141_PF,
             "E96",
@@ -353,4 +399,9 @@ def test_not_sourced_assumptions_are_stated_in_csv_and_the_chosen_parts_deck(mon
 
     c1 = csv_text.splitlines()[1]
     assert "tolerance_not_sourced" in c1 and "not-sourced-tolerance=5%(assumed)" in c1
-    assert re.search(r"^\* part used: C1 .* tolerance-not-sourced=5%-assumed$", deck, re.M)
+    # 6.49 and 6.98 pF: the ±0.5 pF floor of 5.1-9.9 pF beats 5%.
+    assert re.search(
+        r"^\* part used: C1 .* tolerance-not-sourced=6\.49pF\+/-0\.5pF,6\.98pF\+/-0\.5pF-assumed$",
+        deck,
+        re.M,
+    )

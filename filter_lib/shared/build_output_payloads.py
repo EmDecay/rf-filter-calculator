@@ -146,6 +146,8 @@ def _element_payload(element: CircuitElement) -> dict[str, Any]:
         "loss_reference_frequency_hz": element.loss_reference_frequency_hz,
         "tolerance_fraction": element.tolerance,
         "fixed": element.fixed,
+        # Why a chosen part is held at its value (its tolerance is unavailable), else null.
+        "fixed_reason": element.fixed_reason,
         "series_inductance_h": element.series_inductance_h,
     }
 

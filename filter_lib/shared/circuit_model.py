@@ -21,7 +21,8 @@ class CircuitElement:
     build simulation's tolerance cases use; ``None`` for an element that is not a
     chosen part. A ``fixed`` element (an assumed parasitic, such as the stray
     capacitance across a parallel pair, or a trimmer, which tuning sets) keeps its value in
-    every tolerance case. ``series_inductance_h`` is a capacitor's series inductance (a
+    every tolerance case; ``fixed_reason`` says why a chosen part is held at its value (its
+    tolerance is unavailable). ``series_inductance_h`` is a capacitor's series inductance (a
     trimmer's), simulated in its own branch and written to SPICE as an inductor in series.
     The first letter of ``name`` is the element's kind, so a SPICE reader sees it as
     the element it is.
@@ -39,6 +40,7 @@ class CircuitElement:
     tolerance: float | None = None
     fixed: bool = False
     series_inductance_h: float = 0.0
+    fixed_reason: str | None = None
 
     def __post_init__(self) -> None:
         if (
@@ -57,6 +59,10 @@ class CircuitElement:
             raise ValueError("element tolerance must be a fraction from 0 to under 1")
         if not isinstance(self.fixed, bool):
             raise ValueError("element fixed flag must be a boolean")
+        if self.fixed_reason is not None and (
+            not isinstance(self.fixed_reason, str) or not self.fixed_reason or not self.fixed
+        ):
+            raise ValueError("a fixed reason must be a non-empty text on a fixed element")
         if any(
             not isinstance(node, int) or isinstance(node, bool) or node < 0
             for node in (self.node1, self.node2)

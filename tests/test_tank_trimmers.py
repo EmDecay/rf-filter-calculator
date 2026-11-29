@@ -260,7 +260,8 @@ def test_the_design_s_resonator_q_changes_the_need():
 
 def test_the_original_2m_band_pass_gets_a_conditional_need_not_a_guaranteed_split():
     tanks = design(_two_metre()).parts.tanks
-    unsourced = no_part_assumption(5)
+    # The unchosen 0.386 pF couplers vary by the ±0.1 pF floor (5% of them is 0.019 pF).
+    unsourced = no_part_assumption("±0.1 pF")
 
     assert tanks["CT1"].need.assumptions == (("Cs12", unsourced),)
     assert tanks["CT2"].need.assumptions == (("Cs12", unsourced), ("Cs23", unsourced))
@@ -284,7 +285,8 @@ def test_the_json_names_a_conditional_need_and_every_fit_as_conditional(monkeypa
     assert trimmers["assumed_series_inductance_h"] == ASSUMED_TRIMMER_SERIES_INDUCTANCE_H
     first = trimmers["tanks"][0]
     assert first["name"] == "Cp1" and first["need_basis"] == "conditional"
-    assert first["assumptions"] == [{"part": "Cs12", "assumption": no_part_assumption(5)}]
+    assert first["assumptions"] == [{"part": "Cs12", "assumption": no_part_assumption("±0.1 pF")}]
+    assert first["held_fixed"] == []
     assert {split["fit"] for tank in trimmers["tanks"] for split in tank["splits"]} == {
         "conditional_on_series_inductance"
     }
@@ -355,7 +357,7 @@ def test_the_csv_lists_each_tank_s_split(monkeypatch, capsys):
     cp1, l1 = rows[0], rows[3]
 
     assert cp1["Component"] == "Cp1"
-    assert cp1["TrimmerPart"] == "BFC280820508"
+    assert cp1["TrimmerPart"] == "BFC280824508"
     assert cp1["TankFixedParts"] == "15.00 pF"
     assert cp1["TankNeedBasis"] == "conditional"
     assert float(cp1["TrimmerRequiredMinPF"]) <= float(cp1["TrimmerRequiredMaxPF"])
@@ -377,7 +379,9 @@ def test_the_intro_names_unequal_ports_and_a_trimmer_alone_has_no_fixed_part():
     assert _ports_text(50.0, 100.0) == "the 50 Ω source and the 100 Ω load"
     split = design(_two_metre(resonator_inductance=21e-9)).parts.tank("CT2").split
     assert _fixed_text(split) == "47.00 pF +"
-    alone = dataclasses.replace(split, fixed_parts_f=(), fixed_tolerances_f=())
+    alone = dataclasses.replace(
+        split, fixed_parts_f=(), fixed_tolerances_f=(), fixed_tolerance_fractions=()
+    )
     assert _fixed_text(alone) == "no fixed part,"
 
 

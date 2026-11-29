@@ -102,7 +102,7 @@ response graph and download buttons; downloads use the inputs of the result show
 | `--format json` | Output as JSON |
 | `-e E96` | Choose capacitors from the E96 standard values (96 per decade) |
 | `--no-match` | Show only calculated capacitor values; do not choose standard values |
-| `--allow-sub-pf` | Also choose standard values for capacitors below 1 pF |
+| `--allow-sub-pf` | Also choose capacitors below 1 pF, from the sourced 0.5–0.9 pF fine steps (none below 0.5 pF) |
 | `--inductor-suggestions` | Inductor suggestions in the table: `best` (default), `full`, `compact`, or `none` (left out of every output) |
 | `--sim-build` | Build simulation: the ideal values compared with the chosen parts, across tolerance cases |
 | `--format spice` | Export a generic SPICE deck (chosen parts by default, or `--spice-realization exact`, also spelled `calculated`) |

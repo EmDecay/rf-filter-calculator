@@ -128,10 +128,19 @@ def test_band_choice_has_the_web_labels():
     assert web == [("center", "Center and width"), ("edges", "Band edges")]
 
 
+def test_the_sub_pf_switch_has_the_shared_help_on_both_interfaces():
+    """The web form shows the one help text the wizard shows (``capacitor_policy_inputs``)."""
+    from filter_lib.design import capacitor_policy_inputs
+
+    app = (WEB / "app.py").read_text("utf-8")
+    assert "labels.allow_sub_pf_help" in _template("output_options.html")
+    assert re.search(r'^\s*"allow_sub_pf_help": SUB_PF_HELP,$', app, re.M)
+    assert SUB_PF_HELP is capacitor_policy_inputs.SUB_PF_HELP
+
+
 @pytest.mark.parametrize(
     "text",
     [
-        SUB_PF_HELP,
         TEXT_PLOT_LABEL,
         TEXT_PLOT_HELP,
         RAW_UNITS_LABEL,

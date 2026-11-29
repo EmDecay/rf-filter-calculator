@@ -22,6 +22,7 @@ from ...design.capacitor_policy_inputs import (
     GRADE_HELP,
     STRAY_FIELD_HELP,
     STRAY_FIELD_LABEL,
+    SUB_PF_HELP,
     TOLERANCE_FIELD_HELP,
     TOLERANCE_FIELD_LABEL,
     parse_stray_field,
@@ -99,10 +100,6 @@ RESPONSE_CHOICES = (
     ("no-export", None, "None"),
     ("export-json", "json", "JSON - also saved when you export the results"),
     ("export-csv", "csv", "CSV - also saved when you export the results"),
-)
-SUB_PF_HELP = (
-    "Also choose standard values for capacitors below 1 pF. When off, no part is chosen "
-    "below 1 pF and you choose one manually. Needs E12, E24, or E96."
 )
 TEXT_PLOT_LABEL = "Text plot in the table"
 TEXT_PLOT_HELP = (

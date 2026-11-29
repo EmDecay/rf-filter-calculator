@@ -50,7 +50,7 @@ uv run filter-calc lp <FILTER_TYPE> -T pi|t -f <FREQUENCY> [options]
 | `-r, --ripple` | 0.5 | Chebyshev ripple in dB, `0 < r <= 3.0` (ignored by other types) |
 | `-e, --eseries` | E24 | Standard capacitor values to choose from: E12, E24, or E96 (12, 24, or 96 values per decade); sets how many values there are, not part tolerance |
 | `--no-match` | - | Show only calculated capacitor values; do not choose standard values |
-| `--allow-sub-pf` | - | Also choose standard values for capacitors below 1 pF (see [below](#standard-capacitor-values-e-series)) |
+| `--allow-sub-pf` | - | Also choose capacitors below 1 pF, from the sourced 0.5–0.9 pF fine steps; none below 0.5 pF (see [below](#standard-capacitor-values-e-series)) |
 | `--raw` | - | Unrounded values in farads and henries (scientific notation), without standard-value matching |
 | `-q, --quiet` | - | Print only the component values, one per line |
 | `--format` | table | Output format: `table`, `json`, `csv`, `spice` |
@@ -315,7 +315,9 @@ susceptance matches the calculated design's.
   A toroid winding, a calculated inductor, a capacitor whose tolerance is not sourced, or a
   coupling capacitor with no chosen part makes it **conditional**, and the section names each
   assumption (`Conditional on assumed tolerances: Cs12 (no standard part chosen; its calculated
-  value at ±5% assumed).`). The assumed stray and the port resistances are stated inputs.
+  value at ±0.1 pF assumed).`). The assumed stray and the port resistances are stated inputs.
+  A coupling capacitor whose tolerance is unavailable is held at its calculated value, and the
+  tank is then **not a demonstrated fit** (`Not a demonstrated fit: …`).
 - **The trimmer's range there.** A trimmer's range is guaranteed at 200 kHz (Vishay), at 1 MHz
   (the Knowles glass and quartz piston trimmers) or at a frequency the maker does not state
   (Exxelia, Suntan and the Knowles K and K_HV lines); at VHF its series inductance raises its effective
@@ -635,6 +637,11 @@ one sourced C0G series, Murata GRM1885C1H…A01 (0603, 50 V);
 | 10–910 pF | ±5% | ±2% |
 | 1–10 nF | ±5% | ±5% |
 
+Below 1 pF the sourced series is made in 0.1 pF steps, so every E-series chooses from
+0.5, 0.6, 0.7, 0.8 and 0.9 pF there (the table labels such a part a "fine-step value").
+Nothing smaller is sourced: below 0.5 pF no part is chosen for any capacitor, even with
+`--allow-sub-pf`.
+
 ### How a value is chosen
 
 Each capacitor gets one choice, shown on the `Use:` line, by its worst case within tolerance.
@@ -649,12 +656,39 @@ value to either end.
   a pair's parts are within 10:1.
 - **Tolerance not sourced**: a value the sourced table does not list (most E96 values, and parts
   above 10 nF) is chosen by the nominal rule (the nearest single part within 1%, otherwise a
-  pair at least 0.5 points closer), and the row adds `Tolerance not sourced (a part is not in
-  the sourced table): chosen by nominal value, ±5% assumed for it.`
+  pair at least 0.5 points closer), and the row adds, for example, `Tolerance not sourced (a
+  part is not in the sourced table): chosen by nominal value, ±5% assumed (the larger of its
+  grade floor and 5%).`
 - **Below 1 pF**: no part is chosen automatically. The row reads `Use: none (below 1 pF; see
   warning)`, the nearest single value is shown for reference only, and the warning says `Below
   1 pF no part is chosen automatically. Choose one manually, or turn on "Allow capacitors below
   1 pF" (--allow-sub-pf).`
+- **Below 0.5 pF**: no part is chosen, with or without `--allow-sub-pf`. The row reads `Use:
+  none (below 0.5 pF; see warning)` and the warning says the value is `below the smallest
+  sourced value (0.5 pF)`.
+
+### Tolerance of a value without a sourced part
+
+A part the sourced table lists has its sourced tolerance (or the larger override). Any other
+value, a part the table does not list or a calculated value used without a part (its build
+simulation and its band-pass tank sizing), varies by the larger of its **grade floor** and p%
+of it, where p is `--capacitor-tolerance` or 5% when none is entered. An explicit 0 means the
+floor alone. The floors are the table above, open at both ends: standard ±0.1 pF up to 0.9 pF,
+±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF) and ±5% from 10 pF; tight ±0.05, ±0.1 and ±0.25 pF,
+±2% (10–910 pF) and ±5% from 1000 pF. Between two ranges (0.95 pF, 5.05 pF) the looser one
+applies. So an E96 1.02 pF part is ±0.25 pF, not ±5% (±0.05 pF).
+
+When the floor is at least the value (a calculated 0.04 pF against ±0.1 pF), the tolerance is
+**unavailable**: the warning says `Tolerance unavailable: …`, the build simulation keeps the
+value fixed in every tolerance case (JSON `circuit_elements[].fixed_reason`), and a band-pass
+tank whose need holds it fixed is **not a demonstrated fit** (`Not a demonstrated fit: …` in the
+Tank Trimmers section; in JSON `need_basis` `not_demonstrated`, `held_fixed`, `fits` false and
+each split's `fit` `not_demonstrated`; CSV `TrimmerFit` `not_demonstrated`). The split is still
+listed and simulated. No simulated part ever varies by its whole value or more.
+
+A band-pass tank capacitor below 0.5 pF gets no trimmer either: the Tank Trimmers section reads
+`Cp1: no part is chosen: the tank is below the smallest sourced value (0.5 pF).` (JSON
+`reason_none`) and the build uses the calculated value.
 
 The section heading states the grade, its tolerances, any override and the stray. Three
 options change the choice; they apply to the table, CSV, JSON, `--sim-build` and the
@@ -665,19 +699,23 @@ chosen-parts SPICE deck, need an E-series, and are refused with `--no-match`, `-
 | Option | Wizard and web | Meaning |
 |--------|----------------|---------|
 | `--capacitor-grade standard\|tight` | **Capacitor grade** | The tolerance grade (default standard; tight is one step tighter below 1000 pF, and from 1000 pF both grades are ±5%) |
-| `--capacitor-tolerance PCT` | **Capacitor tolerance (±%)** | An override that can only loosen the grade: each part uses the larger of this percentage and its grade's tolerance. Blank: the grade's tolerance. A value the sourced table does not list uses it instead of the assumed 5% |
+| `--capacitor-tolerance PCT` | **Capacitor tolerance (±%)** | An override that can only loosen the grade: each part uses the larger of this percentage and its grade's tolerance. Blank: the grade's tolerance. A value without a sourced part uses the larger of it (instead of the assumed 5%) and its grade floor |
 | `--stray-capacitance CAP` | **Stray capacitance per extra part** | The assumed stray across the second part of a pair, 0 to 10 pF (default 0.2 pF, blank in the wizard and web). An assumption: no source gives a pad-to-pad value for the footprint |
 
 `--allow-sub-pf` (**Allow capacitors below 1 pF** in the wizard and web UI) also chooses parts
-below 1 pF, all "tolerance not sourced" (the table lists no value below 1 pF). It applies to the
-same outputs, needs an E-series, and is refused with the same options.
+from 0.5 to 0.9 pF, the sourced fine steps, as singles and as pair members, whatever the
+E-series. It applies to the same outputs, needs an E-series, and is refused with the same
+options.
 
-JSON gives each choice's `status` (`recommended`, `tolerance_not_sourced` or
-`expert_override_required`) and `tolerance_basis` (`sourced` or `assumed`), and the rule in
-`standard_match.policy` (`rule`, `capacitor_series`, `capacitor_grade`, `grade_tolerances`,
-`tolerance_override_pct`, `assumed_tolerance_pct_when_not_sourced`, `stray_capacitance_f`,
-`stray_capacitance_basis`, `min_parallel_improvement_pct_points`, `minimum_capacitance_f`,
-`allow_sub_pf`). CSV gives the status and a one-line `RecommendationPolicy`. Standard values
+JSON gives each choice's `status` (`recommended`, `tolerance_not_sourced`,
+`expert_override_required` below 1 pF, or `below_smallest_sourced_value` below 0.5 pF),
+`tolerance_basis` (`sourced` or `assumed`), each part's `tolerance_farads`, and for a
+capacitor without a part `fallback_tolerance_farads` and `tolerance_unavailable`. The rule is
+in `standard_match.policy` (`rule`, `capacitor_series`, `capacitor_grade`, `grade_tolerances`,
+`tolerance_override_pct`, `assumed_tolerance_pct_when_not_sourced` (p), `grade_floors`,
+`smallest_sourced_capacitance_f`, `stray_capacitance_f`, `stray_capacitance_basis`,
+`min_parallel_improvement_pct_points`, `minimum_capacitance_f`, `allow_sub_pf`). CSV gives
+the status and a one-line `RecommendationPolicy` (with `not-sourced-floor=`). Standard values
 are chosen for capacitors only; inductors keep their calculated values, with
 [inductor suggestions](#inductor-suggestions) where a part qualifies.
 
@@ -688,19 +726,18 @@ From `uv run filter-calc lp bw pi 5GHz -n 3`, where the target is below 1 pF:
 ```text
 C1 calculated 636.62 fF
   Use:            none (below 1 pF; see warning)
-  Nearest single: 620.00 fF (-2.6%), for reference only
+  Nearest single: 600.00 fF (-5.8%), for reference only
   Warning: Below 1 pF no part is chosen automatically. Choose one manually, or
            turn on "Allow capacitors below 1 pF" (--allow-sub-pf).
 ```
 
-With `--allow-sub-pf` added, the same capacitor reads:
+With `--allow-sub-pf` added, the same capacitor gets the 0.6 pF fine step (±0.1 pF):
 
 ```text
 C1 calculated 636.62 fF
-  Use:            75.00 fF || 560.00 fF (-0.3%)
-  Nearest single: 620.00 fF (-2.6%)
-  Tolerance not sourced (a part is not in the sourced table): chosen by nominal
-    value, ±5% assumed for it.
+  Use:            600.00 fF (-5.8%)
+  600.00 fF is a fine-step value (sourced in 0.1 pF steps below 1 pF, whatever
+    the E-series).
 ```
 
 From `uv run filter-calc lp bw pi 146MHz -n 5`, a 2 m low-pass: the worst case of 13 pF

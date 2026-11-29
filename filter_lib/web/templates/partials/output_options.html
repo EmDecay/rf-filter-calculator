@@ -5,7 +5,7 @@
     {{ segmented("output_format", "Format", [("table", "Table"), ("quiet", "Values only"), ("json", "JSON"), ("csv", "CSV")]) }}
     {{ segmented("eseries", "Standard capacitor values", [("E12", "E12"), ("E24", "E24"), ("E96", "E96"), ("none", "None")], option="eseries") }}
     <div class="field field--wide checks">
-      {{ checkbox("allow_sub_pf", labels.allow_sub_pf, "Also choose standard values for capacitors below 1 pF. When off, no part is chosen below 1 pF and you choose one manually. Needs E12, E24, or E96.", option="allow_sub_pf") }}
+      {{ checkbox("allow_sub_pf", labels.allow_sub_pf, labels.allow_sub_pf_help, option="allow_sub_pf") }}
     </div>
     {{ segmented("capacitor_grade", labels.capacitor_grade, labels.capacitor_grade_choices, option="capacitor_grade") }}
     <p class="field__help field--wide">{{ labels.capacitor_grade_help }}</p>

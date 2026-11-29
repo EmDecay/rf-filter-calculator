@@ -10,7 +10,6 @@ from .build_types import (
     TrimmerSetting,
     TrimmerUse,
 )
-from .capacitor_choice import assumed_tolerance_pct
 from .circuit_display_names import SELF_CAPACITANCE_PREFIX, STRAY_PREFIX, display_component_name
 from .circuit_model import CircuitElement
 from .eseries import ESeriesMatch, MatchPolicy
@@ -51,19 +50,20 @@ def _realize_capacitor(
     """Realize one capacitor as the parts ``design()`` chose for it (``match``)."""
     selected = match.selected_components
     if selected is None:
+        name = display_component_name(element.name)
         warnings = list(match.warnings)
         warnings.append(
-            f"{display_component_name(element.name)}: No standard part chosen; "
-            "the simulation uses the calculated value."
+            f"{name}: No standard part chosen; the simulation uses the calculated value."
         )
-        physical = [
-            _with_loss(
-                # No part is chosen; the calculated value varies by the assumed tolerance.
-                replace(element, tolerance=assumed_tolerance_pct(policy) / 100.0),
-                quality_factor,
-                reference_frequency_hz,
-            )
-        ]
+        if match.tolerance_unavailable:
+            # Its grade floor is at least its value (the match's warning says so): it keeps
+            # that value in every tolerance case.
+            reason = match.tolerance_unavailable_reason
+            fallback = replace(element, tolerance=None, fixed=True, fixed_reason=reason)
+        else:
+            # The calculated value varies by its grade floor or the assumed percentage.
+            fallback = replace(element, tolerance=match.fallback_tolerance_fraction)
+        physical = [_with_loss(fallback, quality_factor, reference_frequency_hz)]
         substitution = ComponentSubstitution(
             logical_name=element.name,
             kind="C",
@@ -255,12 +255,12 @@ def realize_tank_split(
                 series_resistance_ohm=0.0,
                 quality_factor=None,
                 loss_reference_frequency_hz=None,
-                tolerance=tolerance / value,
+                tolerance=fraction,
             ),
             quality_factor,
             reference_frequency_hz,
         )
-        for suffix, value, tolerance in zip(suffixes, values, split.fixed_tolerances_f)
+        for suffix, value, fraction in zip(suffixes, values, split.fixed_tolerance_fractions)
     ]
     if split.stray_f:
         physical.append(stray_element(element, split.stray_f))

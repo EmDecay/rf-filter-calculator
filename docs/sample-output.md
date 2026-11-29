@@ -43,6 +43,9 @@ either end of its tolerance, plus the assumed stray across a pair) is closest to
 the calculated value; a pair only if it is at least 0.5 percentage points closer.
 Tolerance (standard grade, Murata GRM1885C1H…A01): ±0.1 pF (0.5–0.9 pF),
 ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (10–10000 pF).
+Without a sourced part a value varies by the larger of 5% and its grade floor:
+±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (from 10 pF),
+the looser between ranges.
 Stray: 0.2 pF across the second part of a pair (an assumption).
 
 C1 calculated 318.31 pF
@@ -61,7 +64,10 @@ shows the nearest single part for comparison. A value the sourced table does not
 chosen by the nominal rule and marked "Tolerance not sourced". Below 1 pF no part is chosen
 automatically: the row reads `Use: none (below 1 pF; see warning)`, the nearest single value is
 shown for reference only, and a warning names the `--allow-sub-pf` option (**Allow capacitors
-below 1 pF** in the wizard and web UI), which lets the calculator choose those values too.
+below 1 pF** in the wizard and web UI), which lets the calculator choose the sourced fine steps
+from 0.5 to 0.9 pF. Below 0.5 pF no part is chosen even with it: the row reads `Use: none
+(below 0.5 pF; see warning)` and the warning says the value is below the smallest sourced
+value (0.5 pF).
 Without `--inductor-suggestions none`, the table ends with the
 [inductor suggestions](#inductor-suggestions) and its footnote points to them.
 
@@ -104,6 +110,9 @@ either end of its tolerance, plus the assumed stray across a pair) is closest to
 the calculated value; a pair only if it is at least 0.5 percentage points closer.
 Tolerance (standard grade, Murata GRM1885C1H…A01): ±0.1 pF (0.5–0.9 pF),
 ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (10–10000 pF).
+Without a sourced part a value varies by the larger of 5% and its grade floor:
+±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (from 10 pF),
+the looser between ranges.
 Stray: 0.2 pF across the second part of a pair (an assumption).
 
 C1 calculated 318.31 pF
@@ -203,16 +212,15 @@ Rerun with "Resonator inductance" set to 21 nH (--tank-inductance 21nH). Recalcu
 Tank Trimmers
 ──────────────────────────────────────────────────
 ...
-Cp1: 15.00 pF + trimmer Vishay BFC280820508 (or BFC280823508), 1.50–5.00 pF guaranteed
-  Together they must supply 17.51–18.99 pF at 145.974 MHz; the trimmer must supply
-    1.56–4.74 pF, and its range there is 1.52–5.00 pF, assuming at most 10.34 nH series
-    inductance (the bound from its minimum SRF of 700 MHz at its maximum).
-  BFC2 808 film trimmer, 5 mm; radial through-hole; PP, 150 V; Q as stated: tan δ ≤ 25 ×
-    10⁻⁴ at 100 MHz, Cmax (Q ≥ 400); SRF min 700 MHz at Cmax; range guaranteed at
-    200 kHz.
+Cp1: 15.00 pF + trimmer Vishay BFC280824508, 1.20–5.00 pF guaranteed
+  Together they must supply 17.43–19.07 pF at 145.974 MHz; the trimmer must supply
+    1.48–4.82 pF, and its range there is 1.21–5.00 pF, assuming at most 10.00 nH series
+    inductance (an assumption; the maker states no bound).
+  BFC2 808 film trimmer, 5 mm; radial through-hole; PP, 150 V; Q as stated: tan δ ≤ 10 ×
+    10⁻⁴ at 1 MHz, Cmax (Q ≥ 1000); range guaranteed at 200 kHz.
   Source: Vishay, BFC2 808 Ø5 mm film trimmers, Rev. 06-Sep-2024, p. 3
   Conditional on assumed tolerances: Cs12 (no standard part chosen; its calculated value
-    at ±5% assumed).
+    at ±0.1 pF assumed).
 ```
 
 The need is conditional because Cs12 has no chosen part. After the advice every coupling
@@ -282,17 +290,21 @@ A selected capacitor fragment is:
             "kind": "parallel",
             "components": [
               {
-                "value_farads": 4.7e-11
+                "value_farads": 4.7e-11,
+                "tolerance_farads": 2.35e-12
               },
               {
-                "value_farads": 2.7e-10
+                "value_farads": 2.7e-10,
+                "tolerance_farads": 1.35e-11
               }
             ],
             "value_farads": 3.17e-10,
             "error_pct": -0.41151288120356627
           },
           "reason": "parallel_worst_case_materially_better",
-          "warnings": []
+          "warnings": [],
+          "fallback_tolerance_farads": null,
+          "tolerance_unavailable": false
         }
       }
     ]
@@ -378,8 +390,8 @@ uv run filter-calc lp bw pi 10MHz --format csv
 
 ```csv
 Component,Value,Unit,NearestStdValue,NearestStdUnit,NearestStdErrorPct,ParallelStdValues,ParallelStdErrorPct,Eseries,RecommendedStdKind,RecommendedStdValues,RecommendedStdErrorPct,RecommendationStatus,RecommendationReason,RecommendationWarnings,RecommendationPolicy,InductorKind,InductorPart,InductorSRFBasis,InductorBudgetNominalPct,InductorBudgetTolerancePct,InductorBudgetSRFDriftLowPct,InductorBudgetSRFDriftHighPct,ToroidCore,ToroidMix,ToroidTurns,ToroidAWG,ToroidActualL_uH,ToroidErrorPct,ToroidWireLength_mm,ToroidDCR_mohm,ToroidWireDCRReactanceRatioCeiling,ToroidTempCoeff_ppm,ToroidCandidateStatus,ToroidProvenanceStatus,ToroidCoreSourceURL,ToroidFrequencySourceURL,ToroidMechanicalStatus,ToroidMechanicalSourceURL,ToroidRFQStatus,ToroidSRFStatus,ToroidPowerStatus,ToroidWarnings,ChipManufacturer,ChipTolerancePct,ChipLTest_MHz,ChipSRFMin_MHz,ChipQMin,ChipQTest_MHz,ChipAchievedL_nH,ChipAchievedLAt_MHz,ChipSelfCapacitance_fF,ChipAllowanceLow_MHz,ChipAllowanceHigh_MHz,ChipSourceURL,ChipDriftAllowancePct,ChipDesignAllowancePct,ChipModelBasis,ChipWarnings
-C1,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
-C2,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+C1,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+C2,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 L1,1.59,µH,,,,,,,,,,,,,,toroid,T50-2,not_checked,-0.25,4.99,,,T50-2,2,18,20,1.5876,-0.25,310.8,12.15,8210,95,screened_candidate,primary_verified,https://datasheets.micrometals.com/T50-2-DataSheet.pdf,https://www.amidoncorp.com/2ipt/,manufacturer_single_layer,https://datasheets.micrometals.com/T50-2-DataSheet.pdf,not_assessed,not_assessed,not_assessed,"Not checked: RF Q, core loss, SRF, saturation, heating, power handling. Measure before use.",,,,,,,,,,,,,,,,
 ```
 

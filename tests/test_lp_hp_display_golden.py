@@ -123,6 +123,9 @@ GOLDENS = {
         "the calculated value; a pair only if it is at least 0.5 percentage points closer.\n"
         "Tolerance (standard grade, Murata GRM1885C1H…A01): ±0.1 pF (0.5–0.9 pF),\n"
         "±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (10–10000 pF).\n"
+        "Without a sourced part a value varies by the larger of 5% and its grade floor:\n"
+        "±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (from 10 pF),\n"
+        "the looser between ranges.\n"
         "Stray: 0.2 pF across the second part of a pair (an assumption).\n"
         "\n"
         "C1 calculated 318.31 pF\n"
@@ -237,6 +240,9 @@ GOLDENS = {
         "the calculated value; a pair only if it is at least 0.5 percentage points closer.\n"
         "Tolerance (standard grade, Murata GRM1885C1H…A01): ±0.1 pF (0.5–0.9 pF),\n"
         "±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (10–10000 pF).\n"
+        "Without a sourced part a value varies by the larger of 5% and its grade floor:\n"
+        "±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (from 10 pF),\n"
+        "the looser between ranges.\n"
         "Stray: 0.2 pF across the second part of a pair (an assumption).\n"
         "\n"
         "C1 calculated 636.62 pF\n"
@@ -332,6 +338,9 @@ GOLDENS = {
         "the calculated value; a pair only if it is at least 0.5 percentage points closer.\n"
         "Tolerance (standard grade, Murata GRM1885C1H…A01): ±0.1 pF (0.5–0.9 pF),\n"
         "±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (10–10000 pF).\n"
+        "Without a sourced part a value varies by the larger of 5% and its grade floor:\n"
+        "±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (from 10 pF),\n"
+        "the looser between ranges.\n"
         "Stray: 0.2 pF across the second part of a pair (an assumption).\n"
         "\n"
         "C1 calculated 508.11 pF\n"
@@ -449,6 +458,9 @@ GOLDENS = {
         "the calculated value; a pair only if it is at least 0.5 percentage points closer.\n"
         "Tolerance (standard grade, Murata GRM1885C1H…A01): ±0.1 pF (0.5–0.9 pF),\n"
         "±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (10–10000 pF).\n"
+        "Without a sourced part a value varies by the larger of 5% and its grade floor:\n"
+        "±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (from 10 pF),\n"
+        "the looser between ranges.\n"
         "Stray: 0.2 pF across the second part of a pair (an assumption).\n"
         "\n"
         "C1 calculated 349.09 pF\n"
@@ -542,6 +554,9 @@ GOLDENS = {
         "the calculated value; a pair only if it is at least 0.5 percentage points closer.\n"
         "Tolerance (standard grade, Murata GRM1885C1H…A01): ±0.1 pF (0.5–0.9 pF),\n"
         "±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (10–10000 pF).\n"
+        "Without a sourced part a value varies by the larger of 5% and its grade floor:\n"
+        "±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (from 10 pF),\n"
+        "the looser between ranges.\n"
         "Stray: 0.2 pF across the second part of a pair (an assumption).\n"
         "\n"
         "C1 calculated 1.59 nF\n"
@@ -633,6 +648,9 @@ GOLDENS = {
         "the calculated value; a pair only if it is at least 0.5 percentage points closer.\n"
         "Tolerance (standard grade, Murata GRM1885C1H…A01): ±0.1 pF (0.5–0.9 pF),\n"
         "±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (10–10000 pF).\n"
+        "Without a sourced part a value varies by the larger of 5% and its grade floor:\n"
+        "±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (from 10 pF),\n"
+        "the looser between ranges.\n"
         "Stray: 0.2 pF across the second part of a pair (an assumption).\n"
         "\n"
         "C1 calculated 3.18 nF\n"
@@ -751,6 +769,9 @@ GOLDENS = {
         "the calculated value; a pair only if it is at least 0.5 percentage points closer.\n"
         "Tolerance (standard grade, Murata GRM1885C1H…A01): ±0.1 pF (0.5–0.9 pF),\n"
         "±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (10–10000 pF).\n"
+        "Without a sourced part a value varies by the larger of 5% and its grade floor:\n"
+        "±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (from 10 pF),\n"
+        "the looser between ranges.\n"
         "Stray: 0.2 pF across the second part of a pair (an assumption).\n"
         "\n"
         "C1 calculated 2.90 nF\n"
@@ -847,6 +868,9 @@ GOLDENS = {
         "the calculated value; a pair only if it is at least 0.5 percentage points closer.\n"
         "Tolerance (standard grade, Murata GRM1885C1H…A01): ±0.1 pF (0.5–0.9 pF),\n"
         "±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (10–10000 pF).\n"
+        "Without a sourced part a value varies by the larger of 5% and its grade floor:\n"
+        "±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (from 10 pF),\n"
+        "the looser between ranges.\n"
         "Stray: 0.2 pF across the second part of a pair (an assumption).\n"
         "\n"
         "C1 calculated 1.99 nF\n"
@@ -1069,6 +1093,9 @@ EXPECTED_POLICY = {
     "±5% (10–10000 pF)",
     "tolerance_override_pct": None,
     "assumed_tolerance_pct_when_not_sourced": 5.0,
+    "grade_floors": "±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), "
+    "±5% (from 10 pF)",
+    "smallest_sourced_capacitance_f": 5e-13,
     "stray_capacitance_f": 2e-13,
     "stray_capacitance_basis": "assumption",
     "min_parallel_improvement_pct_points": 0.5,
@@ -1079,6 +1106,7 @@ EXPECTED_POLICY_SUMMARY = (
     "worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;"
     "part-tolerance=larger-of-grade-and-override;"
     "tolerance-override=none;not-sourced-tolerance=5%(assumed);"
+    "not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;"
     "stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF"
 )
 SINGLE_REASONS = {

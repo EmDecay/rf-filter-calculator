@@ -66,12 +66,24 @@ def build_standard_match(match: ESeriesMatch, eseries: str, unit_key: str) -> di
         "selected": None,
         "reason": match.recommendation_reason,
         "warnings": list(match.warnings),
+        # No part: the ± tolerance its calculated value varies by in a build, or null with
+        # ``tolerance_unavailable`` when its grade floor is at least the value.
+        "fallback_tolerance_farads": match.fallback_tolerance_f,
+        "tolerance_unavailable": match.tolerance_unavailable,
     }
+
+    def components(values: tuple[float, ...]) -> list[dict]:
+        """Each part's value and its own ± tolerance (farads; null when not known)."""
+        tolerances = match.part_tolerances_f or (None,) * len(values)
+        return [
+            {unit_key: value, "tolerance_farads": tolerance}
+            for value, tolerance in zip(values, tolerances)
+        ]
 
     if match.recommended_kind == "single":
         standard["selected"] = {
             "kind": "single",
-            "components": [{unit_key: match.single_value}],
+            "components": components((match.single_value,)),
             unit_key: match.single_value,
             "error_pct": match.single_error_pct,
         }
@@ -82,7 +94,7 @@ def build_standard_match(match: ESeriesMatch, eseries: str, unit_key: str) -> di
         and match.parallel_error_pct is not None
     ):
         standard["parallel"] = {
-            "components": [{unit_key: match.parallel[0]}, {unit_key: match.parallel[1]}],
+            "components": components(match.parallel),
             unit_key: match.parallel_value,
             "error_pct": match.parallel_error_pct,
         }
@@ -158,7 +170,7 @@ def csv_match_fields(match: ESeriesMatch | None, formatter, eseries: str | None)
     return [
         nearest_val,
         nearest_unit,
-        format_fixed(match.nearest_error_pct, 1),
+        "" if match.nearest_error_pct is None else format_fixed(match.nearest_error_pct, 1),
         parallel_vals,
         parallel_err,
         eseries,
