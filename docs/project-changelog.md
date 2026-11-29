@@ -413,6 +413,18 @@ RF practice. Flags, choice values, JSON keys, and CSV columns are unchanged.
   self-resonance basis, and no self-capacitance model validated for 2–6 turns). The
   [VHF Toroid Core Data](component-data-sources-toroid-cores.md) appendix records each
   toroid datasheet examined. No calculator output changes.
+- Two more evidence appendices, used by no output yet:
+  - [Inductor Family Data](component-data-sources-inductor-families.md): wirewound chip
+    inductors below 10 nH and above 100 nH (including absolute-nH tolerance codes) and
+    Coilcraft catalog air-core coils, part by part, with go or no-go per family and the
+    screen results for the buildable VHF/UHF acceptance designs;
+  - [Band Edges, Policy References and Design Citations](component-data-sources-band-edges.md):
+    the U.S. amateur band edges from 47 CFR 97.301 and 97.303(h), the published filter
+    specifications behind the buildability thresholds, and the Y–Δ, capacitive-transformation
+    and alignment references.
+
+  The main page adds the Murata 0.5–0.9 pF fine-step reference sheets in both grades and
+  re-confirms that no value below 0.5 pF is sourced. No calculator output changes.
 
 ## 2.3.0 — 2026-10-08 — Plain-Language Output and Aligned Interfaces
 

@@ -1,0 +1,2483 @@
+{
+ "schema_version": 1,
+ "about": "Expected outcomes of the buildable VHF/UHF acceptance matrix, one record per cell. Each field of 'expected' is either a value with the phase from which it holds ('holds_from_phase', 'value') or the phase at whose start it is fixed ('fixed_at_start_of_phase'). 'commands' gives the filter-calc arguments to use from each phase on; '--band', '--coupler-parts' and '--end-coupling' do not exist before the phases that add them. 'oracles' names the independent check each field's value comes from. tests/test_buildable_matrix_acceptance.py asserts every value whose phase has been implemented.",
+ "defaults": "50 ohm, E24, standard grade; Chebyshev 0.1 dB unless the family is named; band-pass top -n 3, ladders pi -n 5",
+ "oracles": {
+  "inductors": "the independent exact SRF screen of the phase 1 evidence tables (docs/component-data-sources-inductor-families.md), which reproduces every pick of the 6e339d1 catalog",
+  "capacitors": "the worst-case interval rule with the fine-step values and grade floors, by hand and with tests/capacitor_interval_oracle.py",
+  "design": "the preset cutoff formulas (ladders) and the independent band-pass verifier over the padded mask",
+  "response_check": "the maintained netlist-simulation gates (edge, outer edge, shape)",
+  "couplers": "the brute-force capacitor-T oracle, with no ceiling and no cut",
+  "end_coupling": "the tapped-divider hand calculation and the independent verifier",
+  "verdict": "the truth table of spec section 13, applied to the outcomes fixed for this cell",
+  "loss": "bisection on the exact design's centre loss under a uniform inductor Q (the model of bandpass/model_diagnostics.py)",
+  "build": "the build simulation's per-case records against Z and the preset mask"
+ },
+ "verdict_codes": {
+  "H1": "Cannot be built with catalogued parts",
+  "H2": "Buildability was not checked: part selection is turned off",
+  "H3": "Can be built with catalogued parts, but misses a limit",
+  "H4": "Can be built with catalogued parts; some checks did not run",
+  "H5": "Can be built with catalogued parts; every check the calculator runs passed"
+ },
+ "cells": [
+  {
+   "id": "preset-6m-lp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["lp", "ch", "pi", "--band", "6m", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-6m-hp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["hp", "ch", "pi", "--band", "6m", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-6m-bp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["bp", "ch", "top", "--band", "6m", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-lp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["lp", "ch", "pi", "--band", "2m", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-hp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["hp", "ch", "pi", "--band", "2m", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-bp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["bp", "ch", "top", "--band", "2m", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-1.25m-lp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["lp", "ch", "pi", "--band", "1.25m", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-1.25m-hp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["hp", "ch", "pi", "--band", "1.25m", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-1.25m-bp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["bp", "ch", "top", "--band", "1.25m", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-70cm-lp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["lp", "ch", "pi", "--band", "70cm", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-70cm-hp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["hp", "ch", "pi", "--band", "70cm", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-70cm-bp",
+   "group": "vhf-uhf-presets",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["bp", "ch", "top", "--band", "70cm", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-160m-bp-r0.5",
+   "group": "preset-bp-default-ripple",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "160m", "-n", "3", "-r", "0.5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-80m-bp-r0.5",
+   "group": "preset-bp-default-ripple",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "80m", "-n", "3", "-r", "0.5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-6m-bp-r0.5",
+   "group": "preset-bp-default-ripple",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "6m", "-n", "3", "-r", "0.5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-70cm-bp-r0.5",
+   "group": "preset-bp-default-ripple",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "70cm", "-n", "3", "-r", "0.5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-160m-lp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "ch", "pi", "--band", "160m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-160m-hp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "ch", "pi", "--band", "160m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-80m-lp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "ch", "pi", "--band", "80m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-80m-hp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "ch", "pi", "--band", "80m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-60m-lp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "ch", "pi", "--band", "60m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-60m-hp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "ch", "pi", "--band", "60m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-40m-lp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "ch", "pi", "--band", "40m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-40m-hp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "ch", "pi", "--band", "40m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-30m-lp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "ch", "pi", "--band", "30m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-30m-hp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "ch", "pi", "--band", "30m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-20m-lp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "ch", "pi", "--band", "20m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-20m-hp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "ch", "pi", "--band", "20m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-17m-lp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "ch", "pi", "--band", "17m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-17m-hp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "ch", "pi", "--band", "17m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-15m-lp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "ch", "pi", "--band", "15m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-15m-hp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "ch", "pi", "--band", "15m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-12m-lp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "ch", "pi", "--band", "12m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-12m-hp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "ch", "pi", "--band", "12m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-10m-lp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "ch", "pi", "--band", "10m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-10m-hp",
+   "group": "hf-presets-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "ch", "pi", "--band", "10m", "-n", "5", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-160m-bp",
+   "group": "hf-presets-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "160m", "-n", "3", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-80m-bp",
+   "group": "hf-presets-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "80m", "-n", "3", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-60m-bp",
+   "group": "hf-presets-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "60m", "-n", "3", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-40m-bp",
+   "group": "hf-presets-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "40m", "-n", "3", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-30m-bp",
+   "group": "hf-presets-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "30m", "-n", "3", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-20m-bp",
+   "group": "hf-presets-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "20m", "-n", "3", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-17m-bp",
+   "group": "hf-presets-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "17m", "-n", "3", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-15m-bp",
+   "group": "hf-presets-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "15m", "-n", "3", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-12m-bp",
+   "group": "hf-presets-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "12m", "-n", "3", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-10m-bp",
+   "group": "hf-presets-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "10m", "-n", "3", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-160m-bp-build",
+   "group": "hf-preset-builds",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["bp", "ch", "top", "--band", "160m", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-40m-bp-build",
+   "group": "hf-preset-builds",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["bp", "ch", "top", "--band", "40m", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-10m-bp-build",
+   "group": "hf-preset-builds",
+   "commands": [
+    {
+     "from_phase": 4,
+     "argv": ["bp", "ch", "top", "--band", "10m", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-bw-lp",
+   "group": "preset-families-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "bw", "pi", "--band", "2m", "-n", "5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-40m-bw-lp",
+   "group": "preset-families-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "bw", "pi", "--band", "40m", "-n", "5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-bw-hp",
+   "group": "preset-families-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "bw", "pi", "--band", "2m", "-n", "5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-40m-bw-hp",
+   "group": "preset-families-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "bw", "pi", "--band", "40m", "-n", "5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-bs-lp",
+   "group": "preset-families-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "bs", "pi", "--band", "2m", "-n", "5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-40m-bs-lp",
+   "group": "preset-families-ladders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "bs", "pi", "--band", "40m", "-n", "5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-bs-hp",
+   "group": "preset-families-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "bs", "pi", "--band", "2m", "-n", "5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-40m-bs-hp",
+   "group": "preset-families-ladders",
+   "commands": [{"from_phase": 4, "argv": ["hp", "bs", "pi", "--band", "40m", "-n", "5", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 6,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-bw-bp",
+   "group": "preset-families-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "bw", "top", "--band", "2m", "-n", "3", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-40m-bw-bp",
+   "group": "preset-families-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "bw", "top", "--band", "40m", "-n", "3", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-bs-bp",
+   "group": "preset-families-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "bs", "top", "--band", "2m", "-n", "3", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-40m-bs-bp",
+   "group": "preset-families-bp",
+   "commands": [{"from_phase": 4, "argv": ["bp", "bs", "top", "--band", "40m", "-n", "3", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-bw-bp-build",
+   "group": "family-build",
+   "commands": [{"from_phase": 4, "argv": ["bp", "bw", "top", "--band", "2m", "-n", "3", "-e", "E24", "--sim-build"]}],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-bw-bp-n2",
+   "group": "orders",
+   "commands": [{"from_phase": 4, "argv": ["bp", "bw", "top", "--band", "2m", "-n", "2", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-bp-n9",
+   "group": "orders",
+   "commands": [{"from_phase": 4, "argv": ["bp", "ch", "top", "--band", "2m", "-n", "9", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-bw-lp-n2",
+   "group": "orders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "bw", "pi", "--band", "2m", "-n", "2", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 8,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "preset-2m-lp-n9",
+   "group": "orders",
+   "commands": [{"from_phase": 4, "argv": ["lp", "ch", "pi", "--band", "2m", "-n", "9", "-r", "0.1", "-e", "E24"]}],
+   "build": false,
+   "final_in_phase": 8,
+   "expected": {
+    "design": {"fixed_at_start_of_phase": 4},
+    "inductors": {"fixed_at_start_of_phase": 4},
+    "capacitors": {"fixed_at_start_of_phase": 4},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "narrow-bp-50.0-50.5",
+   "group": "narrow-bp",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": [
+      "bp",
+      "ch",
+      "top",
+      "--fl",
+      "50MHz",
+      "--fh",
+      "50.5MHz",
+      "-n",
+      "3",
+      "-r",
+      "0.1",
+      "-e",
+      "E24",
+      "--sim-build"
+     ]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 158.368475,
+       "default": {"kind": "air-coil", "part": "132-12SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-12SMGLD"},
+       "chip": {"part": "LQW18ANR16G00D"}
+      },
+      "L2": {
+       "target_nh": 158.368475,
+       "default": {"kind": "air-coil", "part": "132-12SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-12SMGLD"},
+       "chip": {"part": "LQW18ANR16G00D"}
+      },
+      "L3": {
+       "target_nh": 158.368475,
+       "default": {"kind": "air-coil", "part": "132-12SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-12SMGLD"},
+       "chip": {"part": "LQW18ANR16G00D"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 1938.05, "2": 964.87, "3": 640.45},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "132-12SMGLD",
+       "stated_q_min": 95,
+       "q_test_frequency_mhz": 50,
+       "added_loss_db": 17.9,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "narrow-bp-144.0-145.5",
+   "group": "narrow-bp",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": [
+      "bp",
+      "ch",
+      "top",
+      "--fl",
+      "144MHz",
+      "--fh",
+      "145.5MHz",
+      "-n",
+      "3",
+      "-r",
+      "0.1",
+      "-e",
+      "E24",
+      "--sim-build"
+     ]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 54.977814,
+       "default": {"kind": "air-coil", "part": "1812SMS-56NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1812SMS-56NGLC"},
+       "chip": {"part": "0603CS-56NXGRW"}
+      },
+      "L2": {
+       "target_nh": 54.977814,
+       "default": {"kind": "air-coil", "part": "1812SMS-56NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1812SMS-56NGLC"},
+       "chip": {"part": "0603CS-56NXGRW"}
+      },
+      "L3": {
+       "target_nh": 54.977814,
+       "default": {"kind": "air-coil", "part": "1812SMS-56NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1812SMS-56NGLC"},
+       "chip": {"part": "0603CS-56NXGRW"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 1860.93, "2": 926.47, "3": 614.96},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1812SMS-56NGLC",
+       "stated_q_min": 100,
+       "q_test_frequency_mhz": 150,
+       "added_loss_db": 16.59,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "narrow-bp-222.0-223.0",
+   "group": "narrow-bp",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": [
+      "bp",
+      "ch",
+      "top",
+      "--fl",
+      "222MHz",
+      "--fh",
+      "223MHz",
+      "-n",
+      "3",
+      "-r",
+      "0.1",
+      "-e",
+      "E24",
+      "--sim-build"
+     ]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 35.765246,
+       "default": {"kind": "air-coil", "part": "B09TFLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "B09TFLC"},
+       "chip": {"part": "0603CS-36NXGRW"}
+      },
+      "L2": {
+       "target_nh": 35.765246,
+       "default": {"kind": "air-coil", "part": "B09TFLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "B09TFLC"},
+       "chip": {"part": "0603CS-36NXGRW"}
+      },
+      "L3": {
+       "target_nh": 35.765246,
+       "default": {"kind": "air-coil", "part": "B09TFLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "B09TFLC"},
+       "chip": {"part": "0603CS-36NXGRW"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "narrow-bp-430-440",
+   "group": "narrow-bp",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": [
+      "bp",
+      "ch",
+      "top",
+      "--fl",
+      "430MHz",
+      "--fh",
+      "440MHz",
+      "-n",
+      "3",
+      "-r",
+      "0.1",
+      "-e",
+      "E24",
+      "--sim-build"
+     ]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 18.296976,
+       "default": {"kind": "air-coil", "part": "2508-18NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "2508-18NGLC"},
+       "chip": {"part": "LQW18AN18NG00D"}
+      },
+      "L2": {
+       "target_nh": 18.296976,
+       "default": {"kind": "air-coil", "part": "2508-18NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "2508-18NGLC"},
+       "chip": {"part": "LQW18AN18NG00D"}
+      },
+      "L3": {
+       "target_nh": 18.296976,
+       "default": {"kind": "air-coil", "part": "2508-18NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "2508-18NGLC"},
+       "chip": {"part": "LQW18AN18NG00D"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "narrow-bp-432-434",
+   "group": "narrow-bp",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": [
+      "bp",
+      "ch",
+      "top",
+      "--fl",
+      "432MHz",
+      "--fh",
+      "434MHz",
+      "-n",
+      "3",
+      "-r",
+      "0.1",
+      "-e",
+      "E24",
+      "--sim-build"
+     ]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 18.378218,
+       "default": {"kind": "air-coil", "part": "A05TFLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "A05TFLC"},
+       "chip": {"part": "LQW18AN18NG00D"}
+      },
+      "L2": {
+       "target_nh": 18.378218,
+       "default": {"kind": "air-coil", "part": "A05TFLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "A05TFLC"},
+       "chip": {"part": "LQW18AN18NG00D"}
+      },
+      "L3": {
+       "target_nh": 18.378218,
+       "default": {"kind": "air-coil", "part": "A05TFLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "A05TFLC"},
+       "chip": {"part": "LQW18AN18NG00D"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "regression-r1",
+   "group": "regression",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": ["bp", "ch", "top", "-f", "144MHz", "-b", "5MHz", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 55.276619,
+       "default": {"kind": "air-coil", "part": "1812SMS-56NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1812SMS-56NGLC"},
+       "chip": {"part": "0603CS-56NXGRW"}
+      },
+      "L2": {
+       "target_nh": 55.276619,
+       "default": {"kind": "air-coil", "part": "1812SMS-56NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1812SMS-56NGLC"},
+       "chip": {"part": "0603CS-56NXGRW"}
+      },
+      "L3": {
+       "target_nh": 55.276619,
+       "default": {"kind": "air-coil", "part": "1812SMS-56NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1812SMS-56NGLC"},
+       "chip": {"part": "0603CS-56NXGRW"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 555.96, "2": 276.79, "3": 183.73},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1812SMS-56NGLC",
+       "stated_q_min": 100,
+       "q_test_frequency_mhz": 150,
+       "added_loss_db": 5.45,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "regression-r3",
+   "group": "regression",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": ["bp", "ch", "top", "-f", "145MHz", "-b", "1.5MHz", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 54.882284,
+       "default": {"kind": "air-coil", "part": "1812SMS-56NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1812SMS-56NGLC"},
+       "chip": {"part": "0603CS-56NXGRW"}
+      },
+      "L2": {
+       "target_nh": 54.882284,
+       "default": {"kind": "air-coil", "part": "1812SMS-56NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1812SMS-56NGLC"},
+       "chip": {"part": "0603CS-56NXGRW"}
+      },
+      "L3": {
+       "target_nh": 54.882284,
+       "default": {"kind": "air-coil", "part": "1812SMS-56NGLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1812SMS-56NGLC"},
+       "chip": {"part": "0603CS-56NXGRW"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 1864.17, "2": 928.09, "3": 616.03},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1812SMS-56NGLC",
+       "stated_q_min": 100,
+       "q_test_frequency_mhz": 150,
+       "added_loss_db": 16.61,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "range-lp-30mhz-pi",
+   "group": "range-ends",
+   "commands": [
+    {"from_phase": 1, "argv": ["lp", "ch", "pi", "30MHz", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]}
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 363.725426,
+       "default": {"kind": "toroid", "part": "T68-2"},
+       "toroid": {"part": "T68-2"},
+       "air-coil": {"part": "132-17SMGLD"},
+       "chip": {"part": "LQW18ANR36G80D"}
+      },
+      "L2": {
+       "target_nh": 363.725426,
+       "default": {"kind": "toroid", "part": "T68-2"},
+       "toroid": {"part": "T68-2"},
+       "air-coil": {"part": "132-17SMGLD"},
+       "chip": {"part": "LQW18ANR36G80D"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "range-lp-30mhz-t",
+   "group": "range-ends",
+   "commands": [{"from_phase": 1, "argv": ["lp", "ch", "t", "30MHz", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]}],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 304.201614,
+       "default": {"kind": "toroid", "part": "T50-2"},
+       "toroid": {"part": "T50-2"},
+       "air-coil": {"part": "132-16SMGLD"},
+       "chip": {"part": "LQW18ANR30G80D"}
+      },
+      "L2": {
+       "target_nh": 523.885859,
+       "default": {"kind": "toroid", "part": "T25-6"},
+       "toroid": {"part": "T25-6"},
+       "air-coil": {"part": "132-20SMGLD"},
+       "chip": {"part": "1008CS-561XFRC"}
+      },
+      "L3": {
+       "target_nh": 304.201614,
+       "default": {"kind": "toroid", "part": "T50-2"},
+       "toroid": {"part": "T50-2"},
+       "air-coil": {"part": "132-16SMGLD"},
+       "chip": {"part": "LQW18ANR30G80D"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "range-hp-450mhz-n5-pi",
+   "group": "range-ends",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": ["hp", "ch", "pi", "450MHz", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 15.420022,
+       "default": {"kind": "chip", "part": "0603CS-15NXGRW"},
+       "toroid": {"none": true},
+       "air-coil": {"none": true, "failed_limits": ["allowance", "drift"]},
+       "chip": {"part": "0603CS-15NXGRW"}
+      },
+      "L2": {
+       "target_nh": 8.95385,
+       "default": {"kind": "air-coil", "part": "1606-8FLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1606-8FLC"},
+       "chip": {"part": "LQW15AN8N9G80D"}
+      },
+      "L3": {
+       "target_nh": 15.420022,
+       "default": {"kind": "chip", "part": "0603CS-15NXGRW"},
+       "toroid": {"none": true},
+       "air-coil": {"none": true, "failed_limits": ["allowance", "drift"]},
+       "chip": {"part": "0603CS-15NXGRW"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "range-hp-450mhz-n9-pi",
+   "group": "range-ends",
+   "commands": [{"from_phase": 1, "argv": ["hp", "ch", "pi", "450MHz", "-n", "9", "-r", "3", "-e", "E24", "--sim-build"]}],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 5.004014,
+       "default": {"kind": "air-coil", "part": "A02TFLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "A02TFLC"},
+       "chip": {"part": "LQW15AN5N0B80D"}
+      },
+      "L2": {
+       "target_nh": 3.787464,
+       "default": {"kind": "air-coil", "part": "0906-4FLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "0906-4FLC"},
+       "chip": {"part": "LQW15AN3N8G80D"}
+      },
+      "L3": {
+       "target_nh": 3.741026,
+       "default": {"kind": "air-coil", "part": "0906-4FLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "0906-4FLC"},
+       "chip": {"part": "LQW15AN3N7G80D"}
+      },
+      "L4": {
+       "target_nh": 3.787464,
+       "default": {"kind": "air-coil", "part": "0906-4FLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "0906-4FLC"},
+       "chip": {"part": "LQW15AN3N8G80D"}
+      },
+      "L5": {
+       "target_nh": 5.004014,
+       "default": {"kind": "air-coil", "part": "A02TFLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "A02TFLC"},
+       "chip": {"part": "LQW15AN5N0B80D"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "range-hp-450mhz-n9-t",
+   "group": "range-ends",
+   "commands": [{"from_phase": 1, "argv": ["hp", "ch", "t", "450MHz", "-n", "9", "-r", "3", "-e", "E24", "--sim-build"]}],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 22.787282,
+       "default": {"kind": "chip", "part": "LQW15AN22NG80D"},
+       "toroid": {"none": true},
+       "air-coil": {"none": true, "failed_limits": ["allowance", "drift"]},
+       "chip": {"part": "LQW15AN22NG80D"}
+      },
+      "L2": {
+       "target_nh": 21.78337,
+       "default": {"kind": "chip", "part": "LQW15AN21NG80D"},
+       "toroid": {"none": true},
+       "air-coil": {"none": true, "failed_limits": ["allowance", "drift"]},
+       "chip": {"part": "LQW15AN21NG80D"}
+      },
+      "L3": {
+       "target_nh": 21.78337,
+       "default": {"kind": "chip", "part": "LQW15AN21NG80D"},
+       "toroid": {"none": true},
+       "air-coil": {"none": true, "failed_limits": ["allowance", "drift"]},
+       "chip": {"part": "LQW15AN21NG80D"}
+      },
+      "L4": {
+       "target_nh": 22.787282,
+       "default": {"kind": "chip", "part": "LQW15AN22NG80D"},
+       "toroid": {"none": true},
+       "air-coil": {"none": true, "failed_limits": ["allowance", "drift"]},
+       "chip": {"part": "LQW15AN22NG80D"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "range-hp-450mhz-n9-t-z200",
+   "group": "range-ends",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": ["hp", "ch", "t", "450MHz", "-n", "9", "-r", "3", "-z", "200", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 91.149127,
+       "default": null,
+       "toroid": {"none": true},
+       "air-coil": {"none": true, "failed_limits": ["allowance", "drift"]},
+       "chip": {"none": true, "failed_limits": ["allowance", "drift"]}
+      },
+      "L2": {
+       "target_nh": 87.13348,
+       "default": null,
+       "toroid": {"none": true},
+       "air-coil": {"none": true, "failed_limits": ["allowance", "drift"]},
+       "chip": {"none": true, "failed_limits": ["allowance", "drift"]}
+      },
+      "L3": {
+       "target_nh": 87.13348,
+       "default": null,
+       "toroid": {"none": true},
+       "air-coil": {"none": true, "failed_limits": ["allowance", "drift"]},
+       "chip": {"none": true, "failed_limits": ["allowance", "drift"]}
+      },
+      "L4": {
+       "target_nh": 91.149127,
+       "default": null,
+       "toroid": {"none": true},
+       "air-coil": {"none": true, "failed_limits": ["allowance", "drift"]},
+       "chip": {"none": true, "failed_limits": ["allowance", "drift"]}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "non-us-bp-40mhz-1pct",
+   "group": "non-us",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": ["bp", "ch", "top", "-f", "40MHz", "-b", "400kHz", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 198.947977,
+       "default": {"kind": "air-coil", "part": "132-13SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-13SMGLD"},
+       "chip": {"part": "LQW18ANR20G00D"}
+      },
+      "L2": {
+       "target_nh": 198.947977,
+       "default": {"kind": "air-coil", "part": "132-13SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-13SMGLD"},
+       "chip": {"part": "LQW18ANR20G00D"}
+      },
+      "L3": {
+       "target_nh": 198.947977,
+       "default": {"kind": "air-coil", "part": "132-13SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-13SMGLD"},
+       "chip": {"part": "LQW18ANR20G00D"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 1928.43, "2": 960.08, "3": 637.27},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "132-13SMGLD",
+       "stated_q_min": 95,
+       "q_test_frequency_mhz": 50,
+       "added_loss_db": 17.83,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "non-us-lp-40mhz",
+   "group": "non-us",
+   "commands": [
+    {"from_phase": 1, "argv": ["lp", "ch", "pi", "40MHz", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]}
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 272.794069,
+       "default": {"kind": "toroid", "part": "T25-6"},
+       "toroid": {"part": "T25-6"},
+       "air-coil": {"none": true, "failed_limits": ["allowance"]},
+       "chip": {"part": "1008CS-271XFRC"}
+      },
+      "L2": {
+       "target_nh": 272.794069,
+       "default": {"kind": "toroid", "part": "T25-6"},
+       "toroid": {"part": "T25-6"},
+       "air-coil": {"none": true, "failed_limits": ["allowance"]},
+       "chip": {"part": "1008CS-271XFRC"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "non-us-bp-60mhz-1pct",
+   "group": "non-us",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": ["bp", "ch", "top", "-f", "60MHz", "-b", "600kHz", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 132.631984,
+       "default": {"kind": "air-coil", "part": "132-11SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-11SMGLD"},
+       "chip": {"part": "LQW18ANR13G00D"}
+      },
+      "L2": {
+       "target_nh": 132.631984,
+       "default": {"kind": "air-coil", "part": "132-11SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-11SMGLD"},
+       "chip": {"part": "LQW18ANR13G00D"}
+      },
+      "L3": {
+       "target_nh": 132.631984,
+       "default": {"kind": "air-coil", "part": "132-11SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-11SMGLD"},
+       "chip": {"part": "LQW18ANR13G00D"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 1928.43, "2": 960.08, "3": 637.27},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "132-11SMGLD",
+       "stated_q_min": 87,
+       "q_test_frequency_mhz": 50,
+       "added_loss_db": 19.15,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "non-us-lp-60mhz",
+   "group": "non-us",
+   "commands": [
+    {"from_phase": 1, "argv": ["lp", "ch", "pi", "60MHz", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]}
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 181.862713,
+       "default": {"kind": "air-coil", "part": "132-12SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-12SMGLD"},
+       "chip": {"part": "1008CS-181XFRC"}
+      },
+      "L2": {
+       "target_nh": 181.862713,
+       "default": {"kind": "air-coil", "part": "132-12SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-12SMGLD"},
+       "chip": {"part": "1008CS-181XFRC"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "non-us-bp-70mhz-1pct",
+   "group": "non-us",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": ["bp", "ch", "top", "-f", "70MHz", "-b", "700kHz", "-n", "3", "-r", "0.1", "-e", "E24", "--sim-build"]
+    }
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 113.684558,
+       "default": {"kind": "air-coil", "part": "132-10SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-10SMGLD"},
+       "chip": {"part": "LQW18ANR11G80D"}
+      },
+      "L2": {
+       "target_nh": 113.684558,
+       "default": {"kind": "air-coil", "part": "132-10SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-10SMGLD"},
+       "chip": {"part": "LQW18ANR11G80D"}
+      },
+      "L3": {
+       "target_nh": 113.684558,
+       "default": {"kind": "air-coil", "part": "132-10SMGLD"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "132-10SMGLD"},
+       "chip": {"part": "LQW18ANR11G80D"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 1928.43, "2": 960.08, "3": 637.27},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "132-10SMGLD",
+       "stated_q_min": 87,
+       "q_test_frequency_mhz": 50,
+       "added_loss_db": 19.15,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "non-us-lp-70mhz",
+   "group": "non-us",
+   "commands": [
+    {"from_phase": 1, "argv": ["lp", "ch", "pi", "70MHz", "-n", "5", "-r", "0.1", "-e", "E24", "--sim-build"]}
+   ],
+   "build": true,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 155.882325,
+       "default": {"kind": "air-coil", "part": "1812SMS-R15GLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1812SMS-R15GLC"},
+       "chip": {"part": "LQW18ANR16G00D"}
+      },
+      "L2": {
+       "target_nh": 155.882325,
+       "default": {"kind": "air-coil", "part": "1812SMS-R15GLC"},
+       "toroid": {"none": true},
+       "air-coil": {"part": "1812SMS-R15GLC"},
+       "chip": {"part": "LQW18ANR16G00D"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "build": {"fixed_at_start_of_phase": 6},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "hf-stress-default",
+   "group": "hf-stress",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": ["bp", "ch", "top", "-f", "28MHz", "-b", "500Hz", "-n", "3", "-r", "0.1", "-e", "E24"]
+    }
+   ],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 284.205256,
+       "default": {"kind": "toroid", "part": "T68-2"},
+       "toroid": {"part": "T68-2"},
+       "air-coil": {"none": true, "failed_limits": ["allowance"]},
+       "chip": {"part": "1008CS-271XFRC"}
+      },
+      "L2": {
+       "target_nh": 284.205256,
+       "default": {"kind": "toroid", "part": "T68-2"},
+       "toroid": {"part": "T68-2"},
+       "air-coil": {"none": true, "failed_limits": ["allowance"]},
+       "chip": {"part": "1008CS-271XFRC"}
+      },
+      "L3": {
+       "target_nh": 284.205256,
+       "default": {"kind": "toroid", "part": "T68-2"},
+       "toroid": {"part": "T68-2"},
+       "air-coil": {"none": true, "failed_limits": ["allowance"]},
+       "chip": {"part": "1008CS-271XFRC"}
+      }
+     }
+    },
+    "capacitors": {"fixed_at_start_of_phase": 2},
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {"fixed_at_start_of_phase": 7},
+    "end_coupling": {"fixed_at_start_of_phase": 8},
+    "loss": {"fixed_at_start_of_phase": 10},
+    "verdict": {"fixed_at_start_of_phase": 6}
+   }
+  },
+  {
+   "id": "hf-stress-forced",
+   "group": "hf-stress-forced",
+   "commands": [
+    {
+     "from_phase": 1,
+     "argv": ["bp", "ch", "top", "-f", "28MHz", "-b", "500Hz", "-n", "3", "-r", "0.1", "-e", "E24"]
+    },
+    {
+     "from_phase": 7,
+     "argv": [
+      "bp",
+      "ch",
+      "top",
+      "-f",
+      "28MHz",
+      "-b",
+      "500Hz",
+      "-n",
+      "3",
+      "-r",
+      "0.1",
+      "-e",
+      "E24",
+      "--coupler-parts",
+      "direct"
+     ]
+    },
+    {
+     "from_phase": 8,
+     "argv": [
+      "bp",
+      "ch",
+      "top",
+      "-f",
+      "28MHz",
+      "-b",
+      "500Hz",
+      "-n",
+      "3",
+      "-r",
+      "0.1",
+      "-e",
+      "E24",
+      "--coupler-parts",
+      "direct",
+      "--end-coupling",
+      "series"
+     ]
+    }
+   ],
+   "build": false,
+   "final_in_phase": 10,
+   "expected": {
+    "inductors": {
+     "holds_from_phase": 3,
+     "value": {
+      "L1": {
+       "target_nh": 284.205256,
+       "default": {"kind": "toroid", "part": "T68-2"},
+       "toroid": {"part": "T68-2"},
+       "air-coil": {"none": true, "failed_limits": ["allowance"]},
+       "chip": {"part": "1008CS-271XFRC"}
+      },
+      "L2": {
+       "target_nh": 284.205256,
+       "default": {"kind": "toroid", "part": "T68-2"},
+       "toroid": {"part": "T68-2"},
+       "air-coil": {"none": true, "failed_limits": ["allowance"]},
+       "chip": {"part": "1008CS-271XFRC"}
+      },
+      "L3": {
+       "target_nh": 284.205256,
+       "default": {"kind": "toroid", "part": "T68-2"},
+       "toroid": {"part": "T68-2"},
+       "air-coil": {"none": true, "failed_limits": ["allowance"]},
+       "chip": {"part": "1008CS-271XFRC"}
+      }
+     }
+    },
+    "capacitors": {
+     "holds_from_phase": 2,
+     "value": {
+      "couplers_and_ends": {
+       "Cs12": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
+       "Cs23": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
+       "Ce_in": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
+       "Ce_out": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"}
+      }
+     }
+    },
+    "response_check": {"fixed_at_start_of_phase": 5},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "realization": "direct",
+      "parts": {
+       "Cs12": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
+       "Cs23": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"}
+      }
+     }
+    },
+    "end_coupling": {
+     "holds_from_phase": 8,
+     "value": {
+      "realization": "series",
+      "parts": {
+       "Ce_in": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
+       "Ce_out": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"}
+      }
+     }
+    },
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 1079689.6, "2": 537528.35, "3": 356793.67},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {
+       "Cs12": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
+       "Cs23": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
+       "Ce_in": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
+       "Ce_out": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"}
+      }
+     }
+    }
+   }
+  }
+ ],
+ "named_successes": [
+  {
+   "id": "S1",
+   "what": "W2: a capacitor T on a preset band-pass",
+   "cell": "preset-2m-bp",
+   "fixed_at_start_of_phase": 7
+  },
+  {"id": "S2", "what": "W7: tapped ends build", "cell": "narrow-bp-430-440", "fixed_at_start_of_phase": 8},
+  {
+   "id": "S3",
+   "what": "W3: adjustable T meets Z over a nonempty reachable set",
+   "cell": "regression-r1",
+   "extra_argv": ["--coupler-parts", "adjustable-tee"],
+   "fixed_at_start_of_phase": 9
+  },
+  {
+   "id": "S4",
+   "what": "W10: adjustable tapped end on an end-limited cell",
+   "cell": null,
+   "fixed_at_start_of_phase": 9
+  },
+  {"id": "S5", "what": "W9: containment on 2m", "cell": "preset-2m-bp", "fixed_at_start_of_phase": 4},
+  {
+   "id": "S6",
+   "what": "W9: mask met on 160m and 80m band-pass, shape as found",
+   "cell": ["preset-160m-bp", "preset-80m-bp"],
+   "fixed_at_start_of_phase": 4
+  }
+ ],
+ "named_failures": [
+  {"id": "F1", "cell": "non-us-bp-70mhz-1pct", "diagnosis": "loss (Y)", "fixed_at_start_of_phase": 10},
+  {
+   "id": "F2",
+   "cell": "range-hp-450mhz-n9-pi",
+   "diagnosis": "inductor coverage, unless the gate qualifies parts; the gate qualifies a part for every inductor (the cell's inductors field)",
+   "holds_from_phase": 3
+  },
+  {
+   "id": "F3",
+   "cell": "range-hp-450mhz-n9-t-z200",
+   "diagnosis": "sub-pF series capacitors",
+   "fixed_at_start_of_phase": 2
+  },
+  {
+   "id": "F4",
+   "cell": "range-hp-450mhz-n9-t",
+   "diagnosis": "disconnected cases fail Z",
+   "fixed_at_start_of_phase": 6
+  },
+  {
+   "id": "F5",
+   "cell": null,
+   "diagnosis": "a wide preset beyond the validated shape: mask met, shape not confirmed",
+   "fixed_at_start_of_phase": 5
+  }
+ ],
+ "reference_figures": [
+  {
+   "figure": "LP 54 MHz inductors",
+   "spec": "202.070 nH",
+   "how": "filter-calc lp ch pi 54MHz -n 5 -r 0.1 -e E24",
+   "reproduced_on_6e339d1": "202.070 nH, 202.070 nH"
+  },
+  {
+   "figure": "BP 70-70.5 MHz tank inductance",
+   "spec": "113.278 nH",
+   "how": "filter-calc bp ch top --fl 70MHz --fh 70.5MHz -n 3 -r 0.1 -e E24",
+   "reproduced_on_6e339d1": "113.278 nH, 113.278 nH, 113.278 nH"
+  },
+  {
+   "figure": "HP 450 MHz n=5 L2",
+   "spec": "8.954 nH",
+   "how": "filter-calc hp ch pi 450MHz -n 5 -r 0.1 -e E24",
+   "reproduced_on_6e339d1": "8.954 nH"
+  },
+  {
+   "figure": "HP 450 MHz n=5 build -3 dB cutoff spread",
+   "spec": "365.91-441.33 MHz",
+   "how": "filter-calc hp ch pi 450MHz -n 5 -r 0.1 -e E24 --sim-build",
+   "reproduced_on_6e339d1": "365.91-441.33 MHz"
+  },
+  {
+   "figure": "HP 450 MHz n=5 calculated -3 dB point",
+   "spec": "396.6 MHz",
+   "how": "filter-calc hp ch pi 450MHz -n 5 -r 0.1 -e E24 --sim-build",
+   "reproduced_on_6e339d1": "396.57 MHz"
+  },
+  {
+   "figure": "HP 420 MHz n=5 L2 and its pick",
+   "spec": "9.593 nH, a 10 nH chip; every inductor picked",
+   "how": "filter-calc hp ch pi 420MHz -n 5 -r 0.1 -e E24",
+   "reproduced_on_6e339d1": "9.593 nH, LQW15AN10NG80D; 3 of 3 picked"
+  },
+  {
+   "figure": "HP 450 MHz n=5 cutoff, inductors alone at their tolerance ends",
+   "spec": "385.33-416.18 MHz (30.85 MHz)",
+   "how": "design() + perturb_circuit on the nominal build, every L (or C) at -tol and +tol",
+   "reproduced_on_6e339d1": "385.33-416.18 MHz (30.85 MHz)"
+  },
+  {
+   "figure": "HP 450 MHz n=5 cutoff, capacitors alone at their tolerance ends",
+   "spec": "379.38-423.56 MHz (44.19 MHz)",
+   "how": "design() + perturb_circuit on the nominal build, every L (or C) at -tol and +tol",
+   "reproduced_on_6e339d1": "379.38-423.56 MHz (44.19 MHz)"
+  },
+  {
+   "figure": "HP 450 MHz n=9 3 dB pi inductors",
+   "spec": "from 3.741 nH",
+   "how": "filter-calc hp ch pi 450MHz -n 9 -r 3 -e E24",
+   "reproduced_on_6e339d1": "3.741 nH-5.004 nH, 0 of 5 picked"
+  },
+  {
+   "figure": "HP 450 MHz n=9 3 dB t inductors",
+   "spec": "21.783-22.787 nH",
+   "how": "filter-calc hp ch t 450MHz -n 9 -r 3 -e E24",
+   "reproduced_on_6e339d1": "21.783 nH-22.787 nH, 4 of 4 picked"
+  },
+  {
+   "figure": "HP 450 MHz n=9 3 dB T tolerance cases with disconnected passbands",
+   "spec": "18",
+   "how": "filter-calc hp ch t 450MHz -n 9 -r 3 -e E24 --sim-build",
+   "reproduced_on_6e339d1": "18"
+  },
+  {
+   "figure": "HP 450 MHz n=9 3 dB T at 200 ohm series capacitors",
+   "spec": "0.374-0.500 pF",
+   "how": "filter-calc hp ch t 450MHz -n 9 -r 3 -e E24 -z 200",
+   "reproduced_on_6e339d1": "0.3741 pF-0.5004 pF"
+  },
+  {
+   "figure": "LP 30 MHz pi inductors (top of the pi matrix range)",
+   "spec": "363.725 nH",
+   "how": "filter-calc lp ch pi 30MHz -n 5 -r 0.1 -e E24",
+   "reproduced_on_6e339d1": "363.725 nH, 363.725 nH"
+  },
+  {
+   "figure": "LP 30 MHz T inductors",
+   "spec": "523.886 nH",
+   "how": "filter-calc lp ch t 30MHz -n 5 -r 0.1 -e E24",
+   "reproduced_on_6e339d1": "304.202 nH, 523.886 nH, 304.202 nH"
+  },
+  {
+   "figure": "R1 uniform Qu for 1, 2, 3 dB added centre loss",
+   "spec": "555.96, 276.79, 183.73",
+   "how": "design() R1 (bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1) + model_diagnostics loss model, bisection",
+   "reproduced_on_6e339d1": "555.96, 276.79, 183.73"
+  },
+  {
+   "figure": "70cm Butterworth LP n=5 cutoff",
+   "spec": "559.06 MHz",
+   "how": "f_c = 453 MHz / (10^(A/10)-1)^(1/(2n)), A 0.5 dB",
+   "reproduced_on_6e339d1": "559.06 MHz"
+  },
+  {
+   "figure": "160m Chebyshev BP n=3 prototype half-power FBW at 0.1 dB",
+   "spec": "17.58 %",
+   "how": "ripple FBW of the padded mask x cosh(acosh(1/eps)/n)",
+   "reproduced_on_6e339d1": "17.58 %"
+  },
+  {
+   "figure": "80m Chebyshev BP n=3 prototype half-power FBW at 0.1 dB",
+   "spec": "22.30 %",
+   "how": "ripple FBW of the padded mask x cosh(acosh(1/eps)/n)",
+   "reproduced_on_6e339d1": "22.30 %"
+  },
+  {
+   "figure": "80m Chebyshev BP n=3 prototype half-power FBW at 0.5 dB",
+   "spec": "18.74 %",
+   "how": "ripple FBW of the padded mask x cosh(acosh(1/eps)/n)",
+   "reproduced_on_6e339d1": "18.74 %"
+  },
+  {
+   "figure": "6m Chebyshev BP n=3 prototype half-power FBW at 0.1 dB",
+   "spec": "12.84 %",
+   "how": "ripple FBW of the padded mask x cosh(acosh(1/eps)/n)",
+   "reproduced_on_6e339d1": "12.84 %"
+  },
+  {
+   "figure": "70cm Chebyshev BP n=3 prototype half-power FBW at 0.1 dB",
+   "spec": "11.50 %",
+   "how": "ripple FBW of the padded mask x cosh(acosh(1/eps)/n)",
+   "reproduced_on_6e339d1": "11.50 %"
+  },
+  {
+   "figure": "80m Chebyshev BP n=3 prototype half-power FBW at 1e-06 dB",
+   "spec": "129.66 %",
+   "how": "ripple FBW of the padded mask x cosh(acosh(1/eps)/n)",
+   "reproduced_on_6e339d1": "129.66 %"
+  },
+  {
+   "figure": "BP 144.0-145.5 MHz",
+   "spec": "CK 0.15076 pF",
+   "how": "filter-calc bp ch top --fl 144MHz --fh 145.5MHz -n 3 -r 0.1 -e E24",
+   "reproduced_on_6e339d1": "CK 0.15076 pF, 0.15076 pF; ends 1.8767 pF, 1.8767 pF"
+  },
+  {
+   "figure": "BP 222.0-223.0 MHz",
+   "spec": "CK 0.043 pF, ends 0.802 pF",
+   "how": "filter-calc bp ch top --fl 222MHz --fh 223MHz -n 3 -r 0.1 -e E24",
+   "reproduced_on_6e339d1": "CK 0.042549 pF, 0.042549 pF; ends 0.80249 pF, 0.80249 pF"
+  },
+  {
+   "figure": "BP 432-434 MHz",
+   "spec": "CK 0.022 pF, ends 0.418 pF",
+   "how": "filter-calc bp ch top --fl 432MHz --fh 434MHz -n 3 -r 0.1 -e E24",
+   "reproduced_on_6e339d1": "CK 0.02247 pF, 0.02247 pF; ends 0.41806 pF, 0.41806 pF"
+  },
+  {
+   "figure": "HF stress 28 MHz 500 Hz",
+   "spec": "CK 0.00134 pF, Ce 0.40133 pF",
+   "how": "filter-calc bp ch top -f 28MHz -b 500Hz -n 3 -r 0.1 -e E24",
+   "reproduced_on_6e339d1": "CK 0.0013434 pF, 0.0013434 pF; ends 0.40133 pF, 0.40133 pF"
+  }
+ ]
+}

@@ -14,6 +14,8 @@ Calculates LC filter component values for RF engineers and amateur radio operato
 - [Component Data Sources](component-data-sources.md) - Sourced part data and coverage evidence behind the planned VHF/UHF part suggestions
   - [VHF Toroid Core Data](component-data-sources-toroid-cores.md) - Per-core Micrometals datasheet record behind the decision not to offer VHF toroids
   - [Knowles Voltronics Trimmer Data](component-data-sources-knowles-trimmers.md) - Per-part Knowles catalog ranges packaged with the other trimmers
+  - [Inductor Family Data](component-data-sources-inductor-families.md) - Wirewound chips below 10 nH and above 100 nH and catalog air-core coils, with their screen results (evidence only, not yet used)
+  - [Band Edges, Policy References and Design Citations](component-data-sources-band-edges.md) - U.S. amateur band edges from 47 CFR 97.301, the published norms behind the buildability thresholds, and the Y–Δ, capacitive-transformation and alignment references
 - [Sample Output](sample-output.md) - Example outputs for all filter types
 - [Testing Guide](testing.md) - Test suite documentation and coverage
 - [Textual Wizard Patterns](textual-wizard-patterns.md) - Developer guide to wizard screen architecture
