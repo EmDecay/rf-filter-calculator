@@ -21,6 +21,10 @@ against the per-part table and the source index. The toroid and air-coil data ar
 only: no calculator output uses their values. The output does quote the exclusion reasons for VHF toroids and
 air-core coils below, word for word, as the reason those kinds offer no part. When a feature packages part of this page as a data file, the packaged rows must
 match this page and cite the same sources; a data change updates this page in the same change.
+Two appendices hold evidence that no output uses yet:
+[Inductor Family Data](component-data-sources-inductor-families.md) (wirewound chips below 10 nH
+and above 100 nH, catalog air-core coils) and
+[Band Edges, Policy References and Design Citations](component-data-sources-band-edges.md).
 
 ## How to read this page
 
@@ -37,7 +41,8 @@ match this page and cite the same sources; a data change updates this page in th
   gives them.
 - Source IDs in square brackets, for example [CC-0603CS], point to the
   [source index](#source-index), which gives the title, revision or date, URL and the SHA-256
-  of the copy that was read. All sources were retrieved on 2026-11-19.
+  of the copy that was read. Sources on this page were retrieved on 2026-11-19 unless a row
+  says otherwise; each appendix lists its new sources, with their dates, in its own index.
 
 ## Acceptance designs and limits
 
@@ -96,7 +101,7 @@ tolerance.
 
 | Value range | Codes found (sheet available) | Standard | Tight | Evidence (Rated Value line, p. 2) |
 |---|---|---|---|---|
-| 0.5–0.9 pF (0.1 pF steps) | W ±0.05 pF, B ±0.1 pF | B ±0.1 pF | W ±0.05 pF | GRM1885C1HR50BA01: "0.5pF +/-0.1pF" |
+| 0.5–0.9 pF (0.1 pF steps) | W ±0.05 pF, B ±0.1 pF | B ±0.1 pF | W ±0.05 pF | GRM1885C1HR50BA01: "0.5pF +/-0.1pF"; every step from GRM1885C1HR50 to GRM1885C1HR90, in both W and B, has its own sheet (for example GRM1885C1HR70BA01: "0.7pF +/-0.1pF", GRM1885C1HR70WA01: "0.7pF +/-0.05pF") |
 | 1.0–5.0 pF (0.1 pF steps) | W, B, C ±0.25 pF | C ±0.25 pF | B ±0.1 pF | GRM1885C1H1R0CA01: "1pF +/-0.25pF"; GRM1885C1H4R3CA01: "4.3pF +/-0.25pF" |
 | 5.1–9.9 pF (0.1 pF steps) | W, B, C, D ±0.5 pF | D ±0.5 pF | C ±0.25 pF | GRM1885C1H5R1DA01: "5.1pF +/-0.5pF"; GRM1885C1H9R1DA01: "9.1pF +/-0.5pF" |
 | 10–910 pF (E24) | G ±2 %, J ±5 % | J ±5 % | G ±2 % | GRM1885C1H100JA01: "10pF +/-5%"; GRM1885C1H911GA01: "910pF +/-2%" |
@@ -128,12 +133,15 @@ tolerance.
 Coverage was established by requesting Murata's per-part reference sheet (976 requests for
 970 distinct part numbers), because Murata no longer publishes ceramic-capacitor catalogs
 [MU-FAQ-CATALOG]. 450 distinct parts across 168 values answered HTTP 200. That is a status
-check: the 14 GRM sheets listed in the source index were downloaded and read. A refused request (HTTP 403)
+check: the 14 GRM sheets first listed in the source index (2026-11-19) were downloaded and
+read, and the recheck of 2026-11-29 added nine more. A refused request (HTTP 403)
 is recorded only as "not found": it does not prove that a part is not made.
 
 - Sheets were found for 0.5 to 9.9 pF in 0.1 pF steps and for every E24 value from 10 pF to
   10 nF. None was found below 0.5 pF or above 10 nF (every E24 value from 11 to 91 nF was
-  requested).
+  requested). Re-checked on 2026-11-29: the ten 0.5–0.9 pF sheets (W and B) answer. Every
+  request below 0.5 pF was refused (0.1 to 0.45 pF in 0.05 pF steps with W and B, and with C
+  at each 0.1 pF step), and so was every half step from 0.55 to 0.95 pF.
 - **E12 and E24:** every value from 1.0 pF to 10 nF has a sheet; no value below 1 pF does.
 - **E96:** the capacitance code has only two significant digits, so a three-digit value such
   as 1.02 pF cannot be ordered in this series. Of the 481 E96 values from 0.1 pF to 10 nF, the
@@ -203,9 +211,12 @@ SRF and a guaranteed minimum Q (Q is shown, never used for ranking).
 | Murata LQW15CN_00, LQW18CN_00 | SRF "(MHz min.)" but no Q column | no Q guarantee | [MU-LQW15CN-00], [MU-LQW18CN-00] |
 | TDK | product.tdk.com refused both download routes (HTTP 403) | not verified | — |
 
-Coilcraft's web part pages do not list the 1 % (F) variants that the 1008CS/CT/HQ/HT, 1206CS
-and 0805HT datasheets print, so Coilcraft 1 % parts are left out; for the same reason
-0603CS-47NXH (3 %) is left out. Murata's 1 % parts (for
+The 1008CS/CT/HQ/HT, 1206CS and 0805HT datasheets print 1 % (F) codes, which the review of
+2026-11-19 did not find offered on Coilcraft's web part pages, so no packaged part has a 1 %
+code. On 2026-11-29 the 1008CS-561 part page did offer F, and the owner decided to offer the
+1 % codes the datasheets list for the families of
+[Inductor Family Data](component-data-sources-inductor-families.md). 0603CS-47NXH (3 %) stays
+out because its web page does not offer it. Murata's 1 % parts (for
 example LQW2UAS47NF00L, [MU-LQW2UAS-00] p. 2) are in its specifications; none of the recommended families below
 offers 1 % between 10 and 100 nH.
 
@@ -390,7 +401,7 @@ any mix, and mix 0 also fails the first.
 
 ## Air-core coils
 
-**Result: not offered.** An air coil is offered only inside the range over which its
+**Result: hand-wound coils not offered.** A hand-wound air coil is offered only inside the range over which its
 inductance and self-capacitance models were validated against measurements. The acceptance
 designs need about 2–6 spaced turns. For inductance there is one published comparison with
 measurements there (one coil radius; the formula reads 2–3 % high). For self-capacitance no
@@ -412,10 +423,13 @@ model is validated there, and none gives an upper bound, so the SRF screen canno
 - **222 and 440 MHz.** The 440 MHz limit (0.251 pF) is below the smallest self-capacitance
   inside Medhurst's measured range (0.46 × 0.675 cm ≈ 0.31 pF, before leads; an illustration at
   the edge of the range). Neither band can be shown to meet its limit with a validated model.
-- Commercial air-core SMD coils (for example Coilcraft Midi Spring 1812SMS, 22–47 nH, SRF min
-  2.1–3.2 GHz [CC-MIDI-SPRING]) do publish guaranteed SRF minimums. They are orderable parts
-  with fixture-tested limits, not hand-wound coils, so they would belong with the sourced chip
-  parts if added later.
+- Catalog air-core SMD coils are a different case: they are orderable parts with
+  fixture-tested limits. Coilcraft's Micro, Mini, Low Profile Mini, Midi and Maxi Spring lines
+  (for example Midi Spring 1812SMS, 22–150 nH, SRF min 0.75–3.2 GHz, Q min 100 at 150 MHz
+  [CC-MIDI-SPRING]) state a guaranteed tolerance, SRF minimum and Q minimum, so they pass the
+  chip rule. They are recorded part by part in
+  [Inductor Family Data](component-data-sources-inductor-families.md). They are not packaged
+  yet, so the output still gives the reason below for every air coil.
 - **Exclusion reason (for output):** "Air-core coils are not offered: no published
   self-capacitance model is validated for coils of a few spaced turns, so their self-resonance
   cannot be checked."
@@ -611,10 +625,15 @@ contribution in percent of the target, terms rounded, so the total is the worst-
 |---|---|---|---|
 | Chip inductors | **Go** | all four | guaranteed tolerance, SRF minimum and Q minimum for exact parts; every design qualifies |
 | VHF toroids (mixes 0, 10, 17) | **No-go** | none | no SRF or self-capacitance basis published; mix 0 A_L tolerance is reference-only |
-| Air-core coils | **No-go** | none | no self-capacitance model validated for 2–6 spaced turns, and none gives an upper bound; inductance has one measured comparison (one coil radius, 2–3 % high) |
+| Hand-wound air-core coils | **No-go** | none | no self-capacitance model validated for 2–6 spaced turns, and none gives an upper bound; inductance has one measured comparison (one coil radius, 2–3 % high) |
+| Wirewound chips below 10 nH and above 100 nH (0603CS, LQW18AN_00, LQW18AN_80, LQW15AN_80, 1008CS) | **Go** (2026-11-29) | every hand-entered matrix design but one, the HP 450 MHz n = 9 T at 200 Ω ([Inductor Family Data](component-data-sources-inductor-families.md)) | the same guarantees as the families above, including absolute-nH tolerance codes |
+| Catalog air-core coils (Coilcraft Micro, Mini, Low Profile Mini, Midi and Maxi Spring) | **Go** (2026-11-29) | fewer targets than the chips (appendix) | guaranteed tolerance, SRF minimum and Q minimum |
+| Murata LQW15AN_00 | **Eligible, not added** | — | qualifies, but changes no first pick for the screened designs |
+| Coilcraft square air core (0806SQ to 2929SQ) and 1010VS, 1212VS, 2014VS | **No-go** | none | Q typical only (and SRF typical except 1515SQ to 2929SQ) |
+| Coilcraft 1512SP, 2712SP, GA309x, WA309x | **No-go** | none | SRF typical (and Q typical for GA309x, WA309x) |
 
-Chip inductors are the only inductor kind added for VHF/UHF. Legacy HF toroids (mixes 2 and
-6) are unaffected and keep their "SRF not checked" status.
+Chip inductors are the only inductor kind added for VHF/UHF so far. Legacy HF toroids (mixes
+2 and 6) are unaffected and keep their "SRF not checked" status.
 
 **Open questions from the design brief, answered:**
 
@@ -632,6 +651,15 @@ Chip inductors are the only inductor kind added for VHF/UHF. Legacy HF toroids (
    K_HV (Suntan TSC3, TSC5 and TSC7 are discontinued). SRF at a stated setting: only Vishay
    guarantees one, a minimum at Cmax, and not for every part; Exxelia gives a typical SRF at
    Cmax. Neither bounds the inductance at other settings (Trimmer capacitors above).
+5. *Do sourced parts cover 3.741–523.886 nH?* Yes, for every hand-entered acceptance design
+   except the HP 450 MHz n = 9 T at 200 Ω (87.133 and 91.149 nH up to 900 MHz). There every
+   air coil and chip fails at least one limit: most miss the 10 % allowance, some miss both
+   limits or resonate inside the window.
+6. *Does any qualified part approach the resonator Q the narrow band-pass designs need?* No.
+   The highest stated minimum is 145 at 150 MHz. R1 needs 183.73 for 3 dB of added loss, the
+   other hand-entered band-pass designs 277 to 1418, and the 500 Hz HF stress design about
+   357 000.
+7. *Is any GRM1885C1H…A01 value sourced below 0.5 pF?* No (Value coverage above).
 
 ## Source index
 
@@ -718,6 +746,15 @@ GRM1885C1H…A01 reference sheets read [MU-GRM]:
 | Part | Date | SHA-256 |
 |---|---|---|
 | GRM1885C1HR50BA01 | as of Jun. 24, 2026 | b6e524b2d6efff891c4cfccbb9e638257cadb831119f3a367004fdb327a36cf5 |
+| GRM1885C1HR50WA01 | as of Jun. 24, 2026 (read 2026-11-29) | 34d4c14950b2ecde5186ccec46b0ee80398bf0d3a1395ff892448f18d3c82f40 |
+| GRM1885C1HR60BA01 | as of Jun. 24, 2026 (read 2026-11-29) | 003e58d983feb208377a9780bb31cae804ecd4250e5fb009336166ffd3746acc |
+| GRM1885C1HR60WA01 | as of Jun. 24, 2026 (read 2026-11-29) | f7e1cef881f58afc893358efc4335a45235466d1296afb835f22c7b0c903b693 |
+| GRM1885C1HR70BA01 | as of Jun. 24, 2026 (read 2026-11-29) | 0954024b75aa95175465336ee67d7525dfadf796bf7336aed55220258da0d443 |
+| GRM1885C1HR70WA01 | as of Jun. 24, 2026 (read 2026-11-29) | 003a9d6ebe781aab5dbfd3dc95d23de9b8ff1ffe88af975a163e5e52c7241c65 |
+| GRM1885C1HR80BA01 | as of Jun. 24, 2026 (read 2026-11-29) | 9a921443d9267cb5e148f1e4ce41708a2e9a979a6b41d31afd7e4eaf198e01cb |
+| GRM1885C1HR80WA01 | as of Jun. 24, 2026 (read 2026-11-29) | f718409e94173bc70188a424799cfbfa8b6554d78ca5979ef03e34e03c870b74 |
+| GRM1885C1HR90BA01 | as of Jun. 24, 2026 (read 2026-11-29) | 8c4e564dffa67f706ef36ea472c9cb640dc8fa4a1f6a5666fa31cf981741cb79 |
+| GRM1885C1HR90WA01 | as of Jun. 24, 2026 (read 2026-11-29) | f7aaeabe361c41e33434364d6c708fa0a18c0d5733ee0eb15b609e00c39d4cd0 |
 | GRM1885C1H1R0CA01 | as of Jun. 17, 2026 | b6dc743db5c455c3c332ce55de73fde46b28c4aa5ad602e3b207afc0a8b25197 |
 | GRM1885C1H4R3CA01 | as of Jun. 24, 2026 | 01a57c47a2f547f672aa42d124ea39f50b964a044097589b85fe7f65dd30f4c7 |
 | GRM1885C1H4R4WA01 | as of Jun. 24, 2026 | 27f36ff8a8a5768fbbc17eff34a088f2e4bef76426747e101ece9a22be8a1824 |
