@@ -18,7 +18,8 @@ drift lies between zero and the drift at the minimum SRF.
   drift), its inductance stays within ``DESIGN_ALLOWANCE_PCT`` of the target. Tolerance
   and drift are combined in henries, so 5% tolerance and 5% drift is 10.25% and fails.
 
-Qualification always uses the manufacturer's guaranteed tolerance. The figures are
+Qualification always uses the manufacturer's guaranteed tolerance; a tolerance the maker
+states in nanohenries (±0.1 nH) is compared as that exact deviation. The figures are
 conditional on this parallel-LC model and on the manufacturer's fixture measurements:
 board mounting changes the SRF (``docs/component-data-sources.md``, Coverage).
 """
@@ -222,37 +223,69 @@ def _allowance_range(
     return low, high
 
 
-def _require_screen_inputs(target_h: float, tolerance_pct: float) -> None:
+def _tolerance_fraction(
+    target_h: float, model: PartModel, tolerance_pct: float, tolerance_h: Fraction | None
+) -> Fraction:
+    """The part's tolerance as an exact fraction of its catalog value.
+
+    A percentage is read as the decimal it states. An absolute tolerance (``tolerance_h``,
+    an exact number of henries such as a maker's ±0.1 nH code) is divided exactly by the
+    catalog value, so a part at a limit is within it however the percentage rounds.
+    """
     require_positive_finite(target_h, "target inductance")
     if not is_finite_real(tolerance_pct) or not 0 <= tolerance_pct < 100:
         raise ValueError("A part's tolerance must be at least 0% and below 100%")
+    if tolerance_h is None:
+        return _exact(tolerance_pct) / 100
+    catalog = _exact(model.catalog_inductance_h)
+    if not isinstance(tolerance_h, Fraction) or not 0 < tolerance_h < catalog:
+        raise ValueError(
+            "A part's absolute tolerance must be an exact positive number of henries below "
+            "its catalog inductance"
+        )
+    return tolerance_h / catalog
 
 
 def allowance_range(
-    target_h: float, model: PartModel, tolerance_pct: float
+    target_h: float,
+    model: PartModel,
+    tolerance_pct: float,
+    *,
+    tolerance_h: Fraction | None = None,
 ) -> tuple[float, float] | None:
     """Every frequency at which the part stays within both allowances, or ``None``.
 
     At one frequency the part lies between its low tolerance endpoint (with the drift
     when negative) and its high endpoint (with the drift when positive). Its drift rises
     with frequency, so the frequencies that keep both limits form one range around the
-    test frequency; ``None`` when even no drift misses the design allowance.
+    test frequency; ``None`` when even no drift misses the design allowance. An absolute
+    tolerance is given as ``tolerance_h`` (see ``screen_part``).
     """
-    _require_screen_inputs(target_h, tolerance_pct)
-    return _allowance_range(_exact(target_h), _ExactModel(model), _exact(tolerance_pct) / 100)
+    tolerance = _tolerance_fraction(target_h, model, tolerance_pct, tolerance_h)
+    return _allowance_range(_exact(target_h), _ExactModel(model), tolerance)
 
 
 def screen_part(
-    target_h: float, window: CheckWindow, model: PartModel, tolerance_pct: float
+    target_h: float,
+    window: CheckWindow,
+    model: PartModel,
+    tolerance_pct: float,
+    *,
+    tolerance_h: Fraction | None = None,
 ) -> ScreenResult:
-    """Screen one part (see the module docstring); a part exactly at a limit is within it."""
-    _require_screen_inputs(target_h, tolerance_pct)
+    """Screen one part (see the module docstring); a part exactly at a limit is within it.
+
+    ``tolerance_pct`` is the part's tolerance in percent of its catalog value. A part whose
+    maker states an absolute tolerance also passes it exactly as ``tolerance_h`` (henries,
+    a ``Fraction``); the limits are then compared with that, and ``tolerance_pct`` is the
+    same tolerance as a percentage for the budget's display.
+    """
+    tolerance = _tolerance_fraction(target_h, model, tolerance_pct, tolerance_h)
     # As floats, so a window top that rounds to the SRF counts as reaching it.
     if float(window.high_hz) >= float(model.srf_hz):
         return ScreenResult(frozenset({LIMIT_DRIFT}), None, None, None, None, None)
     exact = _ExactModel(model)
     target = _exact(target_h)
-    tolerance = _exact(tolerance_pct) / 100
     drift_low_end = exact.drift(window.low_hz)
     drift_high_end = exact.drift(window.high_hz)
     drift_min = min(Fraction(0), drift_low_end)

@@ -24,11 +24,11 @@ from .nominal_realization import realize_nominal_build
 from .resolved_parts import ResolvedParts
 from .tolerance_screening import run_screening_cases, summarize_cases, tuned_cases
 
-# With a chip inductor's self-capacitance fixed, a tolerance case moves only its inductance.
+# With a catalog part's self-capacitance fixed, a tolerance case moves only its inductance.
 STRESS_CASE_LIMITATION = (
-    "The tolerance cases move each chip inductor's inductance with its self-capacitance "
-    "fixed, so a case can fall slightly outside the part's guaranteed range; treat those "
-    "cases as stress cases of the model, not qualified values."
+    "The tolerance cases move the inductance of each chip inductor and air-core coil with "
+    "its self-capacitance fixed, so a case can fall slightly outside the part's guaranteed "
+    "range; treat those cases as stress cases of the model, not qualified values."
 )
 # The table prints this one only when extra random tolerance cases were run.
 RANDOM_CASES_LIMITATION = (
@@ -59,12 +59,12 @@ def _analysis_limitations(
         if has_pair_stray
         else ("layout and wiring")
     )
-    # With a chip inductor's self-capacitance or a trimmer's series inductance modelled,
+    # With a catalog part's self-capacitance or a trimmer's series inductance modelled,
     # say what still is not.
     modelled = [
         name
         for name, present in (
-            ("the chip inductors", has_self_capacitance),
+            ("the chip inductors and air-core coils", has_self_capacitance),
             ("the trimmers (their assumed series inductance)", has_trimmers),
         )
         if present

@@ -266,12 +266,52 @@ def test_toroid_candidates_reach_each_core_s_winding_capacity():
     assert rerun.coupling_advice is None
 
 
+# A 1 kOhm tank at 7.1 MHz with a 10 kHz band needs 0.03 pF couplers.
+HF_ADVICE = ("bp", "bw", "top", "-f", "7.1MHz", "-b", "10kHz", "-n", "3")
+
+
+def _without_catalog_air_coils(monkeypatch) -> None:
+    """Advise from the toroid windings and chip inductors alone, as if no catalog air coil
+    were packaged."""
+    from filter_lib.design import coupling_advice
+    from filter_lib.shared import chip_selection
+
+    packaged = chip_selection.catalog_parts
+
+    def without_air_coils(kind=None):
+        return tuple(part for part in packaged(kind) if part.kind != "air-coil")
+
+    monkeypatch.setattr(chip_selection, "catalog_parts", without_air_coils)
+    monkeypatch.setattr(coupling_advice, "catalog_parts", without_air_coils)
+
+
+def test_an_hf_tank_is_advised_a_catalog_air_coil_value(monkeypatch, capsys):
+    # The Maxi Spring 132-19SM air coil (491 nH) is the highest supplied value that works,
+    # one nanohenry above the T50-2 winding below.
+    text = " ".join(cli_stdout(monkeypatch, capsys, *HF_ADVICE, "--tank-impedance", "1000").split())
+
+    assert "(--tank-inductance 491nH)" in text
+    assert "air-core coil 132-19SMGLD supplies the inductance" in text
+    rerun = json.loads(
+        cli_stdout(
+            monkeypatch, capsys, *HF_ADVICE, "--tank-inductance", "491nH", "--format", "json"
+        )
+    )
+    assert rerun["coupling_advice"] is None
+    assert {
+        item["kind"]: item["suggestions"][0]["part_name"]
+        for item in rerun["components"]["inductors"][0]["inductor_suggestions"]["kinds"]
+        if item["suggestions"]
+    }["air-coil"] == "132-19SMGLD"
+
+
 def test_an_hf_tank_is_advised_a_toroid_winding_and_told_to_clear_its_impedance(
     monkeypatch, capsys
 ):
-    # A 1 kOhm tank at 7.1 MHz with a 10 kHz band needs 0.03 pF couplers; a 10-turn T50-2
-    # winding (4.9 nH per turn squared) supplies 490 nH.
-    argv = ("bp", "bw", "top", "-f", "7.1MHz", "-b", "10kHz", "-n", "3")
+    # Without the catalog air coils, a 10-turn T50-2 winding (4.9 nH per turn squared)
+    # supplies 490 nH.
+    _without_catalog_air_coils(monkeypatch)
+    argv = HF_ADVICE
     text = " ".join(cli_stdout(monkeypatch, capsys, *argv, "--tank-impedance", "1000").split())
     setting = re.search(r"\(--tank-inductance (\S+)\)", text)[1]
 
@@ -336,7 +376,9 @@ def test_a_value_too_low_to_couple_the_ports_turns_the_search_upward():
     advice = design(request).coupling_advice
 
     assert advice.trials[0].reason is not None
-    assert advice.setting == "23nH" and advice.part.part_name == "LQW15AN23NG80D"
+    # The first suggestion in kind order whose own value is 23 nH: the 2508-23N air coil
+    # comes before the chip LQW15AN23NG80D.
+    assert advice.setting == "23nH" and advice.part.part_name == "2508-23NGLC"
     assert len(advice.trials) <= MAX_COUPLING_ADVICE_TRIALS
     rerun = design(dataclasses.replace(request, resonator_inductance=parse_inductance("23nH")))
     assert rerun.coupling_advice is None

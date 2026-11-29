@@ -13,12 +13,11 @@ from ..shared.cancellation import (
     raise_if_cancelled,
     require_cancellation_check,
 )
-from ..shared.chip_selection import suggest_chips
+from ..shared.chip_selection import suggest_catalog_parts
 from ..shared.circuit_builders import build_named_circuit
 from ..shared.circuit_model import CircuitElement
 from ..shared.eseries import DEFAULT_MATCH_POLICY, E_SERIES, MatchPolicy, match_component
 from ..shared.inductor_suggestion import (
-    AIR_COIL_EXCLUSION,
     AUTO,
     CALCULATED,
     DEFAULT_BUILD_INDUCTORS,
@@ -85,13 +84,13 @@ def _kind_suggestions(
 ) -> tuple[KindSuggestions, ...]:
     """Every kind's suggestions for one inductance, in the fixed build order.
 
-    Toroid windings are screened at the design frequency (their rated range); chip
-    inductors over the check window (``srf_screen.check_window``).
+    Toroid windings are screened at the design frequency (their rated range); catalog
+    air-core coils and chip inductors over the check window (``srf_screen.check_window``).
     """
     return (
         suggest_toroids(target_h, design_freq_hz),
-        KindSuggestions("air-coil", reason_none=AIR_COIL_EXCLUSION),
-        suggest_chips(target_h, window),
+        suggest_catalog_parts("air-coil", target_h, window),
+        suggest_catalog_parts("chip", target_h, window),
     )
 
 

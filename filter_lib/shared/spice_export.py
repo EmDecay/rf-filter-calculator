@@ -228,7 +228,11 @@ def _limitations_comment(nominal: NominalRealization | None) -> str:
     has_self_capacitance = any(item.self_capacitance_f for item in nominal.substitutions)
     if nominal.tuning is not None:
         stray = " the assumed stray across extra parts," if has_stray else ""
-        chips = " each chip inductor's self-capacitance," if has_self_capacitance else ""
+        chips = (
+            " the self-capacitance of each chip inductor and air-core coil,"
+            if has_self_capacitance
+            else ""
+        )
         return (
             f"* limitations: chosen parts at nominal values plus{stray}{chips} and each tank's "
             "trimmer at its nominal setting with its assumed series inductance; no other "
@@ -237,9 +241,9 @@ def _limitations_comment(nominal: NominalRealization | None) -> str:
     if has_self_capacitance:
         stray = " the assumed stray across each pair and" if has_stray else ""
         return (
-            f"* limitations: chosen parts at nominal values plus{stray} each chip inductor's "
-            "self-capacitance; no other layout, parasitic (capacitor ESL, package), SRF, "
-            "temperature, or power effects"
+            f"* limitations: chosen parts at nominal values plus{stray} the self-capacitance "
+            "of each chip inductor and air-core coil; no other layout, parasitic (capacitor "
+            "ESL, package), SRF, temperature, or power effects"
         )
     if has_stray:
         return (

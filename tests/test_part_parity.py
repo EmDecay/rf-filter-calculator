@@ -16,7 +16,8 @@ each surface does:
 
 The grade scenario uses a 146 MHz low-pass whose C1 is 4.3 pF || 9.1 pF at the standard
 grade and 2.4 pF || 11 pF at the tight one, so a surface that dropped the grade would fail;
-the forced-kind scenario uses a 10 MHz low-pass whose toroids the forced kind replaces. The
+the forced-kind scenario uses a 10 MHz low-pass whose toroids the forced kind (a catalog air
+coil, which none of the catalog reaches) replaces. The
 chip scenario uses a 40 MHz, 12.5 ohm low-pass whose 99.47 nH inductor auto builds as a
 T25-6 winding and the forced kind as a chip inductor with its self-capacitance, so a surface
 that dropped the choice would show the toroid.
@@ -24,9 +25,10 @@ that dropped the choice would show the toroid.
 Two web cells follow the user's decision that the web uses its build fields ("Inductors in
 the build" among them) only while "Simulate the built filter" is ticked: with the build
 off, the forced kind is not used, so the page and the chosen-parts deck are the CLI's
-without the flag. A forced kind with no part ("air-coil", "chip") states its reason and
-simulates the calculated value on all three surfaces, and both sourced exclusion texts reach
-all three surfaces for a VHF design.
+without the flag. A forced kind with no part ("air-coil", and "chip" on the same low-pass at
+500 ohm) states its reason and simulates the calculated value on all three surfaces, and the
+sourced VHF toroid exclusion and the air coils' limit reach all three surfaces for a VHF
+design.
 """
 
 from __future__ import annotations
@@ -52,18 +54,26 @@ from filter_lib.design.option_applicability import (
 from filter_lib.design.render import BUILD_TARGET_NOTE
 from filter_lib.design.render_options import BUILD_NEEDS_TABLE_OR_JSON_MESSAGE
 from filter_lib.shared.build_output_formatting import BUILD_SIMULATION_HEADING
-from filter_lib.shared.chip_selection import no_qualifying_chip_reason
+from filter_lib.shared.chip_selection import no_qualifying_part_reason
 from filter_lib.shared.inductor_suggestion import (
-    AIR_COIL_EXCLUSION,
     VHF_TOROID_EXCLUSION,
 )
-from filter_lib.shared.srf_screen import LIMIT_ALLOWANCE, CheckWindow
+from filter_lib.shared.spice_export import _ascii_text
+from filter_lib.shared.srf_screen import LIMIT_ALLOWANCE, LIMIT_DRIFT, CheckWindow
 from filter_lib.wizard.state import CSV_WITH_BUILD_MESSAGE, FilterState
 from tests.cli_parity_helpers import cli_stderr, cli_stdout
 
 LOWPASS = ("lp", "bw", "pi", "10MHz", "-n", "3")
-# The 10 MHz low-pass's inductor (about 1.6 µH) is far above the chip catalog.
-LOWPASS_CHIP_REASON = no_qualifying_chip_reason(frozenset({LIMIT_ALLOWANCE}), CheckWindow(0, 10e6))
+# The 10 MHz low-pass's inductor (about 1.6 µH) is far above the air-coil catalog; a chip
+# (1008CS-152XGRC) and the toroids qualify.
+LOWPASS_AIR_COIL_REASON = no_qualifying_part_reason(
+    "air-coil", frozenset({LIMIT_ALLOWANCE}), CheckWindow(0, 10e6)
+)
+# At 500 ohm it is 15.9 µH, above the chip catalog too, where the largest chips also drift.
+FAR_IMPEDANCE = "500"
+FAR_CHIP_REASON = no_qualifying_part_reason(
+    "chip", frozenset({LIMIT_ALLOWANCE, LIMIT_DRIFT}), CheckWindow(0, 10e6)
+)
 # The grades choose different parts here (see the module docstring).
 GRADE_DESIGN = ("lp", "bw", "pi", "146MHz", "-n", "5")
 TIGHT_C1 = ("C1A 1 0 2.4e-12", "C1B 1 0 1.1e-11")
@@ -335,8 +345,14 @@ def test_cli_cell(monkeypatch, capsys, cell):
         return
     output = cli_stdout(monkeypatch, capsys, *argv)
     if cell.scenario == "forced":
-        # No part of the forced kind: its sourced reason, and the calculated value.
-        assert _flat(AIR_COIL_EXCLUSION) in _flat(output)
+        # No part of the forced kind: the limit every part of it failed, and the
+        # calculated value. JSON escapes the ± sign and the SPICE deck writes it in ASCII.
+        reason = LOWPASS_AIR_COIL_REASON
+        if cell.output == "json":
+            reason = json.dumps(reason)[1:-1]
+        elif cell.output.startswith("spice"):
+            reason = _ascii_text(reason)
+        assert _flat(reason) in _flat(output)
     if cell.scenario == "chip" and (cell.build or cell.output == "spice-nominal"):
         # The forced chip inductor is built with its self-capacitance.
         assert "LQW18ANR10G00D" in output
@@ -560,26 +576,34 @@ def test_wizard_cells(monkeypatch, capsys, tmp_path, scenario, build):
 
 
 @pytest.mark.parametrize(
-    "kind, reason", [("air-coil", AIR_COIL_EXCLUSION), ("chip", LOWPASS_CHIP_REASON)]
+    "kind, reason, impedance",
+    [("air-coil", LOWPASS_AIR_COIL_REASON, "50"), ("chip", FAR_CHIP_REASON, FAR_IMPEDANCE)],
 )
 def test_a_forced_kind_with_no_part_says_why_and_builds_calculated_everywhere(
-    monkeypatch, capsys, client, kind, reason
+    monkeypatch, capsys, client, kind, reason, impedance
 ):
     from filter_lib.wizard.calculation_handler import calculate_and_format
     from tests.web_helpers import HTMX, output_text
 
-    flags = ("--build-inductors", kind)
+    flags = ("--build-inductors", kind, "-z", impedance)
     table = cli_stdout(monkeypatch, capsys, *LOWPASS, *BUILD_FLAGS, *flags)
     document = json.loads(
         cli_stdout(monkeypatch, capsys, *LOWPASS, "--format", "json", *BUILD_FLAGS, *flags)
     )
-    form = {**_WEB_FIELDS, "sim_build": "on", "build_grid_points": "51", "build_inductors": kind}
+    form = {
+        **_WEB_FIELDS,
+        "impedance": impedance,
+        "sim_build": "on",
+        "build_grid_points": "51",
+        "build_inductors": kind,
+    }
     page = output_text(client.post("/design/lowpass", data=form, headers=HTMX).text) + "\n"
     state = FilterState(
         category="lowpass",
         filter_type="butterworth",
         topology="pi",
         frequency_hz=10e6,
+        impedance=float(impedance),
         order=3,
         show_plot=False,
         build_analysis_enabled=True,
@@ -600,7 +624,9 @@ def test_a_forced_kind_with_no_part_says_why_and_builds_calculated_everywhere(
     assert inductor["nominal_value_si"] == inductor["calculated_value_si"]
 
 
-def test_both_sourced_exclusions_reach_every_surface_for_a_vhf_design(monkeypatch, capsys, client):
+def test_the_toroid_exclusion_and_the_air_coil_limit_reach_every_surface_for_a_vhf_design(
+    monkeypatch, capsys, client
+):
     from filter_lib.wizard.calculation_handler import calculate_and_format
     from tests.web_helpers import HTMX, output_text
 
@@ -631,7 +657,12 @@ def test_both_sourced_exclusions_reach_every_surface_for_a_vhf_design(monkeypatc
     assert page == table
     assert wizard == _screen_text(table, build=False)
     assert "1. Chip inductor LQW15AN75NG80D" in table
-    for reason in (VHF_TOROID_EXCLUSION, AIR_COIL_EXCLUSION):
+    # No catalog air coil reaches 74.74 nH from DC to 146 MHz; the hand-wound exclusion is
+    # given only when no catalog air coil is packaged.
+    air_coil_reason = no_qualifying_part_reason(
+        "air-coil", frozenset({LIMIT_ALLOWANCE, LIMIT_DRIFT}), CheckWindow(0, 146e6)
+    )
+    for reason in (VHF_TOROID_EXCLUSION, air_coil_reason):
         assert _flat(reason) in _flat(table)
 
 

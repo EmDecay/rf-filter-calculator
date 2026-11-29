@@ -98,6 +98,59 @@ compatibility aliases.
   `disabled`). The table's E-series section states the floors; the not-sourced note and the
   chosen-parts SPICE comment state each part's assumed tolerance (`±0.5 pF`, not `5%`).
 
+### Wider inductor coverage: chips from 1.3 nH to 8.2 µH and catalog air-core coils
+
+- **Added: catalog air-core coils.** The air-coil kind now offers 115 Coilcraft parts (Micro
+  Spring 0906 and 1606, Mini Spring AxxT and BxxT, Low Profile Mini Spring 1508 and 2508, Midi
+  Spring 1812SMS, Maxi Spring 132-xxSM; 1.65 to 538 nH), each with a guaranteed tolerance,
+  minimum SRF and minimum Q, screened, ranked and built exactly like chip inductors. Where one
+  qualifies it comes before the chip in the fixed kind order, so it is the default pick: the
+  2 m band-pass `bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5` now builds the 1812SMS-56NGLC, and
+  its tank splits change with it. Hand-wound coils stay unoffered; the reworded exclusion
+  ("Hand-wound air-core coils are not offered: …") appears only when no catalog coil is
+  packaged, and a catalog coil that misses a limit says which ("No catalog air-core coil
+  qualifies: …").
+- **Added: chip inductors below 10 nH and above 100 nH.** Coilcraft 0603CS (1.6–9.5 and
+  110–390 nH) and 1008CS (120 nH to 8.2 µH), Murata LQW18AN_00 and LQW18AN_80 (2.2–9.9 and
+  110–470 nH) and LQW15AN_80 (1.3–9.9 nH): 753 chip variants in all (259 before), including the
+  Coilcraft 1 % (F) codes the datasheets list. Every hand-entered design of the buildable
+  VHF/UHF acceptance matrix but one (the 450 MHz ninth-order T high-pass at 200 Ω) now gets a
+  part for every inductor, and HF designs below a toroid core's range (1.8 and 1.9 MHz) or
+  between the old chip values get 1008CS chips or Maxi Spring coils.
+- **Added: tolerance codes in nanohenries.** Murata's ±0.1, ±0.2 and ±0.5 nH codes (B, C, D)
+  are kept exactly and screened as that deviation, so a part exactly at a limit is within it;
+  the table shows the maker's code (`5.00 nH ±0.1 nH at 100 MHz`). The error budget, JSON
+  `tolerance_pct` and the CSV tolerance columns give it in percent of the catalog value (±0.1 nH
+  on 5 nH is 2%). A catalog part's JSON `build` adds `tolerance_code`, `tolerance_value` and
+  `tolerance_unit` (`%` or `nH`); `package` is `null` for an air coil.
+- **Changed: CSV columns.** The 16 `AirCoil…` columns follow the `Chip…` ones and carry the same
+  fields for a catalog air coil; the earlier columns keep their places.
+- **Changed: the toroid no-part reason** gives the rated range of each built-in mix: "No
+  built-in toroid core is rated for 146 MHz: mix 2 cores are rated from 2 MHz to 30 MHz and mix
+  6 cores from 10 MHz to 50 MHz." The VHF exclusion still follows above 50 MHz.
+- **Changed: the coupling advice** also tries the catalog air coils' values; the HF tank example
+  at 7.1 MHz is now advised 491 nH from the 132-19SMGLD.
+- Build, SPICE and help texts that said "chip inductor" for a part with a checked SRF now name
+  both catalog kinds ("each chip inductor and air-core coil", `--inductor-tolerance` help:
+  "each chip inductor's or air-core coil's own guaranteed tolerance").
+- **Packaged data:** `chip_inductor_data.json` is schema 2: each family names its kind (`chip`
+  or `air-coil`) and each tolerance code its value and unit (`pct` or `nh`); the loader refuses
+  any other unit, an nH code at or above a part's inductance, and booleans, non-finite or
+  oversized numbers. The rows match the evidence page and its inductor-family appendix one for
+  one, and the product screen reproduces the appendix's per-variant results.
+- **Python API (breaking):** `chip_selection.suggest_chips` and `qualifying_chips` become
+  `suggest_catalog_parts(kind, …)` and `qualifying_parts(kind, …)`;
+  `no_qualifying_chip_reason` becomes `no_qualifying_part_reason(kind, …)`;
+  `chip_inductor_data.chip_parts` becomes `catalog_parts(kind=None)` and `catalog_range_h`
+  takes the kind; `ChipPart`, `ChipFamily`, `ChipSource` and `ChipSuggestion` become
+  `CatalogPart`, `CatalogFamily`, `CatalogSource` and `CatalogSuggestion`;
+  `CHIP_NOT_ASSESSED_WARNING`, `CHIP_STATUS`, `CHIP_MODEL_BASIS`, `CHIP_MODEL_LINE` and
+  `CHIP_Q_LIMITATION` become `CATALOG_…`; `screen_part` and `allowance_range` take an optional
+  exact `tolerance_h`.
+- HF baseline: 25 allow-list entries in 8 designs change by the new parts (kind b, with c for
+  the self-capacitance), each proved by re-recording with the catalog before these families
+  (`record_without_new_inductors`); no tank split moves.
+
 ### Python API (breaking)
 
 - `DesignRequest` is the one carrier of the part policy and build settings: it gains

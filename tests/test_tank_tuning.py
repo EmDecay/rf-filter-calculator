@@ -222,8 +222,11 @@ def test_the_table_and_json_report_the_same_tuning(monkeypatch, capsys):
     assert cp1["method"] == "fixed_plus_trimmer"
     nominal = cp1["trimmer"]["nominal_setting"]
     knob, effective = nominal["setting_f"] * 1e12, nominal["effective_capacitance_f"] * 1e12
+    # Sized for the default pick, the 1812SMS-56NGLC air coil: a Knowles Voltronics TF5A.
+    [part] = cp1["trimmer"]["part_numbers"][:1]
+    assert part == "TF5A"
     assert (
-        f"trimmer BFC280824508 set to {knob:.2f} pF ({effective:.2f} pF effective at 145.974 MHz)"
+        f"trimmer {part} set to {knob:.2f} pF ({effective:.2f} pF effective at 145.974 MHz)"
     ) in table
     assert cp1["trimmer"]["series_inductance_basis"] == "assumed"
 

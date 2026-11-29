@@ -11,7 +11,14 @@ rule and is never regenerated to absorb a change.
 A later change may alter these facts only in the ways the VHF/UHF work permits:
 
 (a) a capacitor choice that the worst-case rule changes;
-(b) a new inductor kind that qualifies;
+(b) a new inductor kind or catalog part that qualifies. A pick from the wider catalog (chip
+    inductors below 10 nH and above 100 nH, catalog air-core coils) explains an item only
+    where the design recorded with the catalog as it stood before those families
+    (``record_without_new_inductors``) shows that the new parts moved it, the difference lies
+    in the inductors now built from them (``catalog_explains``), and what separates the
+    corpus from that record is itself a permitted change. In the decks and the build
+    measurements a new part comes with its self-capacitance (c); a high-pass build's figures,
+    the calculated circuit's among them, stop at the new part's qualified range;
 (c) build-simulation numbers that shift because stray and self-capacitance are modelled;
 (d) the band-pass trimmer split;
 (e) tolerance cases that use each part's own tolerance;
@@ -76,8 +83,9 @@ ITEM_KINDS: dict[str, frozenset[str]] = {
     "values": frozenset(),
     "spice_exact": frozenset(),
     "spice_nominal": frozenset("abcd"),
-    # The ideal circuit's build measurement changes only by the reference-peak fix (f).
-    "build_calculated": frozenset("f"),
+    # The ideal circuit's build measurement changes only by the reference-peak fix (f), or
+    # where a new part's qualified range limits a high-pass build's figures (b).
+    "build_calculated": frozenset("bf"),
     "build_parts": frozenset("abd"),
     "build_nominal": frozenset("abcdf"),
     "build_summaries": frozenset("abcdefg"),
@@ -731,6 +739,221 @@ def record_without_trimmers(design: Design) -> dict[str, object]:
         return record(design)
 
 
+# The inductor catalog as packaged before the wider inductor coverage: the four chip
+# families from 10 to 100 nH, each code in percent (259 variants), and no catalog air coil.
+_FAMILIES_BEFORE_COVERAGE = frozenset({"0603CS", "LQW18AN_00", "LQW18AN_80", "LQW15AN_80"})
+_RANGE_BEFORE_COVERAGE_H = (10e-9, 100e-9)
+
+
+def catalog_before_coverage(kind: str | None = None) -> tuple:
+    """``catalog_parts(kind)`` as the catalog stood before the new families were packaged."""
+    from filter_lib.shared.chip_inductor_data import catalog_parts
+
+    low, high = _RANGE_BEFORE_COVERAGE_H
+    parts = tuple(
+        part
+        for part in catalog_parts("chip")
+        if part.family.name in _FAMILIES_BEFORE_COVERAGE and low <= part.inductance_h <= high
+    )
+    return parts if kind in (None, "chip") else ()
+
+
+# Which catalog the records are taken under: the current one, or the one before the wider
+# coverage (``_without_new_inductors``). Caches of design outputs are kept per catalog.
+_CATALOG = {"name": "current"}
+
+
+@contextlib.contextmanager
+def _without_new_inductors():
+    """Suggest inductors from the catalog before the wider coverage (``catalog_before_coverage``)."""
+    from filter_lib.design import coupling_advice
+    from filter_lib.shared import chip_selection
+
+    saved = (chip_selection.catalog_parts, coupling_advice.catalog_parts, _CATALOG["name"])
+    chip_selection.catalog_parts = coupling_advice.catalog_parts = catalog_before_coverage
+    _CATALOG["name"] = "before coverage"
+    try:
+        yield
+    finally:
+        chip_selection.catalog_parts, coupling_advice.catalog_parts, _CATALOG["name"] = saved
+
+
+def record_without_new_inductors(design: Design) -> dict[str, object]:
+    """``record(design)`` with the inductor catalog as it was before the new families.
+
+    Only the difference between this and ``record`` is the new parts' effect: a new pick (b),
+    its self-capacitance (c) and the tank split it moves (d).
+    """
+    with _without_new_inductors():
+        return record(design)
+
+
+# A build row of an inductor built from a catalog part: the method and status it records.
+_CATALOG_BUILD = ("suggested_inductor", "qualified_by_guaranteed_limits")
+# Deck values are printed to 12 significant digits.
+_DECK_REL_TOL = 1e-10
+_PICKS: dict[tuple[str, str], dict[str, Any]] = {}
+
+
+def catalog_picks(design: Design) -> dict[str, Any]:
+    """Each inductor's build pick that is a catalog part, by circuit name (``L2``, ``LT1``),
+    from the design's own suggestions under the active catalog."""
+    from filter_lib.shared.chip_inductor_data import catalog_parts
+
+    key = (design.case_id, _CATALOG["name"])
+    if key not in _PICKS:
+        document = json.loads(_run_cli(*design.argv, "--format", "json", "--eseries", SPICE_SERIES))
+        by_number = {part.part_number: part for part in catalog_parts()}
+        picks = {}
+        for row in document["components"]["inductors"]:
+            suggestions = row["inductor_suggestions"]
+            best = suggestions["best"]
+            if best is None or best["kind"] == "toroid":
+                continue
+            [group] = [item for item in suggestions["kinds"] if item["kind"] == best["kind"]]
+            name = row["name"]
+            if design.category == "bandpass":
+                name = f"LT{name.removeprefix('L')}"
+            picks[name] = by_number[group["suggestions"][best["rank"] - 1]["part_name"]]
+        _PICKS[key] = picks
+    return _PICKS[key]
+
+
+def catalog_model(part: Any) -> tuple[float, float, float]:
+    """A catalog part's value, ``L0`` and self-capacitance, from its catalog data alone:
+    ``L0 = L_m (1 - (f_m/SRF)^2)`` and ``C_self = 1 / ((2 pi SRF)^2 L0)``."""
+    l0 = part.inductance_h * (1 - (part.test_frequency_hz / part.srf_min_hz) ** 2)
+    return part.inductance_h, l0, 1 / ((2 * math.pi * part.srf_min_hz) ** 2 * l0)
+
+
+def _rows_by_name(rows: Any) -> dict[str, list]:
+    return {str(row[0]): row for row in rows or []}
+
+
+def _new_catalog_parts(before: Any, after: Any, picks: dict[str, Any]) -> list[str]:
+    """The inductors a build now makes from a catalog part, where it made them otherwise
+    with the old catalog; empty when any other row differs, or a changed row is not its
+    pick built at the pick's catalog value."""
+    old, new = _rows_by_name(before), _rows_by_name(after)
+    if set(old) != set(new):
+        return []
+    changed = sorted(name for name in new if not _close(old[name], new[name], VALUE_REL_TOL))
+    for name in changed:
+        row = new[name]
+        if row[1] != "L" or tuple(row[5:7]) != _CATALOG_BUILD or name not in picks:
+            return []
+        if not _close(row[2], [catalog_model(picks[name])[0]], VALUE_REL_TOL):
+            return []
+    return changed
+
+
+def _new_deck_parts(before: Any, after: Any, picks: dict[str, Any]) -> list[str]:
+    """The inductors a chosen-parts deck now builds as a catalog part with its
+    self-capacitance, where it built them otherwise with the old catalog; empty when
+    anything else differs.
+
+    Each such inductor keeps its terminals, its ``CSELF_`` branch lies across them, and the
+    two are its pick's ``L0`` and self-capacitance (``catalog_model``).
+    """
+    old, new = _rows_by_name(before), _rows_by_name(after)
+    changed = {
+        name
+        for name in set(old) | set(new)
+        if name not in old or name not in new or not _close(old[name], new[name], VALUE_REL_TOL)
+    }
+    inductors = set()
+    for name in changed:
+        match = _SELF_CAPACITANCE_NAME.match(name)
+        inductor = match["inductor"] if match else name
+        if not inductor.startswith("L") or inductor not in old or inductor not in new:
+            return []
+        inductors.add(inductor)
+    for inductor in inductors:
+        branch = new.get(f"CSELF_{inductor}")
+        terminals = tuple(new[inductor][1:3])
+        if tuple(old[inductor][1:3]) != terminals or branch is None or inductor not in picks:
+            return []
+        _value, l0, self_capacitance = catalog_model(picks[inductor])
+        if tuple(branch[1:3]) != terminals or not (
+            _close(new[inductor][3], l0, _DECK_REL_TOL)
+            and _close(branch[3], self_capacitance, _DECK_REL_TOL)
+        ):
+            return []
+    return sorted(inductors)
+
+
+# The build items measured over tolerance cases.
+_CASE_ITEMS = frozenset({"build_summaries", "build_cases"})
+
+
+def catalog_explains(
+    design: Design,
+    item: str,
+    actual: dict,
+    uncatalogued: dict,
+    picks: dict[str, Any] | None = None,
+) -> list[str]:
+    """The inductors whose new catalog parts alone explain how ``item`` differs from the
+    design recorded with the old catalog (``uncatalogued``); empty when anything else does.
+
+    A deck must differ only in those inductors' rows and their self-capacitance, each its
+    pick's; every build item follows from the build's parts, which must differ only in them,
+    each built at its pick's catalog value. The calculated circuit's measurement depends on
+    the parts only through a high-pass build's qualified range. ``picks`` defaults to the
+    design's own (``catalog_picks``).
+    """
+    kind = item_type(item)
+    if kind not in {"spice_nominal", "build_parts", "build_calculated", "build_nominal"}:
+        if kind not in _CASE_ITEMS:
+            return []
+    if kind == "build_calculated" and design.category != "highpass":
+        return []
+    picks = catalog_picks(design) if picks is None else picks
+    if kind == "spice_nominal":
+        return _new_deck_parts(uncatalogued.get(item), actual.get(item), picks)
+    return _new_catalog_parts(uncatalogued.get("build_parts"), actual.get("build_parts"), picks)
+
+
+def reviewed_before_coverage(previous: dict | None, corpus_value: Any) -> Any:
+    """An item's reviewed value from before the wider catalog: the stored
+    ``after_before_coverage`` of an entry the catalog already moved, else the entry's
+    reviewed ``after``, else the corpus value. It is copied, never re-measured, into each new
+    entry, so regenerating the allow-list cannot move it."""
+    if previous is None:
+        return corpus_value
+    return previous.get("after_before_coverage", previous["after"])
+
+
+def _classify_with_catalog(
+    design: Design, item: str, actual: dict, uncatalogued: dict, inner: dict | None
+) -> tuple[list[str], str]:
+    """Explain an item the wider catalog moved (kind b, with c where the new part's
+    self-capacitance is simulated).
+
+    ``inner`` is the item's change from the corpus as recorded with the old catalog,
+    classified with every other counterfactual (``None`` when it equals the corpus there).
+    The caller also requires that record to equal the item's reviewed value from before the
+    wider catalog (``reviewed_before_coverage``).
+    """
+    inductors = catalog_explains(design, item, actual, uncatalogued)
+    if not inductors or (inner is not None and not inner["kinds"]):
+        return [], "not a permitted change"
+    kind = item_type(item)
+    if kind == "build_parts":
+        own, text = ["b"], "inductors built from parts of the wider catalog"
+    elif kind == "build_calculated":
+        own, text = ["b"], "high-pass figures limited to the qualified range of new catalog parts"
+    else:
+        own = ["b", "c"]
+        text = "inductors built from parts of the wider catalog, with their self-capacitance"
+    reasons = [f"{text} ({', '.join(inductors)})"]
+    kinds = own
+    if inner is not None:
+        kinds = sorted({*inner["kinds"], *own})
+        reasons.insert(0, inner["reason"])
+    return kinds, "; ".join(reasons)
+
+
 @contextlib.contextmanager
 def _without_floor():
     """Vary every value without a sourced part by 5% (or the override) alone, no floor."""
@@ -844,7 +1067,7 @@ def _deck_differs_only_in_tanks(
     )
 
 
-_SPLIT_ROWS: dict[str, dict[str, list]] = {}
+_SPLIT_ROWS: dict[tuple[str, str], dict[str, list]] = {}
 
 
 def split_rows(design: Design) -> dict[str, list]:
@@ -853,7 +1076,8 @@ def split_rows(design: Design) -> dict[str, list]:
     and their stray across the tank (node ``i`` to ground), the trimmer at its nominal
     setting from the tank's node to its series node, and the trimmer's series inductance
     from there to ground."""
-    if design.case_id not in _SPLIT_ROWS:
+    key = (design.case_id, _CATALOG["name"])
+    if key not in _SPLIT_ROWS:
         build = json.loads(
             _run_cli(*design.argv, "--format", "json", "--sim-build", "--eseries", SPICE_SERIES)
         )
@@ -874,8 +1098,8 @@ def split_rows(design: Design) -> dict[str, list]:
             tank_rows.append([f"CTRIM_{tank}", node, series, setting])
             tank_rows.append([f"LTRIM_{tank}", series, "0", trimmer["series_inductance_h"]])
             rows[tank] = tank_rows
-        _SPLIT_ROWS[design.case_id] = rows
-    return _SPLIT_ROWS[design.case_id]
+        _SPLIT_ROWS[key] = rows
+    return _SPLIT_ROWS[key]
 
 
 def _parts_differ_only_in_tanks(before: Any, after: Any, tanks: set[str]) -> bool:
@@ -966,66 +1190,115 @@ def floor_explains(item: str, unfloored: Any, previous: dict | None, corpus_valu
     return reviewed is not _UNCHECKED and _same(item, reviewed, unfloored)
 
 
+def _design_changes(design: Design, expected: dict, actual: dict, allowed: dict) -> list[dict]:
+    """Every change of one design between the corpus and ``actual``, classified.
+
+    The counterfactual records are taken under whatever catalog is active, so the same
+    classification serves the design recorded with the old catalog.
+    """
+    changes = []
+    changed = changed_items(expected, actual)
+    is_bandpass = design.category == "bandpass"
+    untrimmed = record_without_trimmers(design) if is_bandpass and changed else None
+    trimmed = (
+        set()
+        if untrimmed is None
+        else {item for item in changed if not _same(item, untrimmed.get(item), actual.get(item))}
+    )
+    measured = any(item_type(item) in _MEASUREMENT_ITEMS for item in changed)
+    old_peaks = record_with_old_peak_rule(design) if is_bandpass and measured else None
+    untrimmed_peaks = (
+        record_with_old_peak_rule(design, trimmers=False) if trimmed and measured else None
+    )
+    untrimmed_changes = {} if untrimmed is None else changed_items(expected, untrimmed)
+    # The grade floor's counterfactual, for builds with a part the table does not list.
+    floored = measured and _has_unsourced_build_part(actual)
+    unfloored = record_without_floor(design) if floored else None
+    untrimmed_unfloored = (
+        record_without_floor(design, trimmers=False) if floored and trimmed else None
+    )
+    for item, (before, after) in changed.items():
+        if item in trimmed:
+            kinds, reason = _classify_with_trimmers(
+                design,
+                item,
+                expected,
+                actual,
+                untrimmed,
+                untrimmed_changes,
+                untrimmed_peaks,
+                untrimmed_unfloored,
+            )
+        else:
+            kinds, reason = classify(
+                design, item, before, after, changed, actual, old_peaks, unfloored
+            )
+        change = {
+            "case": design.case_id,
+            "item": item,
+            "kinds": kinds,
+            "reason": reason,
+            # The reviewed new facts: any later change to the item fails the test.
+            "after": after,
+        }
+        if "g" in kinds:
+            previous = allowed.get((design.case_id, item))
+            if floor_explains(item, unfloored[item], previous, before):
+                change["after_without_floor"] = reviewed_without_floor(previous, before)
+            else:
+                change["kinds"], change["reason"] = [], "not a permitted change"
+        changes.append(change)
+    return changes
+
+
 def current_changes() -> list[dict]:
-    """Every change between the corpus and the current code, classified."""
+    """Every change between the corpus and the current code, classified.
+
+    An item the wider inductor catalog moved is explained against the design recorded with
+    the old catalog (``_classify_with_catalog``), whose own change from the corpus is
+    classified as before, with every counterfactual taken under the old catalog; that record
+    must also be the item's reviewed value from before the wider catalog, which the entry
+    keeps as ``after_before_coverage``.
+    """
     corpus = load_corpus()["designs"]
     allowed = load_allowed()
     changes = []
     for design in designs():
         expected = corpus[design.case_id]
         actual = record(design)
-        changed = changed_items(expected, actual)
-        is_bandpass = design.category == "bandpass"
-        untrimmed = record_without_trimmers(design) if is_bandpass and changed else None
-        trimmed = (
-            set()
-            if untrimmed is None
-            else {
-                item for item in changed if not _same(item, untrimmed.get(item), actual.get(item))
-            }
-        )
-        measured = any(item_type(item) in _MEASUREMENT_ITEMS for item in changed)
-        old_peaks = record_with_old_peak_rule(design) if is_bandpass and measured else None
-        untrimmed_peaks = (
-            record_with_old_peak_rule(design, trimmers=False) if trimmed and measured else None
-        )
-        untrimmed_changes = {} if untrimmed is None else changed_items(expected, untrimmed)
-        # The grade floor's counterfactual, for builds with a part the table does not list.
-        floored = measured and _has_unsourced_build_part(actual)
-        unfloored = record_without_floor(design) if floored else None
-        untrimmed_unfloored = (
-            record_without_floor(design, trimmers=False) if floored and trimmed else None
-        )
-        for item, (before, after) in changed.items():
-            if item in trimmed:
-                kinds, reason = _classify_with_trimmers(
-                    design,
-                    item,
-                    expected,
-                    actual,
-                    untrimmed,
-                    untrimmed_changes,
-                    untrimmed_peaks,
-                    untrimmed_unfloored,
+        design_changes = _design_changes(design, expected, actual, allowed)
+        if not design_changes:
+            continue
+        uncatalogued = record_without_new_inductors(design)
+        moved = {
+            change["item"]
+            for change in design_changes
+            if not _same(change["item"], uncatalogued.get(change["item"]), change["after"])
+        }
+        inner: dict[str, dict] = {}
+        if moved:
+            with _without_new_inductors():
+                inner = {
+                    change["item"]: change
+                    for change in _design_changes(design, expected, uncatalogued, allowed)
+                }
+        for change in design_changes:
+            item = change["item"]
+            if item in moved:
+                kinds, reason = _classify_with_catalog(
+                    design, item, actual, uncatalogued, inner.get(item)
                 )
-            else:
-                kinds, reason = classify(
-                    design, item, before, after, changed, actual, old_peaks, unfloored
+                reviewed = reviewed_before_coverage(
+                    allowed.get((design.case_id, item)), expected.get(item)
                 )
-            change = {
-                "case": design.case_id,
-                "item": item,
-                "kinds": kinds,
-                "reason": reason,
-                # The reviewed new facts: any later change to the item fails the test.
-                "after": after,
-            }
-            if "g" in kinds:
-                previous = allowed.get((design.case_id, item))
-                if floor_explains(item, unfloored[item], previous, before):
-                    change["after_without_floor"] = reviewed_without_floor(previous, before)
-                else:
-                    change["kinds"], change["reason"] = [], "not a permitted change"
+                if not _same(item, reviewed, uncatalogued.get(item)):
+                    kinds, reason = [], "not a permitted change"
+                change = {**change, "kinds": kinds, "reason": reason}
+                change.pop("after_without_floor", None)
+                if kinds:
+                    if "after_without_floor" in inner.get(item, {}):
+                        change["after_without_floor"] = inner[item]["after_without_floor"]
+                    change["after_before_coverage"] = reviewed
             changes.append(change)
     return changes
 

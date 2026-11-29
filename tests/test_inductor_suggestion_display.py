@@ -12,7 +12,7 @@ import re
 import pytest
 
 from filter_lib.shared import toroid_selection
-from filter_lib.shared.chip_display import CSV_CHIP_HEADER
+from filter_lib.shared.chip_display import CSV_AIR_COIL_HEADER, CSV_CHIP_HEADER
 from filter_lib.shared.inductor_display import (
     CSV_INDUCTOR_HEADER,
     SECTION_NAME,
@@ -49,33 +49,44 @@ CHECKED_LINE = (
 TOROID_HEADING = "Toroid windings (iron-powder T-series):"
 TURN_ERROR_NOTE = "% vs target: error from rounding to whole turns."
 COMPACT_TURN_ERROR_NOTE = "% in parentheses: error vs target from rounding to whole turns."
-# 3 nH needs less than one turn on every rated core: the whole-turn limit failed.
+# 0.5 nH needs less than one turn on every rated core: the whole-turn limit failed.
 NO_SUITABLE_CORE = [
     "  - No suitable toroid core in the built-in list: no core rated for this frequency",
     "    reaches this inductance within its A_L tolerance using whole turns. Choose a core",
     "    manually.",
 ]
 NO_RATED_CORE = [
-    "  - No built-in toroid core is rated for 500 MHz. VHF toroids are not offered: the core",
+    "  - No built-in toroid core is rated for 500 MHz: mix 2 cores are rated from 2 MHz to 30",
+    "    MHz and mix 6 cores from 10 MHz to 50 MHz. VHF toroids are not offered: the core",
     "    maker publishes no self-resonance or winding-capacitance data, so the inductance",
     "    near the band cannot be checked.",
 ]
-AIR_COIL_NONE = [
-    "  - Air-core coils are not offered: no published self-capacitance model is validated for",
-    "    coils of a few spaced turns, so their self-resonance cannot be checked.",
+# Every catalog air coil misses 0.5 nH and 1.3 µH at 10 MHz: the allowance failed.
+AIR_COIL_NONE_AT_10_MHZ = [
+    "  - No catalog air-core coil qualifies: every part in the built-in air-core coil catalog",
+    "    (1.65 nH to 538.00 nH) misses this inductance by more than ±10% once its tolerance",
+    "    and SRF drift are counted (checked from DC to 10 MHz).",
 ]
-# 3 nH and 1.3 µH are outside the 10-100 nH chip catalog: the allowance failed.
+# At 500 MHz some air coils also drift more than 5%, so both limits are named.
+AIR_COIL_NONE_AT_500_MHZ = [
+    "  - No catalog air-core coil qualifies: each part in the built-in air-core coil catalog",
+    "    (1.65 nH to 538.00 nH) either drifts more than ±5% from its catalog value from DC to",
+    "    500 MHz because of its self-resonance or misses this inductance by more than ±10%",
+    "    once its tolerance and SRF drift are counted.",
+]
+# 0.5 nH is below the chip catalog, and the 1008CS parts above a few µH drift more than 5%
+# even at 10 MHz, so both limits are named.
 CHIP_NONE_AT_10_MHZ = [
-    "  - No chip inductor qualifies: every part in the built-in chip catalog (10.00 nH to",
-    "    100.00 nH) misses this inductance by more than ±10% once its tolerance and SRF drift",
-    "    are counted (checked from DC to 10 MHz).",
+    "  - No chip inductor qualifies: each part in the built-in chip catalog (1.30 nH to 8.20",
+    "    µH) either drifts more than ±5% from its catalog value from DC to 10 MHz because of",
+    "    its self-resonance or misses this inductance by more than ±10% once its tolerance",
+    "    and SRF drift are counted.",
 ]
-# At 500 MHz some parts also drift more than 5%, so both limits are named.
 CHIP_NONE_AT_500_MHZ = [
-    "  - No chip inductor qualifies: each part in the built-in chip catalog (10.00 nH to",
-    "    100.00 nH) either drifts more than ±5% from its catalog value from DC to 500 MHz",
-    "    because of its self-resonance or misses this inductance by more than ±10% once its",
-    "    tolerance and SRF drift are counted.",
+    "  - No chip inductor qualifies: each part in the built-in chip catalog (1.30 nH to 8.20",
+    "    µH) either drifts more than ±5% from its catalog value from DC to 500 MHz because of",
+    "    its self-resonance or misses this inductance by more than ±10% once its tolerance",
+    "    and SRF drift are counted.",
 ]
 SECTION_RULE = "─" * 50
 SUB_RULE = "  " + "─" * 48
@@ -166,16 +177,30 @@ def test_detail_lines_show_negative_error_and_ohm_scale_dcr():
 
 
 @pytest.mark.parametrize(
-    ("target_h", "freq_hz", "target", "toroid_reason", "chip_reason"),
+    ("target_h", "freq_hz", "target", "toroid_reason", "air_coil_reason", "chip_reason"),
     [
-        (3e-9, 10e6, "  L1 target: 3.00 nH at 10 MHz", NO_SUITABLE_CORE, CHIP_NONE_AT_10_MHZ),
-        (1e-6, 500e6, "  L1 target: 1.00 µH at 500 MHz", NO_RATED_CORE, CHIP_NONE_AT_500_MHZ),
+        (
+            0.5e-9,
+            10e6,
+            "  L1 target: 500.00 pH at 10 MHz",
+            NO_SUITABLE_CORE,
+            AIR_COIL_NONE_AT_10_MHZ,
+            CHIP_NONE_AT_10_MHZ,
+        ),
+        (
+            1e-6,
+            500e6,
+            "  L1 target: 1.00 µH at 500 MHz",
+            NO_RATED_CORE,
+            AIR_COIL_NONE_AT_500_MHZ,
+            CHIP_NONE_AT_500_MHZ,
+        ),
     ],
     ids=["no-suitable-core", "no-rated-core"],
 )
 @pytest.mark.parametrize("detail", ["best", "compact"])
 def test_blocks_without_suggestions_explain_every_kind(
-    target_h, freq_hz, target, toroid_reason, chip_reason, detail
+    target_h, freq_hz, target, toroid_reason, air_coil_reason, chip_reason, detail
 ):
     lines = suggestion_section_lines([("L1", _inductor(target_h, freq_hz))], freq_hz, detail)
 
@@ -185,7 +210,7 @@ def test_blocks_without_suggestions_explain_every_kind(
         *rule,
         "  No inductor suggestion qualifies:",
         *toroid_reason,
-        *AIR_COIL_NONE,
+        *air_coil_reason,
         *chip_reason,
     ]
     # No toroid is shown, so no toroid caveats precede the blocks.
@@ -197,7 +222,8 @@ def test_blocks_without_suggestions_explain_every_kind(
     ("detail", "shown"), [("best", 1), ("full", 3), ("compact", 1)], ids=["best", "full", "compact"]
 )
 def test_section_lists_up_to_three_ranked_suggestions_per_target(detail, shown):
-    """1.3 µH at 10 MHz qualifies T25-6, T68-2, and T50-2 in that order."""
+    """1.3 µH at 10 MHz qualifies T25-6, T68-2, and T50-2 in that order, and three 1008CS
+    chip inductors; no catalog air coil reaches it."""
     inductor = _inductor(1.3e-6, 10e6, detail)
     lines = suggestion_section_lines([("L1", inductor), ("L2", inductor)], 10e6, detail)
 
@@ -216,17 +242,24 @@ def test_section_lists_up_to_three_ranked_suggestions_per_target(detail, shown):
     assert (TURN_ERROR_NOTE in lines) is not compact
     assert (COMPACT_TURN_ERROR_NOTE in lines) is compact
     ranked = ["T25-6", "T68-2", "T50-2"][:shown]
+    chips = ["1008CS-132XGRC", "1008CS-132XJRC", "1008CS-122XGRC"] if detail == "full" else []
     for label in ("L1", "L2"):
         block = _block(lines, label)
         title = "Toroid " if compact else "Toroid winding "
         numbered = [line for line in block if re.match(r"  \d\. ", line)]
-        assert [line.split(title)[1].split()[0] for line in numbered] == ranked
+        toroids = numbered[: len(ranked)]
+        assert [line.split(title)[1].split()[0] for line in toroids] == ranked
         assert all(
-            line.startswith(f"  {rank}. {title}") for rank, line in enumerate(numbered, start=1)
+            line.startswith(f"  {rank}. {title}") for rank, line in enumerate(toroids, start=1)
+        )
+        # Each kind is ranked on its own, in the fixed kind order.
+        assert [line.split("Chip inductor ")[1].split()[0] for line in numbered[len(ranked) :]] == (
+            chips
         )
         # Full lists why the other kinds have no part; best and compact show only the pick.
-        other_kinds = AIR_COIL_NONE + CHIP_NONE_AT_10_MHZ
-        assert (block[-len(other_kinds) :] == other_kinds) is (detail == "full")
+        assert (block[-len(AIR_COIL_NONE_AT_10_MHZ) :] == AIR_COIL_NONE_AT_10_MHZ) is (
+            detail == "full"
+        )
     assert lines[-1] == ""
 
 
@@ -297,10 +330,15 @@ def test_json_ranks_follow_candidate_order_and_every_kind_is_listed():
     ]
     assert payload["best"] == {"kind": "toroid", "rank": 1}
     assert toroids["reason_none"] is None
-    for group, kind in ((air_coils, "air-coil"), (chips, "chip")):
-        assert group["kind"] == kind
-        assert group["suggestions"] == []
-        assert group["reason_none"]
+    assert air_coils["kind"] == "air-coil"
+    assert air_coils["suggestions"] == []
+    assert air_coils["reason_none"].startswith("No catalog air-core coil qualifies")
+    assert chips["kind"] == "chip" and chips["reason_none"] is None
+    assert [(s["rank"], s["part_name"]) for s in chips["suggestions"]] == [
+        (1, "1008CS-132XGRC"),
+        (2, "1008CS-132XJRC"),
+        (3, "1008CS-122XGRC"),
+    ]
 
     empty = inductor_suggestions_payload(_inductor(1e-6, 500e6))
     assert empty["best"] is None
@@ -348,7 +386,9 @@ def test_csv_columns_align_with_header_for_best_candidate(t68_candidate):
         "InductorBudgetSRFDriftHighPct",
         *CSV_TOROID_HEADER,
         *CSV_CHIP_HEADER,
+        *CSV_AIR_COIL_HEADER,
     ]
+    assert CSV_AIR_COIL_HEADER == [name.replace("Chip", "AirCoil", 1) for name in CSV_CHIP_HEADER]
     assert inductor_csv_columns(_inductor(0.8208e-6, 5e6)) == [
         "toroid",
         "T68-2",
@@ -359,6 +399,7 @@ def test_csv_columns_align_with_header_for_best_candidate(t68_candidate):
         "",
         *toroid_csv_columns(t68_candidate),
         *[""] * len(CSV_CHIP_HEADER),
+        *[""] * len(CSV_AIR_COIL_HEADER),
     ]
 
 
@@ -523,28 +564,28 @@ def _chip_146mhz():
 
 def test_chip_lines_give_the_part_its_rating_model_range_source_and_budget():
     from filter_lib.shared.chip_display import (
-        chip_compact_text,
-        chip_detail_lines,
-        chip_preamble_lines,
-        chip_title,
+        catalog_compact_text,
+        catalog_detail_lines,
+        catalog_preamble_lines,
+        catalog_title,
     )
 
     inductor = _chip_146mhz()
     best = inductor.best
     chip = best.build
 
-    assert chip_title(chip) == "LQW15AN75NG80D  Murata LQW15AN_80, 0402 (1005) package"
-    assert chip_detail_lines(chip) == [
+    assert catalog_title(chip) == "LQW15AN75NG80D  Murata LQW15AN_80, 0402 (1005) package"
+    assert catalog_detail_lines(chip) == [
         "     75.00 nH ±2% at 100 MHz   SRF min 2.4 GHz   Q min 25 at 200 MHz",
         "     L at 146 MHz: 75.15 nH   Self-capacitance: 58.74 fF",
         "     Within its allowances from DC to 532.7 MHz",
         "     Source: Murata LQW15AN_80 reference specification, Spec No. JELF243A_0100K-01, p. 8",
     ]
     # The guarantees belong to the exact part, so even one line names its maker.
-    assert chip_compact_text(chip) == (
+    assert catalog_compact_text(chip) == (
         "LQW15AN75NG80D (Murata)   75.15 nH at 146 MHz   ±2%   SRF min 2.4 GHz"
     )
-    assert chip_preamble_lines([chip])[:3] == [
+    assert catalog_preamble_lines([chip])[:3] == [
         "Chip inductors (wirewound; the maker's guaranteed tolerance and minimum SRF):",
         "Checked from DC to 146 MHz: SRF drift within ±5% of the catalog value, and tolerance",
         "plus drift within ±10% of the target.",
@@ -552,7 +593,7 @@ def test_chip_lines_give_the_part_its_rating_model_range_source_and_budget():
     lines = suggestion_section_lines([("L1", inductor)], 146e6, "compact")
     assert _block(lines, "L1") == [
         "  L1 target: 74.74 nH at 146 MHz",
-        f"  1. Chip {chip_compact_text(chip)}",
+        f"  1. Chip {catalog_compact_text(chip)}",
     ]
     detailed = _block(suggestion_section_lines([("L1", inductor)], 146e6, "best"), "L1")
     assert detailed[-2:] == [
@@ -562,8 +603,8 @@ def test_chip_lines_give_the_part_its_rating_model_range_source_and_budget():
 
 
 def test_chip_json_and_csv_carry_the_part_s_guarantees_and_model():
-    from filter_lib.shared.chip_display import CHIP_MODEL_BASIS, CSV_CHIP_HEADER
-    from filter_lib.shared.chip_selection import CHIP_NOT_ASSESSED_WARNING
+    from filter_lib.shared.chip_display import CATALOG_MODEL_BASIS, CSV_CHIP_HEADER
+    from filter_lib.shared.chip_selection import CATALOG_NOT_ASSESSED_WARNING
 
     inductor = _chip_146mhz()
     payload = suggestion_payload(inductor.best)
@@ -578,7 +619,7 @@ def test_chip_json_and_csv_carry_the_part_s_guarantees_and_model():
         "LQW15AN75NG80D",
     )
     assert build["source"]["page"] == "p. 8"
-    assert build["model_basis"] == CHIP_MODEL_BASIS
+    assert build["model_basis"] == CATALOG_MODEL_BASIS
     assert len(build["source"]["sha256"]) == 64
     assert build["model"]["self_capacitance_farads"] == pytest.approx(58.737e-15, rel=1e-4)
     assert (build["drift_allowance_pct"], build["design_allowance_pct"]) == (5.0, 10.0)
@@ -597,8 +638,10 @@ def test_chip_json_and_csv_carry_the_part_s_guarantees_and_model():
             )
         )
         .parts.inductor("LT1")
-        .best
+        .kind("chip")
+        .suggestions[0]
     )
+    assert tank.part_name == "0603CS-56NXGRW"
     record = suggestion_payload(tank)["build"]
     assert record["drift_at_minimum_srf_pct"] == pytest.approx([-1.10803, -0.50422], abs=5e-6)
     assert record["drift_range_pct"] == pytest.approx([-1.10803, 0.0], abs=5e-6)
@@ -618,9 +661,125 @@ def test_chip_json_and_csv_carry_the_part_s_guarantees_and_model():
         "ChipSourceURL": "https://pim.murata.com/asset/pim4/inductor/JELF243A-0100_PDF_INDUCTOR",
         "ChipDriftAllowancePct": "5",
         "ChipDesignAllowancePct": "10",
-        "ChipModelBasis": CHIP_MODEL_BASIS,
-        "ChipWarnings": CHIP_NOT_ASSESSED_WARNING,
+        "ChipModelBasis": CATALOG_MODEL_BASIS,
+        "ChipWarnings": CATALOG_NOT_ASSESSED_WARNING,
     }
-    assert "board mounting changes the SRF" in CHIP_MODEL_BASIS
+    assert "board mounting changes the SRF" in CATALOG_MODEL_BASIS
     assert (row["InductorKind"], row["InductorSRFBasis"]) == ("chip", "guaranteed_minimum")
     assert all(row[key] == "" for key in CSV_TOROID_HEADER)
+
+
+def _air_coil_222mhz():
+    """L1 of lp ch pi 222MHz -n 5 -r 0.1: 49.15 nH, built as the air coil 1812SMS-47NGLC."""
+    from filter_lib.design import DesignRequest, design
+
+    outcome = design(DesignRequest("lowpass", "chebyshev", "pi", 222e6, 50.0, 5, ripple_db=0.1))
+    return outcome.parts.inductor("L1")
+
+
+def test_a_catalog_air_coil_is_shown_like_a_chip_under_its_own_kind():
+    from filter_lib.shared.chip_display import (
+        catalog_compact_text,
+        catalog_detail_lines,
+        catalog_preamble_lines,
+        catalog_title,
+    )
+
+    inductor = _air_coil_222mhz()
+    best = inductor.best
+    coil = best.build
+    chip = inductor.kind("chip").suggestions[0].build
+
+    # A catalog air coil comes before the chip in the fixed kind order.
+    assert (best.kind, best.part_name) == ("air-coil", "1812SMS-47NGLC")
+    # Its series names it; it has no package code.
+    assert catalog_title(coil) == "1812SMS-47NGLC  Coilcraft Midi Spring"
+    assert catalog_detail_lines(coil) == [
+        "     47.00 nH ±2% at 150 MHz   SRF min 2.1 GHz   Q min 100 at 150 MHz",
+        "     L at 222 MHz: 47.29 nH   Self-capacitance: 122.84 fF",
+        "     Within its allowances from DC to 481 MHz",
+        "     Source: Coilcraft Midi Spring Air Core Inductors (1812SMS), Document 184, "
+        "revised 12/02/21, p. 1",
+    ]
+    assert catalog_compact_text(coil) == (
+        "1812SMS-47NGLC (Coilcraft)   47.29 nH at 222 MHz   ±2%   SRF min 2.1 GHz"
+    )
+    # The caveats are printed once, headed by the kinds shown.
+    assert catalog_preamble_lines([coil])[0] == (
+        "Air-core coils (catalog parts; the maker's guaranteed tolerance and minimum SRF):"
+    )
+    assert catalog_preamble_lines([coil, chip])[0] == (
+        "Air-core coils (catalog parts) and chip inductors (wirewound); the maker's "
+        "guaranteed tolerance and minimum SRF:"
+    )
+    assert catalog_preamble_lines([coil])[1:] == catalog_preamble_lines([chip])[1:]
+    lines = suggestion_section_lines([("L1", inductor)], 222e6, "compact")
+    assert _block(lines, "L1") == [
+        "  L1 target: 49.15 nH at 222 MHz",
+        f"  1. Air coil {catalog_compact_text(coil)}",
+    ]
+
+
+def test_a_catalog_air_coil_fills_its_own_csv_columns_and_json_build():
+    from filter_lib.shared.chip_display import CATALOG_MODEL_BASIS
+    from filter_lib.shared.chip_selection import CATALOG_NOT_ASSESSED_WARNING
+
+    inductor = _air_coil_222mhz()
+    build = suggestion_payload(inductor.best)["build"]
+    row = dict(zip(CSV_INDUCTOR_HEADER, inductor_csv_columns(inductor), strict=True))
+
+    assert (build["manufacturer"], build["family"], build["package"]) == (
+        "Coilcraft",
+        "Midi Spring",
+        None,
+    )
+    assert (build["tolerance_code"], build["tolerance_value"], build["tolerance_unit"]) == (
+        "G",
+        2.0,
+        "%",
+    )
+    assert (row["InductorKind"], row["InductorPart"]) == ("air-coil", "1812SMS-47NGLC")
+    assert {key: row[key] for key in CSV_AIR_COIL_HEADER} == {
+        "AirCoilManufacturer": "Coilcraft",
+        "AirCoilTolerancePct": "2",
+        "AirCoilLTest_MHz": "150",
+        "AirCoilSRFMin_MHz": "2100",
+        "AirCoilQMin": "100",
+        "AirCoilQTest_MHz": "150",
+        "AirCoilAchievedL_nH": "47.289",
+        "AirCoilAchievedLAt_MHz": "222",
+        "AirCoilSelfCapacitance_fF": "122.84",
+        "AirCoilAllowanceLow_MHz": "0",
+        "AirCoilAllowanceHigh_MHz": "481",
+        "AirCoilSourceURL": "https://coilcraft.com/getmedia/c6fe1f83-b176-469d-a071-e2edb068fef2/midi.pdf",
+        "AirCoilDriftAllowancePct": "5",
+        "AirCoilDesignAllowancePct": "10",
+        "AirCoilModelBasis": CATALOG_MODEL_BASIS,
+        "AirCoilWarnings": CATALOG_NOT_ASSESSED_WARNING,
+    }
+    assert all(row[key] == "" for key in (*CSV_TOROID_HEADER, *CSV_CHIP_HEADER))
+
+
+def test_an_absolute_tolerance_code_is_shown_as_the_maker_states_it():
+    from filter_lib.design import DesignRequest, design
+    from filter_lib.shared.chip_display import catalog_compact_text, catalog_detail_lines
+
+    outcome = design(DesignRequest("highpass", "chebyshev", "pi", 450e6, 50.0, 9, ripple_db=3.0))
+    suggestion = outcome.parts.inductor("L1").kind("chip").suggestions[0]
+    record = suggestion_payload(suggestion)
+    chip = suggestion.build
+
+    assert suggestion.part_name == "LQW15AN5N0B80D"
+    assert catalog_detail_lines(chip)[0] == (
+        "     5.00 nH ±0.1 nH at 100 MHz   SRF min 10 GHz   Q min 32 at 250 MHz"
+    )
+    assert "   ±0.1 nH   " in catalog_compact_text(chip)
+    # JSON keeps the percentage beside the maker's code and its unit, and still serializes.
+    assert json.loads(json.dumps(record, allow_nan=False)) == record
+    build = record["build"]
+    assert (build["tolerance_code"], build["tolerance_value"], build["tolerance_unit"]) == (
+        "B",
+        0.1,
+        "nH",
+    )
+    assert record["tolerance_pct"] == build["tolerance_pct"] == 2.0

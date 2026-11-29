@@ -244,8 +244,8 @@ def test_build_inductors_is_a_choice_that_starts_at_auto(client):
         (None, "toroid"),  # a request without the field: the CLI default, auto
         ("auto", "toroid"),
         ("toroid", "toroid"),
-        ("air-coil", None),  # no air-core coil qualifies: the calculated value
-        ("chip", None),
+        ("air-coil", None),  # no catalog air-core coil qualifies: the calculated value
+        ("chip", "chip"),  # the 1008CS chip inductor
         ("calculated", None),
     ],
     ids=["absent", "auto", "toroid", "air-coil", "chip", "calculated"],

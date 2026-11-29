@@ -212,38 +212,42 @@ Rerun with "Resonator inductance" set to 21 nH (--tank-inductance 21nH). Recalcu
 Tank Trimmers
 ──────────────────────────────────────────────────
 ...
-Cp1: 15.00 pF + trimmer Vishay BFC280824508, 1.20–5.00 pF guaranteed
-  Together they must supply 17.43–19.07 pF at 145.974 MHz; the trimmer must supply
-    1.48–4.82 pF, and its range there is 1.21–5.00 pF, assuming at most 10.00 nH series
+Cp1: 4.30 pF || 11.00 pF + trimmer Knowles TF5A, 0.80–4.50 pF guaranteed
+  Together they must supply 17.43–18.97 pF at 145.974 MHz; the trimmer must supply
+    0.93–4.47 pF, and its range there is 0.81–4.50 pF, assuming at most 10.00 nH series
     inductance (an assumption; the maker states no bound).
-  BFC2 808 film trimmer, 5 mm; radial through-hole; PP, 150 V; Q as stated: tan δ ≤ 10 ×
-    10⁻⁴ at 1 MHz, Cmax (Q ≥ 1000); range guaranteed at 200 kHz.
-  Source: Vishay, BFC2 808 Ø5 mm film trimmers, Rev. 06-Sep-2024, p. 3
+  Voltronics TF series piston trimmer; TF5A: THT vertical PC mount; annular band glass,
+    TC ±50 ppm/C, 750 V; Q as stated: min 650 at 1 MHz (setting not stated); range
+    guaranteed at 1 MHz.
+  Source: Knowles, Trimmers and Non-Magnetic Components catalog, R5 (PDF dated
+    2024-08-22), p. 44
   Conditional on assumed tolerances: Cs12 (no standard part chosen; its calculated value
     at ±0.1 pF assumed).
 ```
 
-The need is conditional because Cs12 has no chosen part. After the advice every coupling
-capacitor has a part, so every tank's need rests on sourced tolerances, and the build tunes each
-trimmer (excerpt):
+Each tank is sized for its default pick, here the catalog air coil 1812SMS-56NGLC, which comes
+before the chip inductors in the kind order; the advice names the chip because only
+LQW15AN21N_80D has the advised 21 nH as its catalog value. The need is conditional because
+Cs12 has no chosen part. After the advice every coupling capacitor has a part, so every tank's
+need rests on sourced tolerances, and the build tunes each trimmer (excerpt):
 
 ```bash
 uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --tank-inductance 21nH --sim-build
 ```
 
 ```text
-Cp2: 47.00 pF + trimmer Exxelia AT 9402G-4 (or AT 9402G-4 SL1), 3.00–12.00 pF guaranteed
-  Together they must supply 52.97–56.26 pF at 145.974 MHz; the trimmer must supply
-    3.42–11.61 pF, and its range there is 3.08–12.00 pF, assuming at most 10.00 nH
-    series inductance (an assumption; the maker states no bound).
+Cp2: 47.00 pF + trimmer Knowles TF8A, 1.00–8.50 pF guaranteed
+  Together they must supply 51.00–53.09 pF at 145.974 MHz; the trimmer must supply
+    1.45–8.44 pF, and its range there is 1.01–8.50 pF, assuming at most 10.00 nH series
+    inductance (an assumption; the maker states no bound).
 ...
-Chosen parts:  center 145.9993 MHz, -3 dB bandwidth 3.967 MHz, edges 144.0291 MHz / 147.9965 MHz
-               peak gain 0.00 dB, lowest gain in passband -3.21 dB
+Chosen parts:  center 146.0017 MHz, -3 dB bandwidth 4.142 MHz, edges 143.9455 MHz / 148.0873 MHz
+               peak gain 0.00 dB, lowest gain in passband -2.24 dB
 Parts used:
-  Cp1:    22.00 pF || 24.00 pF + trimmer QM10 set to 4.83 pF (5.04 pF effective at 145.974 MHz),
-          plus 400.00 fF stray (assumed)
-  L1:     21.00 nH, chip inductor LQW15AN21NG80D, plus 59.60 fF self-capacitance
-  Cp2:    47.00 pF + trimmer AT 9402G-4 set to 6.94 pF (7.38 pF effective at 145.974 MHz), plus
+  Cp1:    9.10 pF || 33.00 pF + trimmer BFC280820109 set to 6.08 pF (6.41 pF effective at
+          145.974 MHz), plus 400.00 fF stray (assumed)
+  L1:     22.00 nH, air-core coil B07TFLC, plus 262.42 fF self-capacitance
+  Cp2:    47.00 pF + trimmer TF8A set to 4.66 pF (4.85 pF effective at 145.974 MHz), plus
           200.00 fF stray (assumed)
 ...
 Each case is simulated with every trimmer at its nominal setting, then again with every trimmer
@@ -251,14 +255,16 @@ Each case is simulated with every trimmer at its nominal setting, then again wit
 Spread across these cases, trimmers at their nominal settings (min / 5th percentile / median /
   95th percentile / max):
   ...
-  Center:                  141.1326 / 145.7006 / 145.9993 / 146.3005 / 151.2494 MHz
-  -3 dB bandwidth:         1.619 / 1.778 / 3.948 / 4.483 / 4.593 MHz
+  Center:                  141.7748 / 145.6572 / 146.0017 / 146.3487 / 150.5678 MHz
+  -3 dB bandwidth:         1.684 / 2.189 / 4.14 / 4.679 / 4.817 MHz
 Spread after retuning the trimmers in each case:
   ...
-  Center:                  145.986 / 145.9927 / 145.9993 / 146.0077 / 146.0176 MHz
-  -3 dB bandwidth:         2.851 / 3.476 / 3.967 / 4.512 / 5.107 MHz
+  Center:                  145.9876 / 145.9945 / 146.0017 / 146.0109 / 146.0206 MHz
+  -3 dB bandwidth:         3.014 / 3.63 / 4.142 / 4.709 / 5.273 MHz
 ```
 
+The rerun builds its 21 nH tanks from the 22 nH air coil B07TFLC (±1 %), which qualifies for
+21 nH and comes before the chip LQW15AN21NG80D; each tank's trimmer absorbs the difference.
 Retuning brings every case's center back to 146 MHz, but not its bandwidth: the 1 pF coupling
 capacitors keep their ±0.25 pF tolerance, and retuning restores each tank's resonance, not the
 coupling between tanks.
@@ -312,8 +318,10 @@ A selected capacitor fragment is:
 }
 ```
 
-and the inductor's suggestions (the first toroid of three shown), with the toroid's `build`
-details (core, winding, wire, and what was and was not checked) left out here:
+and the inductor's suggestions (the first toroid of three shown, and of the first chip
+inductor only its kind, rank, part, status, tolerance and SRF basis), with each suggestion's
+`build` details (for the toroid its core, winding, wire, and what was and was not checked)
+left out here:
 
 ```json
 {
@@ -360,12 +368,21 @@ details (core, winding, wire, and what was and was not checked) left out here:
       {
         "kind": "air-coil",
         "suggestions": [],
-        "reason_none": "Air-core coils are not offered: no published self-capacitance model is validated for coils of a few spaced turns, so their self-resonance cannot be checked."
+        "reason_none": "No catalog air-core coil qualifies: every part in the built-in air-core coil catalog (1.65 nH to 538.00 nH) misses this inductance by more than ±10% once its tolerance and SRF drift are counted (checked from DC to 10 MHz)."
       },
       {
         "kind": "chip",
-        "suggestions": [],
-        "reason_none": "No chip inductor qualifies: every part in the built-in chip catalog (10.00 nH to 100.00 nH) misses this inductance by more than ±10% once its tolerance and SRF drift are counted (checked from DC to 10 MHz)."
+        "suggestions": [
+          {
+            "kind": "chip",
+            "rank": 1,
+            "part_name": "1008CS-152XGRC",
+            "status": "qualified_by_guaranteed_limits",
+            "tolerance_pct": 2.0,
+            "srf_basis": "guaranteed_minimum"
+          }
+        ],
+        "reason_none": null
       }
     ]
   }
@@ -389,17 +406,18 @@ uv run filter-calc lp bw pi 10MHz --format csv
 ```
 
 ```csv
-Component,Value,Unit,NearestStdValue,NearestStdUnit,NearestStdErrorPct,ParallelStdValues,ParallelStdErrorPct,Eseries,RecommendedStdKind,RecommendedStdValues,RecommendedStdErrorPct,RecommendationStatus,RecommendationReason,RecommendationWarnings,RecommendationPolicy,InductorKind,InductorPart,InductorSRFBasis,InductorBudgetNominalPct,InductorBudgetTolerancePct,InductorBudgetSRFDriftLowPct,InductorBudgetSRFDriftHighPct,ToroidCore,ToroidMix,ToroidTurns,ToroidAWG,ToroidActualL_uH,ToroidErrorPct,ToroidWireLength_mm,ToroidDCR_mohm,ToroidWireDCRReactanceRatioCeiling,ToroidTempCoeff_ppm,ToroidCandidateStatus,ToroidProvenanceStatus,ToroidCoreSourceURL,ToroidFrequencySourceURL,ToroidMechanicalStatus,ToroidMechanicalSourceURL,ToroidRFQStatus,ToroidSRFStatus,ToroidPowerStatus,ToroidWarnings,ChipManufacturer,ChipTolerancePct,ChipLTest_MHz,ChipSRFMin_MHz,ChipQMin,ChipQTest_MHz,ChipAchievedL_nH,ChipAchievedLAt_MHz,ChipSelfCapacitance_fF,ChipAllowanceLow_MHz,ChipAllowanceHigh_MHz,ChipSourceURL,ChipDriftAllowancePct,ChipDesignAllowancePct,ChipModelBasis,ChipWarnings
-C1,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
-C2,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
-L1,1.59,µH,,,,,,,,,,,,,,toroid,T50-2,not_checked,-0.25,4.99,,,T50-2,2,18,20,1.5876,-0.25,310.8,12.15,8210,95,screened_candidate,primary_verified,https://datasheets.micrometals.com/T50-2-DataSheet.pdf,https://www.amidoncorp.com/2ipt/,manufacturer_single_layer,https://datasheets.micrometals.com/T50-2-DataSheet.pdf,not_assessed,not_assessed,not_assessed,"Not checked: RF Q, core loss, SRF, saturation, heating, power handling. Measure before use.",,,,,,,,,,,,,,,,
+Component,Value,Unit,NearestStdValue,NearestStdUnit,NearestStdErrorPct,ParallelStdValues,ParallelStdErrorPct,Eseries,RecommendedStdKind,RecommendedStdValues,RecommendedStdErrorPct,RecommendationStatus,RecommendationReason,RecommendationWarnings,RecommendationPolicy,InductorKind,InductorPart,InductorSRFBasis,InductorBudgetNominalPct,InductorBudgetTolerancePct,InductorBudgetSRFDriftLowPct,InductorBudgetSRFDriftHighPct,ToroidCore,ToroidMix,ToroidTurns,ToroidAWG,ToroidActualL_uH,ToroidErrorPct,ToroidWireLength_mm,ToroidDCR_mohm,ToroidWireDCRReactanceRatioCeiling,ToroidTempCoeff_ppm,ToroidCandidateStatus,ToroidProvenanceStatus,ToroidCoreSourceURL,ToroidFrequencySourceURL,ToroidMechanicalStatus,ToroidMechanicalSourceURL,ToroidRFQStatus,ToroidSRFStatus,ToroidPowerStatus,ToroidWarnings,ChipManufacturer,ChipTolerancePct,ChipLTest_MHz,ChipSRFMin_MHz,ChipQMin,ChipQTest_MHz,ChipAchievedL_nH,ChipAchievedLAt_MHz,ChipSelfCapacitance_fF,ChipAllowanceLow_MHz,ChipAllowanceHigh_MHz,ChipSourceURL,ChipDriftAllowancePct,ChipDesignAllowancePct,ChipModelBasis,ChipWarnings,AirCoilManufacturer,AirCoilTolerancePct,AirCoilLTest_MHz,AirCoilSRFMin_MHz,AirCoilQMin,AirCoilQTest_MHz,AirCoilAchievedL_nH,AirCoilAchievedLAt_MHz,AirCoilSelfCapacitance_fF,AirCoilAllowanceLow_MHz,AirCoilAllowanceHigh_MHz,AirCoilSourceURL,AirCoilDriftAllowancePct,AirCoilDesignAllowancePct,AirCoilModelBasis,AirCoilWarnings
+C1,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+C2,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+L1,1.59,µH,,,,,,,,,,,,,,toroid,T50-2,not_checked,-0.25,4.99,,,T50-2,2,18,20,1.5876,-0.25,310.8,12.15,8210,95,screened_candidate,primary_verified,https://datasheets.micrometals.com/T50-2-DataSheet.pdf,https://www.amidoncorp.com/2ipt/,manufacturer_single_layer,https://datasheets.micrometals.com/T50-2-DataSheet.pdf,not_assessed,not_assessed,not_assessed,"Not checked: RF Q, core loss, SRF, saturation, heating, power handling. Measure before use.",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 ```
 
 All rows have the same column count. Warning fields are CSV-quoted when necessary.
 The inductor columns describe each inductor's best suggestion: its kind, part, SRF basis and
 error budget (each term in percent of the target; the drift is blank when the SRF is not
-checked), then the `Toroid*` and `Chip*` details (blank for the other kind); with
-`--inductor-suggestions none` they are left out. A chip row gives its maker, tolerance and
+checked), then the `Toroid*`, `Chip*` and `AirCoil*` details (blank for the other kinds); with
+`--inductor-suggestions none` they are left out. A chip or catalog air-coil row gives its
+maker, tolerance (in percent of the catalog value, also for a maker's code in nH) and
 catalog test frequency, minimum SRF, minimum Q with its test frequency, the inductance at the
 top of the check window (and that frequency) and the self-capacitance, both at the minimum SRF,
 the range where the part stays within its allowances, the source URL, what the figures rest on
@@ -470,8 +488,8 @@ Simulated with a 50 Ω source and a 50 Ω load; gains are transducer gain (Gt).
 Source and load are equal, so each gain in dB is the negative of the insertion loss.
 Part losses (Q): none; all parts are lossless.
 Passband = up to the requested cutoff, including it.
-Qualified range: DC to 532.7 MHz, where every chip inductor stays within its allowances; results
-  outside it are predicted with the parasitic model, not qualified.
+Qualified range: DC to 532.7 MHz, where every chip inductor and air-core coil stays within its
+  allowances; results outside it are predicted with the parasitic model, not qualified.
 Ideal values:  -3 dB cutoff 165.7 MHz
                peak gain 0.00 dB, lowest gain in passband -0.10 dB
 Chosen parts:  -3 dB cutoff 165.1 MHz
@@ -482,30 +500,35 @@ Parts used:
   C2: 43.00 pF (E24)
   L2: 75.00 nH, chip inductor LQW15AN75NG80D, plus 58.74 fF self-capacitance
   C3: 12.00 pF || 13.00 pF (E24), plus 200.00 fF stray (assumed)
-Tolerance cases: each capacitor at its standard-grade tolerance, each chip inductor at its own
-  tolerance (±2%).
+Tolerance cases: each capacitor at its standard-grade tolerance, each chip inductor and air-core
+  coil at its own tolerance (±2%).
   17 cases: nominal, all low, all high,
   and each part low and high alone.
 ```
 
-When no kind has a part, each kind says why. The 109.01 nH of a third-order design at 146 MHz is
-above the chip catalog
-(`uv run filter-calc lp bw pi 146MHz -n 3 --inductor-suggestions compact`):
+When no kind has a part, each kind says why. The ninth-order 3 dB Chebyshev T high-pass at
+450 MHz and 200 Ω needs 87 to 91 nH from 450 to 900 MHz, which no catalog part reaches
+(`uv run filter-calc hp ch t 450MHz -n 9 -r 3 -z 200 --inductor-suggestions compact`, first
+inductor):
 
 ```text
 Inductor Suggestions
 ──────────────────────────────────────────────────
 
-  L1 target: 109.01 nH at 146 MHz
+  L1 target: 91.15 nH at 450 MHz
   No inductor suggestion qualifies:
-  - No built-in toroid core is rated for 146 MHz. VHF toroids are not offered: the core
+  - No built-in toroid core is rated for 450 MHz: mix 2 cores are rated from 2 MHz to 30
+    MHz and mix 6 cores from 10 MHz to 50 MHz. VHF toroids are not offered: the core
     maker publishes no self-resonance or winding-capacitance data, so the inductance
     near the band cannot be checked.
-  - Air-core coils are not offered: no published self-capacitance model is validated for
-    coils of a few spaced turns, so their self-resonance cannot be checked.
-  - No chip inductor qualifies: every part in the built-in chip catalog (10.00 nH to
-    100.00 nH) misses this inductance by more than ±10% once its tolerance and SRF drift
-    are counted (checked from DC to 146 MHz).
+  - No catalog air-core coil qualifies: each part in the built-in air-core coil catalog
+    (1.65 nH to 538.00 nH) either drifts more than ±5% from its catalog value from 450
+    MHz to 900 MHz because of its self-resonance or misses this inductance by more than
+    ±10% once its tolerance and SRF drift are counted.
+  - No chip inductor qualifies: each part in the built-in chip catalog (1.30 nH to 8.20
+    µH) either drifts more than ±5% from its catalog value from 450 MHz to 900 MHz
+    because of its self-resonance or misses this inductance by more than ±10% once its
+    tolerance and SRF drift are counted.
 ```
 
 A toroid suggestion is checked only for the core's rated frequency range, whole-turn inductance
@@ -700,7 +723,7 @@ capacitor values and the inductor suggestions `--build-inductors` picks) and the
 fixed-series-resistance Q model as the build simulation, and adds a `* part used:` comment for
 each part (`part=T50-2 turns=18` for a toroid winding). Each parallel pair also gets its assumed
 stray as a capacitor named `CSTRAY_<part>` across the pair's terminals, with a `* stray:`
-comment; it stays fixed in every tolerance case. A chip inductor is its `L0` (the inductance
+comment; it stays fixed in every tolerance case. A chip inductor or catalog air coil is its `L0` (the inductance
 without self-capacitance) with a capacitor named `CSELF_<inductor>` across it, the
 self-capacitance from its minimum SRF, with a `* self-capacitance:` comment; the two give the
 catalog value at the part's test frequency. From

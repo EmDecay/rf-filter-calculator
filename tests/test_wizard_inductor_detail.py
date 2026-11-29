@@ -35,9 +35,11 @@ NOT_ASSESSED_NOTE = (
     "Not checked: RF Q, core loss, SRF, saturation, heating, power handling. Measure before use."
 )
 INDUCTOR_NOTE = "Inductors: no standard values; see Inductor Suggestions."
-# In "full", every inductor states why no chip inductor is suggested (10 MHz inductors are
-# far above the chip catalog); the reason wraps, so its first line is counted.
-CHIP_REASON = "  - No chip inductor qualifies: every part in the built-in chip catalog (10.00"
+# In "full", an inductor with no catalog air coil says why (most 10 MHz inductors are far
+# above the air-coil catalog); the reason wraps, so its first line is counted.
+AIR_COIL_REASON = (
+    "  - No catalog air-core coil qualifies: every part in the built-in air-core coil catalog"
+)
 # Ranked suggestion rows in both detail levels start "  1. ", "  2. ", ...
 CANDIDATE_ROW = re.compile(r"^  \d\. ")
 
@@ -94,8 +96,12 @@ def test_lp_hp_full_detail_lists_up_to_three_candidates_per_inductor(category):
     output = "\n".join(lines)
 
     inductors = state.result["inductors"]
-    expected = sum(len(recommend_cores(value, 10e6, top_n=3)) for value in inductors)
-    assert expected > len(inductors), "fixture must exercise more than one candidate"
+    toroids = sum(len(recommend_cores(value, 10e6, top_n=3)) for value in inductors)
+    assert toroids > len(inductors), "fixture must exercise more than one candidate"
+    # Up to three of every kind with a part: the toroids, then the 1008CS chip inductors.
+    resolved = state.design_outcome.parts.inductors.values()
+    expected = sum(len(inductor.suggestions) for inductor in resolved)
+    assert expected > toroids
     assert SECTION_HEADING in _text_lines(lines)
     assert TOROID_HEADING in _text_lines(lines)
     assert ACCURACY_NOTE in output
@@ -104,8 +110,11 @@ def test_lp_hp_full_detail_lists_up_to_three_candidates_per_inductor(category):
     for index in range(len(inductors)):
         assert f"L{index + 1} target:" in output
     assert len(_candidate_rows(lines)) == expected
-    assert output.count("     Wire: ") == expected
-    assert sum(line.startswith(CHIP_REASON) for line in _text_lines(lines)) == len(inductors)
+    assert output.count("     Wire: ") == toroids
+    without_air_coil = sum(not inductor.kind("air-coil").suggestions for inductor in resolved)
+    assert without_air_coil >= 1
+    reasons = sum(line.startswith(AIR_COIL_REASON) for line in _text_lines(lines))
+    assert reasons == without_air_coil
 
 
 @pytest.mark.parametrize("category", ["lowpass", "highpass"])
@@ -121,7 +130,7 @@ def test_lp_hp_compact_detail_is_one_line_for_best_candidate(category):
     assert ACCURACY_NOTE not in output
     assert output.count(NOT_ASSESSED_NOTE) == 1
     assert "     Wire: " not in output
-    assert not any(line.startswith(CHIP_REASON) for line in _text_lines(lines))
+    assert not any(line.startswith(AIR_COIL_REASON) for line in _text_lines(lines))
     rows = _candidate_rows(lines)
     assert len(rows) == expected
     assert all(row.startswith("  1. Toroid ") and " turns AWG " in row for row in rows)
@@ -139,8 +148,11 @@ def test_bandpass_table_includes_cli_suggestion_block_at_selected_detail(
     start = lines.index(block[1]) - 1
     assert lines[start : start + len(block)] == block
     assert any("L1–L3 (all equal) target:" in line for line in block)
-    expected = len(recommend_cores(state.result["L_resonant"], state.result["f0"], top_n=top_n))
-    assert expected >= 1
+    toroids = len(recommend_cores(state.result["L_resonant"], state.result["f0"], top_n=top_n))
+    assert toroids >= 1
+    # Full also lists the chip inductors that qualify; compact shows the best part only.
+    resonator = state.design_outcome.parts.inductor("LT1")
+    expected = len(resonator.suggestions) if inductor_detail == "full" else 1
     assert len(_candidate_rows(lines)) == expected
     assert INDUCTOR_NOTE in lines
 

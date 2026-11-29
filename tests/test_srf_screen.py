@@ -9,11 +9,12 @@ from __future__ import annotations
 
 import math
 import sys
+from fractions import Fraction
 
 import pytest
 
 from filter_lib.design import DesignRequest, design
-from filter_lib.shared.chip_inductor_data import chip_parts
+from filter_lib.shared.chip_inductor_data import catalog_parts
 from filter_lib.shared.srf_screen import (
     DESIGN_ALLOWANCE_PCT,
     DRIFT_ALLOWANCE_PCT,
@@ -31,7 +32,7 @@ from filter_lib.shared.srf_screen import (
 
 
 def _part(number: str):
-    return next(part for part in chip_parts() if part.part_number == number)
+    return next(part for part in catalog_parts() if part.part_number == number)
 
 
 def _model(number: str) -> PartModel:
@@ -159,6 +160,73 @@ def test_a_part_exactly_at_the_allowance_is_within_it():
 
     assert screen.passed
     assert screen.worst_case_pct[1] == 10.0
+
+
+# At its own test frequency a part has no drift at the minimum SRF, so its worst case is its
+# tolerance alone.
+AT_TEST_FREQUENCY = CheckWindow(100e6, 100e6)
+
+
+def test_an_absolute_code_screens_over_its_exact_ends():
+    # ±0.2 nH on 4 nH is ±5 %: the part covers 3.8 to 4.2 nH and the budget states 5 %.
+    part = _part("LQW15AN4N0C80D")
+    model = _model("LQW15AN4N0C80D")
+
+    screen = screen_part(
+        4e-9, AT_TEST_FREQUENCY, model, part.tolerance_pct, tolerance_h=part.tolerance_h
+    )
+
+    assert part.tolerance_pct == 5.0
+    assert screen.passed
+    assert screen.worst_case_pct == (-5.0, 5.0)
+    assert screen.budget_pct == (0.0, 5.0, (0.0, 0.0))
+
+
+def test_a_part_with_an_absolute_code_exactly_at_the_allowance_is_within_it():
+    # ±0.2 nH on 4.2 nH reaches exactly 4.4 nH, which is 4 nH +10 %. As a percentage the
+    # tolerance is 200/42 %, which no float states exactly: read back through its decimal
+    # it lands just above the limit, so only the exact absolute code decides this part.
+    part = _part("LQW15AN4N2C80D")
+    model = _model("LQW15AN4N2C80D")
+
+    exact = screen_part(
+        4e-9, AT_TEST_FREQUENCY, model, part.tolerance_pct, tolerance_h=part.tolerance_h
+    )
+    rounded = screen_part(4e-9, AT_TEST_FREQUENCY, model, part.tolerance_pct)
+
+    assert part.tolerance_h == Fraction(2, 10**10)
+    assert exact.passed
+    assert exact.worst_case_pct[1] == 10.0
+    assert rounded.failed_limits == {LIMIT_ALLOWANCE}
+    assert allowance_range(4e-9, model, part.tolerance_pct, tolerance_h=part.tolerance_h)
+    assert allowance_range(4e-9, model, part.tolerance_pct) is None
+
+
+def test_an_absolute_code_on_a_value_no_float_divides_is_compared_exactly():
+    # ±0.2 nH on 3.9 nH is 200/39 %: the exact ends are 3.7 and 4.1 nH.
+    part = _part("LQW15AN3N9C80D")
+    model = _model("LQW15AN3N9C80D")
+
+    screen = screen_part(
+        3.9e-9, AT_TEST_FREQUENCY, model, part.tolerance_pct, tolerance_h=part.tolerance_h
+    )
+
+    # Each end is the float nearest the exact ±200/39 %.
+    assert screen.worst_case_pct == (float(Fraction(-200, 39)), float(Fraction(200, 39)))
+
+
+@pytest.mark.parametrize(
+    "tolerance_h",
+    [0.2e-9, Fraction(0), Fraction(-1, 10**10), Fraction(4, 10**9), Fraction(5, 10**9)],
+    ids=["float", "zero", "negative", "at-the-inductance", "above-the-inductance"],
+)
+def test_the_screen_refuses_an_impossible_absolute_tolerance(tolerance_h):
+    model = _model("LQW15AN4N0C80D")
+
+    with pytest.raises(ValueError, match="absolute tolerance"):
+        screen_part(4e-9, AT_TEST_FREQUENCY, model, 5.0, tolerance_h=tolerance_h)
+    with pytest.raises(ValueError, match="absolute tolerance"):
+        allowance_range(4e-9, model, 5.0, tolerance_h=tolerance_h)
 
 
 def test_the_budget_checks_both_srf_limits_when_the_window_is_below_the_test_frequency():

@@ -6,7 +6,8 @@ detail asks for: ``best`` the build pick or else the first in the fixed kind ord
 ``full`` up to three of every kind, ``compact`` the best on one line. A kind with no
 part states the limit that failed: always when the inductor has no suggestion at all,
 and for every kind in ``full``. Each kind supplies its own title, detail lines and
-caveats (``toroid_display`` for toroid windings, ``chip_display`` for chip inductors);
+caveats (``toroid_display`` for toroid windings, ``chip_display`` for the catalog parts:
+chip inductors and catalog air-core coils);
 the error budget is printed the same way for every kind.
 """
 
@@ -16,14 +17,16 @@ import textwrap
 from collections.abc import Sequence
 
 from .chip_display import (
+    CSV_AIR_COIL_HEADER,
     CSV_CHIP_HEADER,
-    chip_build_payload,
-    chip_compact_text,
-    chip_csv_columns,
-    chip_detail_lines,
-    chip_preamble_lines,
-    chip_title,
+    catalog_build_payload,
+    catalog_compact_text,
+    catalog_csv_columns,
+    catalog_detail_lines,
+    catalog_preamble_lines,
+    catalog_title,
 )
+from .chip_inductor_data import CATALOG_KINDS
 from .display_helpers import SECTION_RULE
 from .formatting import format_fixed, format_frequency, format_inductance
 from .inductor_suggestion import KIND_LABELS, KIND_SHORT_LABELS, ErrorBudget, InductorSuggestion
@@ -45,7 +48,8 @@ NO_SUGGESTION_LINE = "No inductor suggestion qualifies:"
 _INDUCTOR_NOTE = "Inductors: no standard values"
 # One row per inductor: its best suggestion's generic fields (the error budget's terms in
 # percent of the target, the drift blank when the SRF is not checked), then each kind's own
-# columns (toroid, then chip).
+# columns (toroid, then chip, then the catalog air-core coil columns, added after the chip
+# ones so the earlier columns keep their places).
 CSV_SUGGESTION_HEADER: list[str] = [
     "InductorKind",
     "InductorPart",
@@ -55,7 +59,12 @@ CSV_SUGGESTION_HEADER: list[str] = [
     "InductorBudgetSRFDriftLowPct",
     "InductorBudgetSRFDriftHighPct",
 ]
-CSV_INDUCTOR_HEADER: list[str] = [*CSV_SUGGESTION_HEADER, *CSV_TOROID_HEADER, *CSV_CHIP_HEADER]
+CSV_INDUCTOR_HEADER: list[str] = [
+    *CSV_SUGGESTION_HEADER,
+    *CSV_TOROID_HEADER,
+    *CSV_CHIP_HEADER,
+    *CSV_AIR_COIL_HEADER,
+]
 # Reason lines wrap at the width of the section rule plus the indent.
 _WRAP_WIDTH = 88
 
@@ -104,28 +113,25 @@ def format_worst_case(budget: ErrorBudget) -> str | None:
     )
 
 
+# Every kind is a toroid winding or a catalog part (``chip_inductor_data.CATALOG_KINDS``).
+
+
 def _title(suggestion: InductorSuggestion) -> str:
     if suggestion.kind == "toroid":
         return toroid_title(suggestion.build)
-    if suggestion.kind == "chip":
-        return chip_title(suggestion.build)
-    return suggestion.part_name
+    return catalog_title(suggestion.build)
 
 
 def _detail_lines(suggestion: InductorSuggestion) -> list[str]:
     if suggestion.kind == "toroid":
         return toroid_detail_lines(suggestion.build)
-    if suggestion.kind == "chip":
-        return chip_detail_lines(suggestion.build)
-    return []
+    return catalog_detail_lines(suggestion.build)
 
 
 def _compact_text(suggestion: InductorSuggestion) -> str:
     if suggestion.kind == "toroid":
         return toroid_compact_text(suggestion.build)
-    if suggestion.kind == "chip":
-        return chip_compact_text(suggestion.build)
-    return f"{suggestion.part_name}   {format_inductance(suggestion.achieved_h)}"
+    return catalog_compact_text(suggestion.build)
 
 
 def _suggestion_lines(suggestion: InductorSuggestion, compact: bool) -> list[str]:
@@ -201,9 +207,9 @@ def suggestion_section_lines(
     toroids = [suggestion.build for suggestion in shown if suggestion.kind == "toroid"]
     if toroids:
         lines.extend(toroid_preamble_lines(toroids, compact))
-    chips = [suggestion.build for suggestion in shown if suggestion.kind == "chip"]
-    if chips:
-        lines.extend(chip_preamble_lines(chips))
+    catalog = [suggestion.build for suggestion in shown if suggestion.kind in CATALOG_KINDS]
+    if catalog:
+        lines.extend(catalog_preamble_lines(catalog))
     lines.append("")
     for label, inductor in targets:
         lines.extend(_inductor_block(label, inductor, design_freq_hz, detail))
@@ -218,12 +224,10 @@ def _source_payload(suggestion: InductorSuggestion) -> dict | None:
     return {"publisher": source.publisher, "title": source.title, "url": source.url}
 
 
-def _build_payload(suggestion: InductorSuggestion) -> dict | None:
+def _build_payload(suggestion: InductorSuggestion) -> dict:
     if suggestion.kind == "toroid":
         return toroid_build_payload(suggestion.build)
-    if suggestion.kind == "chip":
-        return chip_build_payload(suggestion.build)
-    return None
+    return catalog_build_payload(suggestion.build)
 
 
 def suggestion_payload(suggestion: InductorSuggestion) -> dict:
@@ -288,5 +292,6 @@ def inductor_csv_columns(inductor: InductorParts | None) -> list[str]:
         format_fixed(budget.tolerance_pct, 2),
         *(value if value == "" else format_fixed(value, 2) for value in drift),
         *toroid_csv_columns(best.build if best.kind == "toroid" else None),
-        *chip_csv_columns(best.build if best.kind == "chip" else None),
+        *catalog_csv_columns(best.build if best.kind == "chip" else None),
+        *catalog_csv_columns(best.build if best.kind == "air-coil" else None),
     ]

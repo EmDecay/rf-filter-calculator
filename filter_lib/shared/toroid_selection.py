@@ -203,13 +203,32 @@ def no_suitable_core_reason(rejected: frozenset[str]) -> str:
     return f"No suitable toroid core in the built-in list: {limit}. Choose a core manually."
 
 
+def _application_ranges() -> str:
+    """Each automatic mix's application range, lowest first: ``mix 2 cores are rated from
+    2 MHz to 30 MHz and mix 6 cores from 10 MHz to 50 MHz``."""
+    ranges: dict[str, tuple[float, float]] = {}
+    for core in list_cores():
+        if core.is_auto_selectable:
+            low, high = ranges.get(core.mix, (core.freq_min_hz, core.freq_max_hz))
+            ranges[core.mix] = (min(low, core.freq_min_hz), max(high, core.freq_max_hz))
+    items = [
+        f"mix {mix} cores from {format_frequency(low)} to {format_frequency(high)}"
+        for mix, (low, high) in sorted(ranges.items(), key=lambda item: item[1])
+    ]
+    items[0] = items[0].replace(" cores from ", " cores are rated from ", 1)
+    return items[0] if len(items) == 1 else f"{', '.join(items[:-1])} and {items[-1]}"
+
+
 def no_rated_core_reason(design_freq_hz: float) -> str:
     """Why no toroid qualifies when no built-in core is rated for ``design_freq_hz``.
 
-    Above every automatic core's rated range the VHF exclusion says why no other core
-    is offered there.
+    The reason gives each automatic mix's application range. Above every automatic core's
+    range the VHF exclusion says why no other core is offered there.
     """
-    reason = f"No built-in toroid core is rated for {format_frequency(design_freq_hz)}."
+    reason = (
+        f"No built-in toroid core is rated for {format_frequency(design_freq_hz)}: "
+        f"{_application_ranges()}."
+    )
     highest = max(core.freq_max_hz for core in list_cores() if core.is_auto_selectable)
     if design_freq_hz > highest:
         reason = f"{reason} {VHF_TOROID_EXCLUSION}"

@@ -1,7 +1,8 @@
 """Where the build's results are qualified, and what is predicted with the parasitic model.
 
-Every built chip inductor stays within its SRF drift and design allowances over a range of
-frequencies; the build reports the range they share. A high-pass build finds its reference
+Every built chip inductor and catalog air-core coil stays within its SRF drift and design
+allowances over a range of frequencies; the build reports the range they share. The chip
+scenarios below force the chip kind, which an air coil would otherwise precede. A high-pass build finds its reference
 peak, half-power threshold and cutoff only up to the top of that range (never below twice
 the cutoff). A chosen-parts result outside the range is labelled "predicted with the
 parasitic model, not qualified"; ideal results are never labelled. Without a part whose SRF
@@ -56,6 +57,7 @@ HP_CHIPS = DesignRequest(
     125e6,
     19.792033717615695,
     3,
+    build_inductors="chip",
     realization=FAST,
     run_build_analysis=True,
 )
@@ -116,14 +118,14 @@ def test_the_highpass_build_states_its_passband_top_and_qualified_range():
 
     assert (
         "Passband = from the requested cutoff up to 900 MHz, including both; a high-pass "
-        "build takes its peak and half-power threshold only where its chip inductors are "
-        "qualified."
+        "build takes its peak and half-power threshold only where its chip inductors and "
+        "air-core coils are qualified."
     ) in text
     assert (
-        "Qualified range: DC to 900 MHz, where every chip inductor stays within its "
-        f"allowances; results outside it are {PARASITIC_PREDICTION}."
+        "Qualified range: DC to 900 MHz, where every chip inductor and air-core coil stays "
+        f"within its allowances; results outside it are {PARASITIC_PREDICTION}."
     ) in text
-    assert "each chip inductor at its own tolerance (±2%)." in text
+    assert "each chip inductor and air-core coil at its own tolerance (±2%)." in text
 
 
 @pytest.mark.parametrize("category", ["lowpass", "highpass"])
@@ -178,7 +180,8 @@ def test_the_spread_row_says_which_values_lie_outside_the_range():
 
 # 100 nH shunt chips at 100 MHz, 68.4 ohm, tested at 685 ohm ports with ±20% inductors: the
 # chips are within their allowances only from 99.79 MHz, so the all-high case's highest
-# gain (92.5 MHz on the whole sweep) lies below the qualified range.
+# gain (92.5 MHz on the whole sweep) lies below the qualified range. The 110 nH chips would
+# rank first for the 108.9 nH target, so the scenario keeps the chips up to 100 nH.
 HP_LOW_EDGE = DesignRequest(
     "highpass",
     "butterworth",
@@ -192,12 +195,29 @@ HP_LOW_EDGE = DesignRequest(
         load_resistance_ohm=685.0,
         inductor_tolerance_pct=20.0,
     ),
+    build_inductors="chip",
     run_build_analysis=True,
 )
 
 
-def test_a_highpass_build_takes_its_peak_only_inside_the_qualified_range():
+def _chips_up_to_100_nh(monkeypatch) -> None:
+    from filter_lib.shared import chip_selection
+
+    packaged = chip_selection.catalog_parts
+    monkeypatch.setattr(
+        chip_selection,
+        "catalog_parts",
+        lambda kind=None: tuple(part for part in packaged(kind) if part.inductance_h <= 100e-9),
+    )
+
+
+def test_a_highpass_build_takes_its_peak_only_inside_the_qualified_range(monkeypatch):
+    _chips_up_to_100_nh(monkeypatch)
     analysis = design(HP_LOW_EDGE).build_analysis
+    built = {
+        item.logical_name: item.part_name for item in analysis.nominal_realization.substitutions
+    }
+    assert built["L1"] == built["L2"] == "LQW18ANR10G00D"
     low, high = analysis.qualified_range_hz
 
     assert low == pytest.approx(99.7857e6, rel=1e-5)
@@ -311,7 +331,15 @@ def test_each_spread_summary_says_whether_it_holds_a_value_outside_the_range():
 def test_the_highpass_note_and_range_print_the_same_top_and_the_peak_range_is_in_the_sweep():
     # hp bw pi 125MHz -n 3 -z 25: the chips are within their allowances to 694.279 MHz.
     request = DesignRequest(
-        "highpass", "butterworth", "pi", 125e6, 25.0, 3, realization=FAST, run_build_analysis=True
+        "highpass",
+        "butterworth",
+        "pi",
+        125e6,
+        25.0,
+        3,
+        build_inductors="chip",
+        realization=FAST,
+        run_build_analysis=True,
     )
     analysis = design(request).build_analysis
     text = " ".join(" ".join(format_build_analysis_block(analysis)).split())
@@ -409,6 +437,7 @@ def test_a_narrow_band_pass_finds_its_peak_and_both_edges():
         3,
         bandwidth_hz=100.0,
         resonator_inductance=91e-9,
+        build_inductors="chip",
         realization=FAST,
         run_build_analysis=True,
     )
@@ -462,7 +491,7 @@ def test_edges_measured_from_a_peak_outside_the_range_are_outside_too():
 
 
 def test_the_lossless_range_caveat_reaches_the_json_limitations():
-    from filter_lib.shared.nominal_realization import CHIP_Q_LIMITATION
+    from filter_lib.shared.nominal_realization import CATALOG_Q_LIMITATION
 
     lossy = DesignRequest(
         "lowpass",
@@ -478,8 +507,8 @@ def test_the_lossless_range_caveat_reaches_the_json_limitations():
     outcome = design(lossy)
     payload = build_analysis_fields(outcome.result, outcome.build_analysis)
 
-    assert "does not include that Q" in CHIP_Q_LIMITATION
-    assert CHIP_Q_LIMITATION in payload["nominal_build"]["limitations"]
+    assert "does not include that Q" in CATALOG_Q_LIMITATION
+    assert CATALOG_Q_LIMITATION in payload["nominal_build"]["limitations"]
 
 
 def test_a_dip_the_grid_missed_splits_the_range_and_is_not_converged():

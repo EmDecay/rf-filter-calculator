@@ -14,7 +14,7 @@ Calculates LC filter component values for RF engineers and amateur radio operato
 - [Component Data Sources](component-data-sources.md) - Sourced part data and coverage evidence behind the planned VHF/UHF part suggestions
   - [VHF Toroid Core Data](component-data-sources-toroid-cores.md) - Per-core Micrometals datasheet record behind the decision not to offer VHF toroids
   - [Knowles Voltronics Trimmer Data](component-data-sources-knowles-trimmers.md) - Per-part Knowles catalog ranges packaged with the other trimmers
-  - [Inductor Family Data](component-data-sources-inductor-families.md) - Wirewound chips below 10 nH and above 100 nH and catalog air-core coils, with their screen results (evidence only, not yet used)
+  - [Inductor Family Data](component-data-sources-inductor-families.md) - Wirewound chips below 10 nH and above 100 nH and catalog air-core coils, with their screen results (packaged with the chip catalog)
   - [Band Edges, Policy References and Design Citations](component-data-sources-band-edges.md) - U.S. amateur band edges from 47 CFR 97.301, the published norms behind the buildability thresholds, and the Y–Δ, capacitive-transformation and alignment references
 - [Sample Output](sample-output.md) - Example outputs for all filter types
 - [Testing Guide](testing.md) - Test suite documentation and coverage
@@ -27,7 +27,7 @@ Calculates LC filter component values for RF engineers and amateur radio operato
 - **Standard Capacitor Values**: E12/E24/E96 with one stated choice rule per capacitor; the E-series sets values per decade, not tolerance. `--allow-sub-pf` also chooses values below 1 pF
 - **Build Simulation**: The chosen parts (standard capacitors and inductor suggestions, or the calculated value where no part was chosen), optional part losses (Q), fixed tolerance cases, and optional repeatable extra random cases
 - **Checked Band-Pass Results**: Top-coupled designs with a per-design response check rather than a blanket support claim
-- **Inductor Suggestions**: One record for every inductor kind (toroid winding, air-core coil, chip inductor) with an error budget, and the reason a kind has no part; primary-sourced HF toroid windings and sourced chip inductors (10–100 nH, checked for SRF drift and worst case up to about 450 MHz) are offered, with what is and is not checked stated explicitly
+- **Inductor Suggestions**: One record for every inductor kind (toroid winding, air-core coil, chip inductor) with an error budget, and the reason a kind has no part; primary-sourced HF toroid windings, sourced catalog air-core coils (1.65–538 nH) and chip inductors (1.3 nH–8.2 µH), the catalog parts checked for SRF drift and worst case up to about 450 MHz, are offered, with what is and is not checked stated explicitly
 - **Outputs**: Table, strict JSON, rectangular CSV, response data, ASCII plots, and generic SPICE decks (calculated values or chosen parts)
 - **Interactive Wizard**: Guided design and build-simulation controls with safe export behavior
 - **Web UI**: Local browser page with the CLI's output text, an SVG response graph, and byte-identical downloads (optional `web` dependencies)

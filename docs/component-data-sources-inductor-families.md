@@ -7,10 +7,12 @@ excludes it, the per-part rows, and the screen results over the hand-entered des
 buildable VHF/UHF acceptance matrix (3.741 to 523.886 nH) and the derived ladder windows of
 the U.S. band presets.
 
-**Status.** Evidence only. No calculator output uses these rows yet: the packaged chip catalog
-is still the four families from 10 to 100 nH on the main page, and the air-coil kind still
-gives its exclusion reason. When the rows are packaged, the packaged data must match this
-page row for row and cite the same sources. Every source was retrieved on 2026-11-29.
+**Status.** Packaged. The catalog rows below are part of
+`filter_lib/shared/chip_inductor_data.json` beside the main page's recommended catalog: chips
+in the chip kind, catalog air coils in the air-coil kind. The packaged data match this page row
+for row and cite the same sources (`tests/test_chip_inductor_data.py`), and the product's
+screen reproduces every screen result below (`tests/test_inductor_family_coverage.py`). Every
+source was retrieved on 2026-11-29.
 
 ## How to read this page
 
@@ -440,7 +442,8 @@ preview below:
 - the number of rejected variants by the limit they fail;
 - the exact target the screen used (`target_h`).
 
-When these rows are packaged, the product screen must reproduce it.
+The product's screen reproduces it, variant by variant
+(`tests/test_inductor_family_coverage.py`).
 
 ## Preset ladder windows (preview)
 

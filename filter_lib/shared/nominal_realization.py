@@ -41,19 +41,19 @@ def stray_limitation(stray_f: float, trimmers: bool = False) -> str:
     )
 
 
-# Printed when a chip inductor (a part with a checked SRF) is built with its
-# self-capacitance.
+# Printed when a catalog part (a chip inductor or air-core coil, a part with a checked SRF)
+# is built with its self-capacitance.
 SELF_CAPACITANCE_LIMITATION = (
-    "Each chip inductor is simulated as its inductance with a fixed self-capacitance across "
-    "it: the upper bound at its catalog inductance from its guaranteed minimum SRF, measured "
-    "in the maker's fixture. Board mounting changes the SRF, and the part's Q and loss are "
-    "not modelled unless an inductor Q is given."
+    "Each chip inductor and air-core coil is simulated as its inductance with a fixed "
+    "self-capacitance across it: the upper bound at its catalog inductance from its "
+    "guaranteed minimum SRF, measured in the maker's fixture. Board mounting changes the "
+    "SRF, and the part's Q and loss are not modelled unless an inductor Q is given."
 )
-# Printed when an inductor Q is applied to a chip inductor.
-CHIP_Q_LIMITATION = (
-    "A chip inductor's Q is applied to its inductance alone; with its self-capacitance "
-    "across it, its Q at its terminals is lower, more so near its SRF. The qualified range "
-    "comes from the lossless part model, so it does not include that Q."
+# Printed when an inductor Q is applied to a catalog part.
+CATALOG_Q_LIMITATION = (
+    "The Q of a chip inductor or air-core coil is applied to its inductance alone; with its "
+    "self-capacitance across it, its Q at its terminals is lower, more so near its SRF. The "
+    "qualified range comes from the lossless part model, so it does not include that Q."
 )
 
 
@@ -211,7 +211,7 @@ def realize_nominal_build(
     if any(item.self_capacitance_f for item in substitutions):
         limitations.append(SELF_CAPACITANCE_LIMITATION)
         if inductor_q is not None:
-            limitations.append(CHIP_Q_LIMITATION)
+            limitations.append(CATALOG_Q_LIMITATION)
     limitations.append(TOROID_LIMITATION)
     circuit = NamedCircuit(
         exact.category,

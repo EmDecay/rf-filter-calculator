@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+from decimal import Decimal
 from importlib.resources import files
 from typing import Any
 from urllib.parse import urlsplit
@@ -24,27 +25,54 @@ QUALIFYING_GUARANTEES = frozenset({"minimum", "maximum"})
 
 
 def load_packaged_json(
-    package: str, filename: str, *, schema_version: int, label: str
+    package: str,
+    filename: str,
+    *,
+    schema_version: int,
+    label: str,
+    max_significant_digits: int | None = None,
 ) -> dict[str, Any]:
     """Return the packaged JSON object ``filename`` of ``package``.
 
     ``label`` names the data set in errors ("toroid core data"). The file must hold an
     object whose ``schema_version`` equals ``schema_version``; non-finite numbers are
-    refused while parsing.
+    refused while parsing. With ``max_significant_digits`` (at most 15) a number written
+    with more significant digits is refused too, so every loaded number reads back, through
+    ``repr``, as exactly the decimal the file states.
     """
 
     def reject_constant(value: str) -> None:
         raise ValueError(f"Non-finite JSON constant {value!r} in {label}")
 
+    def require_digits(text: str) -> None:
+        if max_significant_digits is None:
+            return
+        digits = Decimal(text).normalize().as_tuple().digits
+        if len(digits) > max_significant_digits:
+            raise ValueError(
+                f"JSON number {text!r} in {label} has more than {max_significant_digits} "
+                "significant digits"
+            )
+
     def finite_float(text: str) -> float:
         value = float(text)
         if not math.isfinite(value):
             raise ValueError(f"Non-finite JSON number {text!r} in {label}")
+        require_digits(text)
         return value
+
+    def stated_int(text: str) -> int:
+        require_digits(text)
+        return int(text)
 
     data_path = files(package).joinpath(filename)
     with data_path.open("r", encoding="utf-8") as data_file:
-        raw = json.load(data_file, parse_constant=reject_constant, parse_float=finite_float)
+        raw = json.load(
+            data_file,
+            parse_constant=reject_constant,
+            parse_float=finite_float,
+            parse_int=stated_int,
+        )
     version = raw.get("schema_version") if isinstance(raw, dict) else None
     # ``type(...) is int``: JSON ``true`` loads as a bool, which equals 1.
     if type(version) is not int or version != schema_version:

@@ -190,6 +190,51 @@ def test_an_inner_tank_s_need_is_its_target_less_every_branch_at_either_end():
     assert not tank.need.conditional
 
 
+def test_a_part_with_an_absolute_code_sizes_its_tank_over_the_ends_the_screen_used():
+    # 300 MHz, 5 % band, 6.2 nH tanks: the default pick is LQW15AN6N2B80D, 6.2 nH ±0.1 nH.
+    # The screen compares 6.1 and 6.3 nH exactly; the tank need takes the same two ends.
+    request = DesignRequest(
+        "bandpass",
+        "chebyshev",
+        "top",
+        300e6,
+        50.0,
+        3,
+        ripple_db=0.5,
+        bandwidth_hz=15e6,
+        resonator_inductance=6.2e-9,
+    )
+    outcome = design(request)
+    result, parts = outcome.result, outcome.parts
+    omega = 2 * math.pi * result["f_tank_hz"]
+    pick = parts.inductor("LT2").default_pick
+    part = pick.build.part
+    model = pick.part_model
+
+    assert (pick.part_name, part.tolerance_text) == ("LQW15AN6N2B80D", "±0.1 nH")
+    values = []
+    for catalog in (6.1e-9, 6.3e-9):
+        l0 = catalog * (1 - (model.test_frequency_hz / model.srf_hz) ** 2)
+        c_self = 1 / ((2 * math.pi * model.srf_hz) ** 2 * l0)
+        values += [-1 / (omega * l0) + omega * c_self, -1 / (omega * catalog)]
+    low_l, high_l = min(values), max(values)
+    assert (low_l, high_l) == pytest.approx(_chip_corners(pick, omega), rel=1e-12)
+    low_c = high_c = 0.0
+    for name in ("CK1", "CK2"):
+        match = parts.capacitor(name)
+        for value, tolerance in zip(match.selected_components, match.part_tolerances_f):
+            low_c += omega * (value - tolerance)
+            high_c += omega * (value + tolerance)
+    tank = parts.tank("CT2")
+    target = tank.target_susceptance_s
+    # In farads, so no absolute slack: 1 pF of default slack would hide a missing tolerance.
+    expected = ((target - high_l - high_c) / omega, (target - low_l - low_c) / omega)
+    assert (tank.need.low_f, tank.need.high_f) == pytest.approx(expected, rel=1e-9, abs=0)
+    # The inductor's ±0.1 nH (with its SRF ends) spreads the need by 1.52 pF of its 2.52 pF.
+    assert (high_l - low_l) / omega * 1e12 == pytest.approx(1.5223, abs=1e-4)
+    assert (tank.need.high_f - tank.need.low_f) * 1e12 == pytest.approx(2.5223, abs=1e-4)
+
+
 def test_an_end_tank_s_need_takes_its_coupler_through_the_port():
     outcome = design(_two_metre(resonator_inductance=21e-9))
     result, parts = outcome.result, outcome.parts
@@ -357,8 +402,9 @@ def test_the_csv_lists_each_tank_s_split(monkeypatch, capsys):
     cp1, l1 = rows[0], rows[3]
 
     assert cp1["Component"] == "Cp1"
-    assert cp1["TrimmerPart"] == "BFC280824508"
-    assert cp1["TankFixedParts"] == "15.00 pF"
+    # The tank is sized for its default pick, the 1812SMS-56NGLC air coil.
+    assert cp1["TrimmerPart"] == "TF5A"
+    assert cp1["TankFixedParts"] == "4.30 pF || 11.00 pF"
     assert cp1["TankNeedBasis"] == "conditional"
     assert float(cp1["TrimmerRequiredMinPF"]) <= float(cp1["TrimmerRequiredMaxPF"])
     assert l1["Component"] == "L1" and l1["TrimmerPart"] == ""
@@ -490,9 +536,11 @@ def test_the_standard_values_say_to_use_the_split_and_keep_the_plain_choice(monk
     argv = ("bp", "ch", "top", "-f", "146MHz", "-b", "4MHz", "-n", "3", "-r", "0.5")
     table = cli_stdout(monkeypatch, capsys, *argv, "--tank-inductance", "21nH")
 
+    # The tank is sized for its default pick, the 22 nH air coil B07TFLC (±1 %), which
+    # qualifies for the 21 nH tank and comes before the chip LQW15AN21NG80D.
     assert (
         "Cp1 calculated 51.43 pF\n"
-        "  Use:            22.00 pF || 24.00 pF + trimmer QM10 (see Tank Trimmers)\n"
+        "  Use:            9.10 pF || 33.00 pF + trimmer BFC280820109 (see Tank Trimmers)\n"
         "  No trimmer:     51.00 pF (-0.8%)\n"
     ) in table
     # A coupling capacitor keeps its own standard value.
