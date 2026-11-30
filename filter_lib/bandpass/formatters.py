@@ -22,6 +22,12 @@ from ..shared.formatting import format_capacitance, format_inductance
 from ..shared.inductor_display import CSV_INDUCTOR_HEADER, inductor_csv_columns
 from ..shared.resolved_parts import ResolvedParts
 from ..shared.strict_json import dumps_strict, validate_finite_tree
+from .coupler_display import (
+    CSV_COUPLER_HEADER,
+    coupler_csv_columns,
+    coupler_payload,
+    tee_recommendation,
+)
 from .trimmer_display import (
     CSV_TRIMMER_HEADER,
     coupling_advice_payload,
@@ -60,6 +66,14 @@ def format_json(
     def component(name: str, value: float, circuit_name: str) -> dict[str, Any]:
         return json_component(name, value, parts, circuit_name)
 
+    def coupler_component(name: str, value: float, circuit_name: str) -> dict[str, Any]:
+        # How the coupler is built (a capacitor T or its direct part), with standard values.
+        item = component(name, value, circuit_name)
+        payload = coupler_payload(parts, circuit_name)
+        if payload is not None:
+            item["coupler_parts"] = payload
+        return item
+
     output = {
         "filter_type": result["filter_type"],
         "coupling": result["coupling"],
@@ -93,7 +107,7 @@ def format_json(
                 for i in range(result["n_resonators"])
             ],
             "coupling_capacitors": [
-                component(f"Cs{i + 1}{i + 2}", v, f"CK{i + 1}")
+                coupler_component(f"Cs{i + 1}{i + 2}", v, f"CK{i + 1}")
                 for i, v in enumerate(result["c_coupling"])
             ],
         },
@@ -151,6 +165,7 @@ def format_csv(result: BandpassResult, parts: ResolvedParts, verdict=None) -> st
     eseries = parts.eseries
     emit_inductors = parts.shows_suggestions
     emit_trimmers = bool(parts.tanks)
+    emit_couplers = bool(parts.couplers)
     header = ["Component", "Value", "Unit"]
     if eseries:
         header.extend(ESERIES_CSV_HEADER)
@@ -158,6 +173,8 @@ def format_csv(result: BandpassResult, parts: ResolvedParts, verdict=None) -> st
         header.extend(CSV_INDUCTOR_HEADER)
     if emit_trimmers:
         header.extend(CSV_TRIMMER_HEADER)
+    if emit_couplers:
+        header.extend(CSV_COUPLER_HEADER)
     if verdict is not None:
         header.extend(VERDICT_CSV_HEADER)
     writer.writerow(header)
@@ -168,11 +185,23 @@ def format_csv(result: BandpassResult, parts: ResolvedParts, verdict=None) -> st
     def write_capacitor(name: str, circuit_name: str, value: float) -> None:
         row = [name, *split_value_unit(format_capacitance(value))]
         match = parts.capacitor(circuit_name) if eseries else None
-        row.extend(csv_match_fields(match, format_capacitance, eseries))
+        plain = parts.tank_plain_choice(circuit_name) if eseries else None
+        if plain is not None:
+            # Beside a capacitor T the plain part is the one for the net value (none when
+            # nothing is left), as the table says.
+            match = plain.match
+        fields = csv_match_fields(match, format_capacitance, eseries)
+        tee = tee_recommendation(parts, circuit_name) if eseries else None
+        if tee is not None:
+            # A coupler built as a T: its recommendation is the T, not the direct part.
+            fields = [tee.get(name, value) for name, value in zip(ESERIES_CSV_HEADER, fields)]
+        row.extend(fields)
         if emit_inductors:
             row.extend(inductor_csv_columns(None))
         if emit_trimmers:
             row.extend(trimmer_csv_columns(parts.tank(circuit_name)))
+        if emit_couplers:
+            row.extend(coupler_csv_columns(parts, circuit_name))
         row.extend(verdict_csv_columns(verdict, name))
         writer.writerow(row)
 
@@ -185,6 +214,8 @@ def format_csv(result: BandpassResult, parts: ResolvedParts, verdict=None) -> st
             row.extend(inductor_csv_columns(parts.inductor(f"LT{i + 1}")))
         if emit_trimmers:
             row.extend(trimmer_csv_columns(None))
+        if emit_couplers:
+            row.extend(coupler_csv_columns(parts, f"LT{i + 1}"))
         row.extend(verdict_csv_columns(verdict, f"L{i + 1}"))
         writer.writerow(row)
     for i, v in enumerate(result["c_coupling"]):

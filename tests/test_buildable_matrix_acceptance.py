@@ -27,7 +27,7 @@ from tests.cli_parity_helpers import cli_stdout
 # oracle's within this relative tolerance (both calibrations converge far tighter).
 CALIBRATED_REL = 1e-6
 
-IMPLEMENTED_THROUGH_PHASE = 6
+IMPLEMENTED_THROUGH_PHASE = 7
 LAST_PHASE = 11
 FIXTURE = Path(__file__).parent / "fixtures" / "buildable_matrix_expectations.json"
 INDUCTOR_KINDS = ("toroid", "air-coil", "chip")
@@ -151,7 +151,10 @@ HAND_ENTERED_GROUPS = (
     "hf-stress-forced",
 )
 EVIDENCE_VALUES = {
-    ("hf-stress-forced", "capacitors"): 2,
+    # From phase 7 the forced cell has its own command (direct couplers), so it lists every
+    # capacitor instead of sharing another cell's; its couplers and ends keep the evidence's
+    # diagnosis (``test_the_forced_hf_stress_cell_keeps_its_floor_diagnosis``).
+    ("hf-stress-forced", "capacitors"): 7,
     ("hf-stress-forced", "couplers"): 7,
     ("hf-stress-forced", "end_coupling"): 8,
     ("hf-stress-forced", "verdict"): 6,
@@ -280,6 +283,16 @@ def test_the_outcomes_the_evidence_decided_stay_fixed():
         assert field.get("holds_from_phase") == phase and "value" in field, (cell, name)
 
 
+def test_the_forced_hf_stress_cell_keeps_its_floor_diagnosis():
+    cell = next(cell for cell in _cells() if cell["id"] == "hf-stress-forced")
+    capacitors = cell["expected"]["capacitors"]["value"]["every_capacitor"]
+    for name in ("Cs12", "Cs23", "Ce_in", "Ce_out"):
+        assert capacitors[name]["part"] is None
+        assert capacitors[name]["reason"] == "below the smallest sourced value (0.5 pF)"
+    for name, want in cell["expected"]["couplers"]["value"].items():
+        assert want["realization"] == want["asked"] == "direct", name
+
+
 def test_no_outcome_due_by_this_phase_is_still_waiting_to_be_fixed():
     waiting = [
         f"{cell['id']}: {name}"
@@ -328,7 +341,7 @@ def test_every_verdict_follows_the_truth_table():
         tanks = verdict.get("tanks_without_fit")
         assert verdict == expected_verdict(expected, cell["build"], tanks), cell["id"]
         checked += 1
-    assert checked == 86
+    assert checked == 87
 
 
 def _part_level(argv: list[str]) -> list[str]:
@@ -571,8 +584,11 @@ def _verdict_codes(verdict: dict) -> dict:
                 codes["because"].setdefault(part, []).append(line["code"])
         elif key == "assumes":
             codes["assumes"].setdefault(line["code"], []).extend(line["parts"])
+        elif line["parts"]:
+            # A missed limit about parts (the coupler limit) names them.
+            assert key == "missed", line
+            codes[key].append([line["code"], line["parts"]])
         else:
-            assert line["parts"] == [], line
             codes[key].append(line["code"])
     codes["because"] = {part: sorted(found) for part, found in codes["because"].items()}
     codes["assumes"] = {code: sorted(parts) for code, parts in sorted(codes["assumes"].items())}
@@ -609,6 +625,39 @@ def _check_verdict(monkeypatch, capsys, argv: list[str], expected: dict) -> None
                 assert stated == [(str(count), str(record["cases"]))], line
 
 
+def _check_couplers(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
+    """How each coupler between resonators is built: a T's arms, shunt and worst case, or the
+    direct part (with what was asked), as the cell's part-level design JSON states it."""
+    data = _part_level_json(monkeypatch, capsys, argv)
+    rows = {row["name"]: row for row in data["components"]["coupling_capacitors"]}
+    assert set(rows) == set(expected)
+    for name, want in expected.items():
+        row = rows[name]
+        record = row["coupler_parts"]
+        assert record["used"] == want["realization"], name
+        assert record["asked"] == want["asked"], name
+        assert _value_close(row["value_farads"] * 1e12, want["target_pf"], argv), name
+        if want["realization"] == "tee":
+            tee = record["tee"]
+            assert tee["arm"]["value_farads"] * 1e12 == pytest.approx(want["arms_pf"]), name
+            assert tee["shunt"]["value_farads"] * 1e12 == pytest.approx(want["shunt_pf"]), name
+            before = tee["coupling_before_stray_farads"] * 1e12
+            assert before == pytest.approx(want["before_stray_pf"], abs=1e-6), name
+            stray = tee["coupling_with_stray_farads"] * 1e12
+            assert stray == pytest.approx(want["with_stray_pf"], abs=1e-6), name
+            assert record["worst_case_pct"] == pytest.approx(want["worst_case_pct"], abs=1e-4)
+            continue
+        selected = row["standard_match"]["selected"]
+        if "part" in want:
+            assert want["part"] is None and selected is None, name
+            if "reason" in want:
+                assert want["reason"] in " ".join(row["standard_match"]["warnings"]), name
+        else:
+            got = [part["value_farads"] * 1e12 for part in selected["components"]]
+            assert got == pytest.approx(want["parts_pf"], rel=1e-12), name
+            assert record["worst_case_pct"] == pytest.approx(want["worst_case_pct"], abs=1e-4)
+
+
 CHECKERS = {
     "inductors": _check_inductors,
     "capacitors": _check_capacitors,
@@ -616,6 +665,7 @@ CHECKERS = {
     "response_check": _check_response_check,
     "build": _check_build,
     "verdict": _check_verdict,
+    "couplers": _check_couplers,
 }
 
 
@@ -684,8 +734,22 @@ def _split_passband_reported(item: dict) -> None:
     assert "split_passband" in verdict["value"]["missed"]
 
 
+def _tee_on_preset(item: dict) -> None:
+    """The named preset band-pass builds every coupler between resonators as a capacitor T of
+    catalogued parts, with every tank fitted, and so can be built with catalogued parts."""
+    cell = next(cell for cell in _cells() if cell["id"] == item["cell"])
+    couplers = cell["expected"]["couplers"]
+    verdict = cell["expected"]["verdict"]
+    assert couplers["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
+    assert couplers["value"]
+    assert all(want["realization"] == "tee" for want in couplers["value"].values())
+    assert verdict["value"]["tanks_without_fit"] == []
+    assert verdict["value"]["headline"] in ("H3", "H4", "H5")
+
+
 # Named outcomes that hold through a cell's own fields; the rest get checkers in their phases.
 NAMED_CHECKERS = {
+    "S1": _tee_on_preset,
     "F2": _every_inductor_has_a_part,
     "F3": _sub_pf_series_capacitors,
     "F4": _split_passband_reported,

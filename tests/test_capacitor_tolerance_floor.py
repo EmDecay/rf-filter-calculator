@@ -50,6 +50,10 @@ F = Fraction
 PF = 1e-12
 GRADES = ("standard", "tight")
 
+# Couplers between resonators stay direct parts here, as phase 2 judged them; capacitor Ts
+# are tested in tests/test_coupler_tee.py.
+DIRECT = ("--coupler-parts", "direct")
+
 
 def _pf(value_f: float) -> Fraction:
     return F(repr(value_f)) * 10**12
@@ -209,7 +213,7 @@ def test_no_part_below_the_smallest_sourced_value(target, allow_sub_pf):
 def test_a_band_pass_coupler_below_half_a_picofarad_names_the_reason_in_every_output(
     monkeypatch, capsys
 ):
-    argv = ("bp", "bw", "top", "-f", "500MHz", "-b", "10MHz", "--allow-sub-pf")
+    argv = ("bp", "bw", "top", "-f", "500MHz", "-b", "10MHz", "--allow-sub-pf", *DIRECT)
     table = cli_stdout(monkeypatch, capsys, *argv, "--inductor-suggestions", "none")
     document = json.loads(cli_stdout(monkeypatch, capsys, *argv, "--format", "json"))
     rows = list(
@@ -233,6 +237,8 @@ def _hf_stress(**overrides) -> DesignRequest:
     """The 28 MHz, 500 Hz band-pass: 0.00134 pF couplers and 0.401 pF end capacitors."""
     fields = {
         "category": "bandpass",
+        # The direct parts these tests judge (a capacitor T would replace them).
+        "coupler_parts": "direct",
         "filter_type": "chebyshev",
         "topology": "top",
         "frequency_hz": 28e6,
@@ -320,7 +326,7 @@ def test_a_tank_below_half_a_picofarad_gets_no_trimmer_either():
 
 def test_every_output_labels_a_fine_step_fixed_part_beside_a_trimmer(monkeypatch, capsys):
     """300 MHz, 10%: Cp1 is 0.7 pF || 4.3 pF plus a trimmer with sub-pF parts allowed."""
-    argv = ("bp", "ch", "top", "-f", "300MHz", "-b", "30MHz", "-n", "3", "-r", "0.5")
+    argv = ("bp", "ch", "top", "-f", "300MHz", "-b", "30MHz", "-n", "3", "-r", "0.5", *DIRECT)
     argv += ("--allow-sub-pf",)
     table = cli_stdout(monkeypatch, capsys, *argv, "--sim-build", "--analysis-points", "51")
     deck = cli_stdout(monkeypatch, capsys, *argv, "--format", "spice")
@@ -340,7 +346,7 @@ def test_a_tank_need_that_holds_a_part_fixed_is_not_a_demonstrated_fit():
 
 
 def test_table_json_and_csv_agree_that_such_a_fit_is_not_demonstrated(monkeypatch, capsys):
-    argv = ("bp", "ch", "top", "-f", "28MHz", "-b", "500Hz", "-n", "3", "-r", "0.1")
+    argv = ("bp", "ch", "top", "-f", "28MHz", "-b", "500Hz", "-n", "3", "-r", "0.1", *DIRECT)
     argv += ("--inductor-suggestions", "none")
     table = " ".join(cli_stdout(monkeypatch, capsys, *argv).split())
     data = json.loads(cli_stdout(monkeypatch, capsys, *argv, "--format", "json"))
@@ -364,7 +370,7 @@ def test_a_need_with_no_split_that_holds_a_part_fixed_is_still_not_demonstrated(
     monkeypatch, capsys
 ):
     """3.6 MHz, 100 Hz: Cp2 has no split; its CSV fit is not_demonstrated, not no_fit."""
-    argv = ("bp", "ch", "top", "-f", "3.6MHz", "-b", "100Hz", "-n", "3", "-r", "0.1")
+    argv = ("bp", "ch", "top", "-f", "3.6MHz", "-b", "100Hz", "-n", "3", "-r", "0.1", *DIRECT)
     text = cli_stdout(
         monkeypatch, capsys, *argv, "--inductor-suggestions", "none", "--format", "csv"
     )
@@ -392,7 +398,7 @@ def test_the_build_holds_an_unavailable_tolerance_at_its_value_and_names_it():
 
 
 def test_the_build_json_names_why_an_element_is_held(monkeypatch, capsys):
-    argv = ("bp", "ch", "top", "-f", "28MHz", "-b", "500Hz", "-n", "3", "-r", "0.1")
+    argv = ("bp", "ch", "top", "-f", "28MHz", "-b", "500Hz", "-n", "3", "-r", "0.1", *DIRECT)
     data = json.loads(
         cli_stdout(
             monkeypatch, capsys, *argv, "--sim-build", "--analysis-points", "51", "--format", "json"

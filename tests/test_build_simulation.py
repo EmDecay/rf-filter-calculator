@@ -945,7 +945,12 @@ class TestBuildAnalysis:
         assert measured.nominal_build == analysis.nominal_build == analysis.cases[0].measurement
 
     @pytest.mark.runtime_budget
-    def test_a_9_resonator_build_with_trimmers_and_100_cases_fits_the_web_timeout(self):
+    # Direct couplers, as this test measured before capacitor Ts; and the default, where every
+    # coupler (0.30-0.39 pF) is a capacitor T of three parts, each varied in the cases.
+    @pytest.mark.parametrize("coupler_parts", ["direct", "auto"])
+    def test_a_9_resonator_build_with_trimmers_and_100_cases_fits_the_web_timeout(
+        self, coupler_parts
+    ):
         # On the reference machine the build takes about 24 s (about 91 reference workloads,
         # Python 3.11 to 3.14), against the web's 60 s; each case is measured twice, with its
         # trimmers at their nominal settings and after retuning them. The limit scales with
@@ -964,6 +969,7 @@ class TestBuildAnalysis:
             bandwidth_hz=4e6,
             realization=BuildConfig(grid_points=601, sample_count=100),
             run_build_analysis=True,
+            coupler_parts=coupler_parts,
         )
 
         speed = _machine_speed_factor()
@@ -982,6 +988,8 @@ class TestBuildAnalysis:
         expected += [f"sample:{index:04d}" for index in range(1, 101)]
         assert [case.case_id for case in analysis.cases] == expected
         assert {f"LT{index}" for index in range(1, 10)} <= set(parts)
+        tees = {f"CK{index}{suffix}" for index in range(1, 9) for suffix in "ABG"}
+        assert (tees <= set(parts)) is (coupler_parts == "auto")
         assert all(case.tuning is not None for case in analysis.cases)
         limit = WEB_TIMEOUT_S * speed
         assert elapsed < limit, (

@@ -470,3 +470,25 @@ def test_a_catalog_change_needs_the_rest_of_its_change_permitted(monkeypatch):
     )
     kinds, _reason = tool._classify_with_catalog(design, "build_parts", actual, uncatalogued, None)
     assert kinds == ["b"]
+
+
+def test_switching_tank_sizing_off_replaces_every_tank_sizing_entry():
+    """The kind (d) counterfactual reaches the coupler search's tank fits as well as the
+    sizing, so a tank split cannot move a coupler choice that the counterfactual leaves."""
+    from filter_lib.design import DesignRequest, design, part_resolution
+
+    assert tool.TANK_SIZING_ENTRIES == ("size_tanks", "tank_fit_model")
+    assert all(callable(getattr(part_resolution, name)) for name in tool.TANK_SIZING_ENTRIES)
+    r1 = DesignRequest("bandpass", "chebyshev", "top", 144e6, 50.0, 3, 0.1, bandwidth_hz=5e6)
+    with tool._without_trimmers():
+        assert part_resolution.tank_fit_model(None, None, None, None, None, None, None) is None
+        parts = design(r1).parts
+    assert parts.tanks == {}
+    # With no tank fits to judge, every coupler keeps what was asked.
+    assert all(coupler.kind == coupler.asked == "tee" for coupler in parts.couplers.values())
+    assert part_resolution.tank_fit_model is not None
+
+
+def test_switching_tank_sizing_off_still_changes_a_known_item():
+    design = next(item for item in tool.designs() if item.case_id == "bp-bs-top-21.2MHz-500kHz-n3")
+    assert tool.record_without_trimmers(design) != tool.record(design)

@@ -15,7 +15,9 @@ through unchanged. A physical part of a parallel pair has a one-letter suffix
 inductor's self-capacitance is ``CSELF_`` plus the inductor's name (``CSELF_LT1``); it
 reads as ``L1 self-capacitance``. A tank's trimmer is ``CTRIM_`` plus the tank's name
 (``CTRIM_CT1``, read as ``Cp1 trimmer``) and its assumed series inductance ``LTRIM_``
-(``Cp1 trimmer inductance``).
+(``Cp1 trimmer inductance``). A coupler built as a capacitor T has arms ``CK1A`` and ``CK1B``
+(``Cs12 (part A)``, ``Cs12 (part B)``), a shunt ``CK1G`` (``Cs12 shunt``) and the junction
+stray ``CSTRAY_CK1G`` (``Cs12 junction stray``).
 """
 
 import re
@@ -48,10 +50,23 @@ def _with_part_suffix(name: str, suffix: str) -> str:
     return f"{name} (part {suffix})" if suffix else name
 
 
+# The suffix of a capacitor T's shunt to ground (``CK1G``); a pair's parts are A and B.
+TEE_SHUNT_SUFFIX = "G"
+
+
+def is_tee_shunt(name: str) -> bool:
+    """Whether ``name`` is a capacitor T's shunt (``CK1G``)."""
+    match = _INDEXED.match(name)
+    return bool(match) and match.group(1) == "CK" and match.group(3) == TEE_SHUNT_SUFFIX
+
+
 def display_component_name(name: str) -> str:
     """Return the component-table name for a circuit element name."""
     if name.startswith(STRAY_PREFIX):
-        return f"{display_component_name(name.removeprefix(STRAY_PREFIX))} stray"
+        inner = name.removeprefix(STRAY_PREFIX)
+        if is_tee_shunt(inner):
+            return f"{display_component_name(inner[:-1])} junction stray"
+        return f"{display_component_name(inner)} stray"
     if name.startswith(SELF_CAPACITANCE_PREFIX):
         inductor = name.removeprefix(SELF_CAPACITANCE_PREFIX)
         return f"{display_component_name(inductor)} self-capacitance"
@@ -68,6 +83,8 @@ def display_component_name(name: str) -> str:
             return _with_part_suffix(f"Cp{index}", suffix)
         if prefix == "LT":
             return _with_part_suffix(f"L{index}", suffix)
+        if suffix == TEE_SHUNT_SUFFIX:
+            return f"Cs{index}{index + 1} shunt"
         return _with_part_suffix(f"Cs{index}{index + 1}", suffix)
     match = _END.match(name)
     if match:
@@ -104,8 +121,9 @@ def format_name_list(names: Iterable[str]) -> str:
 def spice_names_comment(circuit: NamedCircuit) -> str | None:
     """Return a ``* names:`` SPICE comment mapping element names to table names.
 
-    Parallel parts are joined with ``+`` (``CT2A+CT2B=Cp2``). Returns ``None`` when every
-    element already uses its table name (low-pass and high-pass decks).
+    Parallel parts are joined with ``+`` (``CT2A+CT2B=Cp2``) and a capacitor T's arms and
+    shunt with ``,`` (``CK1A,CK1B,CK1G=Cs12``). Returns ``None`` when every element already
+    uses its table name (low-pass and high-pass decks).
     """
     groups: dict[str, list[str]] = {}
     for element in circuit.elements:
@@ -118,6 +136,8 @@ def spice_names_comment(circuit: NamedCircuit) -> str | None:
     if all(display_component_name(logical) == logical for logical in groups):
         return None
     pairs = (
-        f"{'+'.join(names)}={display_component_name(logical)}" for logical, names in groups.items()
+        f"{(',' if any(map(is_tee_shunt, names)) else '+').join(names)}="
+        f"{display_component_name(logical)}"
+        for logical, names in groups.items()
     )
     return "* names: " + " ".join(pairs)

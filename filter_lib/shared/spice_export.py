@@ -24,7 +24,7 @@ from .circuit_display_names import (
     spice_names_comment,
 )
 from .circuit_model import CircuitElement
-from .component_realization import FIXED_PLUS_TRIMMER_METHOD
+from .component_realization import CAPACITOR_TEE_METHOD, FIXED_PLUS_TRIMMER_METHOD
 from .eseries import BELOW_FLOOR_STATUS, BELOW_SMALLEST_SOURCED_STATUS, TOLERANCE_NOT_SOURCED
 from .inductor_suggestion import (
     KIND_LABELS,
@@ -122,6 +122,8 @@ def _part_description(substitution: ComponentSubstitution, eseries: str) -> str:
         return f"{eseries} parallel pair{fine}"
     if substitution.method == SUGGESTED_INDUCTOR_METHOD:
         return KIND_LABELS[substitution.inductor_kind].lower()
+    if substitution.method == CAPACITOR_TEE_METHOD:
+        return f"{eseries} capacitor T"
     if substitution.method == FIXED_PLUS_TRIMMER_METHOD:
         return (
             f"{eseries} fixed part{fine} plus trimmer"
@@ -172,8 +174,23 @@ def _nominal_comments(realization: NominalRealization, parts: ResolvedParts) -> 
                 )
             )
         # Part names come from the packaged data, so they pass through the comment filter.
+        if substitution.method == CAPACITOR_TEE_METHOD:
+            arm, _arm, shunt = substitution.physical_parts
+            details[3:3] = [f"arms={_number(arm)}", f"shunt={_number(shunt)}"]
         comments.append("* part used: " + _comment(" ".join(details)))
-        if substitution.stray_capacitance_f:
+        if substitution.method == CAPACITOR_TEE_METHOD:
+            name = substitution.logical_name
+            comments.append(
+                f"* capacitor T: {name}A and {name}B are its arms through a junction node, "
+                f"{name}G the shunt from the junction to ground; nominal is the coupling the T "
+                "gives with its junction stray"
+            )
+        if substitution.stray_capacitance_f and substitution.method == CAPACITOR_TEE_METHOD:
+            comments.append(
+                f"* stray: {STRAY_PREFIX}{substitution.logical_name}G is the assumed stray at "
+                "this T's junction, the same in every tolerance case"
+            )
+        elif substitution.stray_capacitance_f:
             across = (
                 "this tank's extra parts beside its trimmer"
                 if substitution.trimmer is not None

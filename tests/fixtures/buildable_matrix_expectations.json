@@ -7,7 +7,7 @@
   "capacitors": "the worst-case interval rule with the fine-step values and grade floors, by hand and with tests/capacitor_interval_oracle.py",
   "design": "tests/band_preset_oracle.py: the preset cutoff formulas (ladders; Bessel by bisection on its own polynomial) and an independent band-pass design over the padded mask (nested bracketed searches for the outward crossings, a dense sweep with every minimum refined, the PD3 remedy schedule); a preset cell's parts are the phase 2 and 3 selectors applied to the oracle's values",
   "response_check": "tests/bandpass_response_oracle.py: the maintained netlist-simulation gates (edge, outer edge, shape) measured on an independent dense sweep; within the 25 % tested range the failed checks (single_passband, outer_edges, passband_shape, ripple, near_stopband) decide validated or not_confirmed, above it the status is outside_tested_range; a preset's edge gate is its passband level's crossings on their targets (PD12)",
-  "couplers": "the brute-force capacitor-T oracle, with no ceiling and no cut",
+  "couplers": "tests/coupler_tee_oracle.py: every catalogued T with no arm ceiling and no candidate cut, scored over all 16 corners in exact arithmetic; chains of one or two couplers enumerated, a longer one searched exactly by a bound on its largest error and a shortest path with the leximin order as a sum (spec section 9 rules); the build record of a cell with a T is the build simulation's own count",
   "end_coupling": "the tapped-divider hand calculation and the independent verifier",
   "verdict": "the truth table of spec section 13, applied to the outcomes fixed for this cell",
   "loss": "bisection on the exact design's centre loss under a uniform inductor Q (the model of bandpass/model_diagnostics.py)",
@@ -306,7 +306,25 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 5.229624,
+       "parts_pf": [5.1],
+       "worst_case_pct": 12.0396
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 5.229624,
+       "parts_pf": [5.1],
+       "worst_case_pct": 12.0396
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "build": {
@@ -321,11 +339,16 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
       "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
@@ -624,13 +647,37 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.661341,
+       "arms_pf": 4.7,
+       "shunt_pf": 24.0,
+       "before_stray_pf": 0.661377,
+       "with_stray_pf": 0.65744,
+       "worst_case_pct": 13.3019
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.661341,
+       "arms_pf": 4.7,
+       "shunt_pf": 24.0,
+       "before_stray_pf": 0.661377,
+       "with_stray_pf": 0.65744,
+       "worst_case_pct": 13.3019
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 29,
+      "cases": 31,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -639,16 +686,18 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -945,13 +994,37 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.211246,
+       "arms_pf": 4.3,
+       "shunt_pf": 82.0,
+       "before_stray_pf": 0.204084,
+       "with_stray_pf": 0.203634,
+       "worst_case_pct": 17.7473
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.211246,
+       "arms_pf": 4.3,
+       "shunt_pf": 82.0,
+       "before_stray_pf": 0.204084,
+       "with_stray_pf": 0.203634,
+       "worst_case_pct": 17.7473
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 25,
+      "cases": 35,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -960,16 +1033,18 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -1266,13 +1341,37 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.560318,
+       "arms_pf": 3.6,
+       "shunt_pf": 16.0,
+       "before_stray_pf": 0.558621,
+       "with_stray_pf": 0.553846,
+       "worst_case_pct": 15.5185
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.560318,
+       "arms_pf": 3.6,
+       "shunt_pf": 16.0,
+       "before_stray_pf": 0.558621,
+       "with_stray_pf": 0.553846,
+       "worst_case_pct": 15.5185
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 23,
+      "cases": 25,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -1281,16 +1380,18 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -1408,7 +1509,25 @@
      "holds_from_phase": 5,
      "value": {"status": "not_confirmed", "failed_checks": ["passband_shape", "ripple"]}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 159.906335,
+       "parts_pf": [160.0],
+       "worst_case_pct": 5.0615
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 159.906335,
+       "parts_pf": [160.0],
+       "worst_case_pct": 5.0615
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -1536,7 +1655,25 @@
      "holds_from_phase": 5,
      "value": {"status": "not_confirmed", "failed_checks": ["passband_shape", "ripple"]}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 102.647958,
+       "parts_pf": [47.0, 56.0],
+       "worst_case_pct": 5.5549
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 102.647958,
+       "parts_pf": [47.0, 56.0],
+       "worst_case_pct": 5.5549
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -1659,7 +1796,25 @@
      "holds_from_phase": 5,
      "value": {"status": "not_confirmed", "failed_checks": ["ripple"]}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 4.274682,
+       "parts_pf": [4.3],
+       "worst_case_pct": 6.4407
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 4.274682,
+       "parts_pf": [4.3],
+       "worst_case_pct": 6.4407
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -1778,20 +1933,51 @@
      "holds_from_phase": 5,
      "value": {"status": "not_confirmed", "failed_checks": ["ripple"]}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.458289,
+       "arms_pf": 3.3,
+       "shunt_pf": 18.0,
+       "before_stray_pf": 0.442683,
+       "with_stray_pf": 0.439113,
+       "worst_case_pct": 19.451
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.458289,
+       "arms_pf": 3.6,
+       "shunt_pf": 22.0,
+       "before_stray_pf": 0.443836,
+       "with_stray_pf": 0.440816,
+       "worst_case_pct": 18.3739
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
-      "missed": ["ripple"],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12"]
+       ],
+       [
+        "coupler_error",
+        ["Cs23"]
+       ],
+       "ripple"
+      ],
       "not_checked": ["build_not_run"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -3464,7 +3650,25 @@
      "holds_from_phase": 5,
      "value": {"status": "not_confirmed", "failed_checks": ["passband_shape", "ripple"]}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 253.10749,
+       "parts_pf": [33.0, 220.0],
+       "worst_case_pct": 5.0403
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 253.10749,
+       "parts_pf": [33.0, 220.0],
+       "worst_case_pct": 5.0403
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -3592,7 +3796,25 @@
      "holds_from_phase": 5,
      "value": {"status": "not_confirmed", "failed_checks": ["passband_shape", "ripple"]}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 131.503497,
+       "parts_pf": [56.0, 75.0],
+       "worst_case_pct": 5.3637
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 131.503497,
+       "parts_pf": [56.0, 75.0],
+       "worst_case_pct": 5.3637
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -3720,7 +3942,25 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 9.263253,
+       "parts_pf": [9.1],
+       "worst_case_pct": 7.16
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 9.263253,
+       "parts_pf": [9.1],
+       "worst_case_pct": 7.16
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -3852,7 +4092,25 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 20.683467,
+       "parts_pf": [4.7, 16.0],
+       "worst_case_pct": 6.1234
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 20.683467,
+       "parts_pf": [4.7, 16.0],
+       "worst_case_pct": 6.1234
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -3984,15 +4242,38 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 1.715679,
+       "parts_pf": [1.8],
+       "worst_case_pct": 19.4862
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 1.715679,
+       "parts_pf": [1.8],
+       "worst_case_pct": 19.4862
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
@@ -4107,7 +4388,25 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 6.13893,
+       "parts_pf": [6.2],
+       "worst_case_pct": 9.1395
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 6.13893,
+       "parts_pf": [6.2],
+       "worst_case_pct": 9.1395
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -4230,15 +4529,38 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 1.071601,
+       "parts_pf": [1.1],
+       "worst_case_pct": 25.9797
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 1.071601,
+       "parts_pf": [1.1],
+       "worst_case_pct": 25.9797
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
@@ -4353,7 +4675,25 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 3.520386,
+       "parts_pf": [3.6],
+       "worst_case_pct": 9.363
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 3.520386,
+       "parts_pf": [3.6],
+       "worst_case_pct": 9.363
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -4476,15 +4816,44 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.564444,
+       "arms_pf": 4.7,
+       "shunt_pf": 30.0,
+       "before_stray_pf": 0.56066,
+       "with_stray_pf": 0.557828,
+       "worst_case_pct": 13.5882
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.564444,
+       "arms_pf": 4.7,
+       "shunt_pf": 30.0,
+       "before_stray_pf": 0.56066,
+       "with_stray_pf": 0.557828,
+       "worst_case_pct": 13.5882
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
@@ -4608,7 +4977,25 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 7.216372,
+       "parts_pf": [2.4, 4.7],
+       "worst_case_pct": 8.5413
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 7.216372,
+       "parts_pf": [2.4, 4.7],
+       "worst_case_pct": 8.5413
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -4745,7 +5132,25 @@
      "holds_from_phase": 5,
      "value": {"status": "not_confirmed", "failed_checks": ["passband_shape", "ripple"]}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 253.10749,
+       "parts_pf": [33.0, 220.0],
+       "worst_case_pct": 5.0403
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 253.10749,
+       "parts_pf": [33.0, 220.0],
+       "worst_case_pct": 5.0403
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "build": {
@@ -4889,7 +5294,25 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 20.683467,
+       "parts_pf": [4.7, 16.0],
+       "worst_case_pct": 6.1234
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 20.683467,
+       "parts_pf": [4.7, 16.0],
+       "worst_case_pct": 6.1234
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "build": {
@@ -5037,7 +5460,25 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 7.216372,
+       "parts_pf": [2.4, 4.7],
+       "worst_case_pct": 8.5413
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 7.216372,
+       "parts_pf": [2.4, 4.7],
+       "worst_case_pct": 8.5413
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "build": {
@@ -5796,20 +6237,46 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.720144,
+       "arms_pf": 10.0,
+       "shunt_pf": 120.0,
+       "before_stray_pf": 0.714286,
+       "with_stray_pf": 0.713267,
+       "worst_case_pct": 13.6899
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.720144,
+       "arms_pf": 10.0,
+       "shunt_pf": 120.0,
+       "before_stray_pf": 0.714286,
+       "with_stray_pf": 0.713267,
+       "worst_case_pct": 13.6899
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_not_run"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -5927,7 +6394,25 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 22.539033,
+       "parts_pf": [4.3, 18.0],
+       "worst_case_pct": 6.1628
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 22.539033,
+       "parts_pf": [4.3, 18.0],
+       "worst_case_pct": 6.1628
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -6050,15 +6535,42 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 2.887333,
+       "parts_pf": [3.0],
+       "worst_case_pct": 12.5606
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 1.129855,
+       "parts_pf": [1.1],
+       "worst_case_pct": 24.7691
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12"]
+       ],
+       [
+        "coupler_error",
+        ["Cs23"]
+       ]
+      ],
       "not_checked": ["build_not_run"],
       "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
@@ -6178,7 +6690,25 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 89.370091,
+       "parts_pf": [33.0, 56.0],
+       "worst_case_pct": 5.3934
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 34.971806,
+       "parts_pf": [15.0, 20.0],
+       "worst_case_pct": 5.6565
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
@@ -6301,13 +6831,37 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.720144,
+       "arms_pf": 10.0,
+       "shunt_pf": 120.0,
+       "before_stray_pf": 0.714286,
+       "with_stray_pf": 0.713267,
+       "worst_case_pct": 13.6899
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.720144,
+       "arms_pf": 10.0,
+       "shunt_pf": 120.0,
+       "before_stray_pf": 0.714286,
+       "with_stray_pf": 0.713267,
+       "worst_case_pct": 13.6899
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 25,
+      "cases": 29,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -6316,16 +6870,18 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -6414,20 +6970,36 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.85171,
+       "arms_pf": 4.3,
+       "shunt_pf": 13.0,
+       "before_stray_pf": 0.856019,
+       "with_stray_pf": 0.848165,
+       "worst_case_pct": 13.3193
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_one_pf"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12"]
+       ]
+      ],
       "not_checked": ["build_not_run"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2"],
-       "trimmer_series_inductance": ["Cp1", "Cp2"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2"]},
       "tanks_without_fit": []
      }
     }
@@ -6656,27 +7228,118 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.553007,
+       "arms_pf": 4.7,
+       "shunt_pf": 30.0,
+       "before_stray_pf": 0.56066,
+       "with_stray_pf": 0.557828,
+       "worst_case_pct": 15.3849
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.410566,
+       "arms_pf": 12.0,
+       "shunt_pf": 330.0,
+       "before_stray_pf": 0.40678,
+       "with_stray_pf": 0.40655,
+       "worst_case_pct": 14.3332
+      },
+      "Cs34": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.386961,
+       "arms_pf": 4.3,
+       "shunt_pf": 39.0,
+       "before_stray_pf": 0.388445,
+       "with_stray_pf": 0.38682,
+       "worst_case_pct": 15.9267
+      },
+      "Cs45": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.380435,
+       "arms_pf": 9.1,
+       "shunt_pf": 200.0,
+       "before_stray_pf": 0.379514,
+       "with_stray_pf": 0.379167,
+       "worst_case_pct": 15.7978
+      },
+      "Cs56": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.380435,
+       "arms_pf": 9.1,
+       "shunt_pf": 200.0,
+       "before_stray_pf": 0.379514,
+       "with_stray_pf": 0.379167,
+       "worst_case_pct": 15.7978
+      },
+      "Cs67": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.386961,
+       "arms_pf": 4.3,
+       "shunt_pf": 39.0,
+       "before_stray_pf": 0.388445,
+       "with_stray_pf": 0.38682,
+       "worst_case_pct": 15.9267
+      },
+      "Cs78": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.410566,
+       "arms_pf": 12.0,
+       "shunt_pf": 330.0,
+       "before_stray_pf": 0.40678,
+       "with_stray_pf": 0.40655,
+       "worst_case_pct": 14.3332
+      },
+      "Cs89": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.553007,
+       "arms_pf": 4.7,
+       "shunt_pf": 30.0,
+       "before_stray_pf": 0.56066,
+       "with_stray_pf": 0.557828,
+       "worst_case_pct": 15.3849
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {
-       "Cs12": ["below_one_pf"],
-       "Cs23": ["below_smallest_sourced"],
-       "Cs34": ["below_smallest_sourced"],
-       "Cs45": ["below_smallest_sourced"],
-       "Cs56": ["below_smallest_sourced"],
-       "Cs67": ["below_smallest_sourced"],
-       "Cs78": ["below_smallest_sourced"],
-       "Cs89": ["below_one_pf"]
-      },
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs89"]
+       ],
+       [
+        "coupler_error",
+        ["Cs23", "Cs78"]
+       ],
+       [
+        "coupler_error",
+        ["Cs34", "Cs67"]
+       ],
+       [
+        "coupler_error",
+        ["Cs45", "Cs56"]
+       ]
+      ],
       "not_checked": ["build_not_run"],
       "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3", "Cp4", "Cp5", "Cp6", "Cp7", "Cp8", "Cp9"],
        "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3", "Cp4", "Cp5", "Cp6", "Cp7", "Cp8", "Cp9"]
       },
       "tanks_without_fit": []
@@ -6934,7 +7597,31 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.417012,
+       "arms_pf": 11.0,
+       "shunt_pf": 270.0,
+       "before_stray_pf": 0.414384,
+       "with_stray_pf": 0.4141,
+       "worst_case_pct": 14.4138
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.417012,
+       "arms_pf": 11.0,
+       "shunt_pf": 270.0,
+       "before_stray_pf": 0.414384,
+       "with_stray_pf": 0.4141,
+       "worst_case_pct": 14.4138
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {
      "holds_from_phase": 10,
@@ -6952,9 +7639,9 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 31,
+      "cases": 37,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -6963,16 +7650,18 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -7077,7 +7766,31 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.150764,
+       "arms_pf": 8.2,
+       "shunt_pf": 430.0,
+       "before_stray_pf": 0.150627,
+       "with_stray_pf": 0.15056,
+       "worst_case_pct": 17.8778
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.150764,
+       "arms_pf": 8.2,
+       "shunt_pf": 430.0,
+       "before_stray_pf": 0.150627,
+       "with_stray_pf": 0.15056,
+       "worst_case_pct": 17.8778
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {
      "holds_from_phase": 10,
@@ -7095,9 +7808,9 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 27,
+      "cases": 35,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -7106,16 +7819,18 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -7175,7 +7890,7 @@
      }
     },
     "capacitors": {
-     "holds_from_phase": 2,
+     "holds_from_phase": 7,
      "value": {
       "every_capacitor": {
        "Cp1": {
@@ -7183,26 +7898,46 @@
         "parts_pf": [4.3, 9.1],
         "tolerances_pf": [0.25, 0.5],
         "basis": "sourced",
-        "tank_need_held_fixed": ["Cs12"]
+        "tank_need_held_fixed": []
        },
        "Cp2": {
         "target_pf": 14.221001,
         "parts_pf": [3.0, 11.0],
         "tolerances_pf": [0.25, 0.55],
         "basis": "sourced",
-        "tank_need_held_fixed": ["Cs12", "Cs23"]
+        "tank_need_held_fixed": []
        },
        "Cp3": {
         "target_pf": 13.463573,
         "parts_pf": [4.3, 9.1],
         "tolerances_pf": [0.25, 0.5],
         "basis": "sourced",
-        "tank_need_held_fixed": ["Cs23"]
+        "tank_need_held_fixed": []
        },
-       "Cs12": {"target_pf": 0.042549, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
-       "Cs23": {"target_pf": 0.042549, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
-       "Ce_in": {"target_pf": 0.802493, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.1},
-       "Ce_out": {"target_pf": 0.802493, "part": null, "reason": "Below 1 pF no part is chosen automatically", "fallback_tolerance_pf": 0.1}
+       "Cs12": {
+        "target_pf": 0.042549,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": null
+       },
+       "Cs23": {
+        "target_pf": 0.042549,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": null
+       },
+       "Ce_in": {
+        "target_pf": 0.802493,
+        "part": null,
+        "reason": "Below 1 pF no part is chosen automatically",
+        "fallback_tolerance_pf": 0.1
+       },
+       "Ce_out": {
+        "target_pf": 0.802493,
+        "part": null,
+        "reason": "Below 1 pF no part is chosen automatically",
+        "fallback_tolerance_pf": 0.1
+       }
       }
      }
     },
@@ -7210,13 +7945,37 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.042549,
+       "arms_pf": 4.7,
+       "shunt_pf": 510.0,
+       "before_stray_pf": 0.04253,
+       "with_stray_pf": 0.042513,
+       "worst_case_pct": 16.4781
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.042549,
+       "arms_pf": 4.7,
+       "shunt_pf": 510.0,
+       "before_stray_pf": 0.04253,
+       "with_stray_pf": 0.042513,
+       "worst_case_pct": 16.4781
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 19,
+      "cases": 35,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -7225,19 +7984,16 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
       "headline": "H1",
-      "because": {
-       "Cp1": ["fit_not_demonstrated"],
-       "Cp2": ["fit_not_demonstrated"],
-       "Cp3": ["fit_not_demonstrated"],
-       "Cs12": ["below_smallest_sourced", "tolerance_unavailable"],
-       "Cs23": ["below_smallest_sourced", "tolerance_unavailable"],
-       "Ce_in": ["below_one_pf"],
-       "Ce_out": ["below_one_pf"]
-      },
-      "missed": [],
+      "because": {"Ce_in": ["below_one_pf"], "Ce_out": ["below_one_pf"]},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
       "assumes": {
        "trimmer_assumed_tolerances": ["Cp1", "Cp3"],
@@ -7337,34 +8093,63 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.111237,
+       "arms_pf": 3.0,
+       "shunt_pf": 75.0,
+       "before_stray_pf": 0.111111,
+       "with_stray_pf": 0.110837,
+       "worst_case_pct": 22.1284
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.111237,
+       "arms_pf": 3.3,
+       "shunt_pf": 91.0,
+       "before_stray_pf": 0.111578,
+       "with_stray_pf": 0.11135,
+       "worst_case_pct": 21.1053
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 23,
+      "cases": 25,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
-      "trimmer_out_of_range_cases": 0,
+      "trimmer_out_of_range_cases": 1,
       "unresolved_cases": 0
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
       "headline": "H1",
-      "because": {
-       "Cs12": ["below_smallest_sourced"],
-       "Cs23": ["below_smallest_sourced"],
-       "Ce_in": ["below_one_pf"],
-       "Ce_out": ["below_one_pf"]
-      },
-      "missed": [],
+      "because": {"Ce_in": ["below_one_pf"], "Ce_out": ["below_one_pf"]},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12"]
+       ],
+       [
+        "coupler_error",
+        ["Cs23"]
+       ],
+       "trimmer_out_of_range"
+      ],
       "not_checked": ["build_limits_not_assessed"],
       "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp3"],
        "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
       },
       "tanks_without_fit": []
@@ -7426,7 +8211,7 @@
      }
     },
     "capacitors": {
-     "holds_from_phase": 2,
+     "holds_from_phase": 7,
      "value": {
       "every_capacitor": {
        "Cp1": {
@@ -7434,26 +8219,46 @@
         "parts_pf": [6.8],
         "tolerances_pf": [0.5],
         "basis": "sourced",
-        "tank_need_held_fixed": ["Cs12"]
+        "tank_need_held_fixed": []
        },
        "Cp2": {
         "target_pf": 7.306347,
         "parts_pf": [3.6, 3.6],
         "tolerances_pf": [0.25, 0.25],
         "basis": "sourced",
-        "tank_need_held_fixed": ["Cs12", "Cs23"]
+        "tank_need_held_fixed": []
        },
        "Cp3": {
         "target_pf": 6.912105,
         "parts_pf": [6.8],
         "tolerances_pf": [0.5],
         "basis": "sourced",
-        "tank_need_held_fixed": ["Cs23"]
+        "tank_need_held_fixed": []
        },
-       "Cs12": {"target_pf": 0.02247, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
-       "Cs23": {"target_pf": 0.02247, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
-       "Ce_in": {"target_pf": 0.41806, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
-       "Ce_out": {"target_pf": 0.41806, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1}
+       "Cs12": {
+        "target_pf": 0.02247,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": null
+       },
+       "Cs23": {
+        "target_pf": 0.02247,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": null
+       },
+       "Ce_in": {
+        "target_pf": 0.41806,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": 0.1
+       },
+       "Ce_out": {
+        "target_pf": 0.41806,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": 0.1
+       }
       }
      }
     },
@@ -7461,13 +8266,37 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.02247,
+       "arms_pf": 2.7,
+       "shunt_pf": 330.0,
+       "before_stray_pf": 0.021735,
+       "with_stray_pf": 0.021722,
+       "worst_case_pct": 24.0231
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.02247,
+       "arms_pf": 3.3,
+       "shunt_pf": 510.0,
+       "before_stray_pf": 0.02108,
+       "with_stray_pf": 0.021072,
+       "worst_case_pct": 23.5885
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 19,
+      "cases": 29,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -7476,19 +8305,20 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
       "headline": "H1",
-      "because": {
-       "Cp1": ["fit_not_demonstrated"],
-       "Cp2": ["fit_not_demonstrated"],
-       "Cp3": ["fit_not_demonstrated"],
-       "Cs12": ["below_smallest_sourced", "tolerance_unavailable"],
-       "Cs23": ["below_smallest_sourced", "tolerance_unavailable"],
-       "Ce_in": ["below_smallest_sourced"],
-       "Ce_out": ["below_smallest_sourced"]
-      },
-      "missed": [],
+      "because": {"Ce_in": ["below_smallest_sourced"], "Ce_out": ["below_smallest_sourced"]},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12"]
+       ],
+       [
+        "coupler_error",
+        ["Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
       "assumes": {
        "trimmer_assumed_tolerances": ["Cp1", "Cp3"],
@@ -7583,7 +8413,31 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.507097,
+       "arms_pf": 10.0,
+       "shunt_pf": 180.0,
+       "before_stray_pf": 0.5,
+       "with_stray_pf": 0.4995,
+       "worst_case_pct": 14.5178
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.507097,
+       "arms_pf": 10.0,
+       "shunt_pf": 180.0,
+       "before_stray_pf": 0.5,
+       "with_stray_pf": 0.4995,
+       "worst_case_pct": 14.5178
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {
      "holds_from_phase": 10,
@@ -7601,9 +8455,9 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 23,
+      "cases": 29,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -7612,16 +8466,18 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -7711,7 +8567,31 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.150241,
+       "arms_pf": 8.2,
+       "shunt_pf": 430.0,
+       "before_stray_pf": 0.150627,
+       "with_stray_pf": 0.15056,
+       "worst_case_pct": 18.2884
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.150241,
+       "arms_pf": 11.0,
+       "shunt_pf": 820.0,
+       "before_stray_pf": 0.143705,
+       "with_stray_pf": 0.143671,
+       "worst_case_pct": 17.6002
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {
      "holds_from_phase": 10,
@@ -7729,9 +8609,9 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 27,
+      "cases": 29,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -7740,16 +8620,22 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12"]
+       ],
+       [
+        "coupler_error",
+        ["Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -8361,7 +9247,31 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.526477,
+       "arms_pf": 4.7,
+       "shunt_pf": 33.0,
+       "before_stray_pf": 0.520991,
+       "with_stray_pf": 0.518545,
+       "worst_case_pct": 14.0268
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.526477,
+       "arms_pf": 4.7,
+       "shunt_pf": 33.0,
+       "before_stray_pf": 0.520991,
+       "with_stray_pf": 0.518545,
+       "worst_case_pct": 14.0268
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {
      "holds_from_phase": 10,
@@ -8379,9 +9289,9 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 29,
+      "cases": 35,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -8390,16 +9300,18 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -8565,7 +9477,31 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.350984,
+       "arms_pf": 12.0,
+       "shunt_pf": 390.0,
+       "before_stray_pf": 0.347826,
+       "with_stray_pf": 0.347658,
+       "worst_case_pct": 14.3878
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.350984,
+       "arms_pf": 12.0,
+       "shunt_pf": 390.0,
+       "before_stray_pf": 0.347826,
+       "with_stray_pf": 0.347658,
+       "worst_case_pct": 14.3878
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {
      "holds_from_phase": 10,
@@ -8583,9 +9519,9 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 29,
+      "cases": 37,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -8594,16 +9530,18 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -8769,7 +9707,31 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.300844,
+       "arms_pf": 20.0,
+       "shunt_pf": 1300.0,
+       "before_stray_pf": 0.298507,
+       "with_stray_pf": 0.298463,
+       "worst_case_pct": 14.7907
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.300844,
+       "arms_pf": 20.0,
+       "shunt_pf": 1300.0,
+       "before_stray_pf": 0.298507,
+       "with_stray_pf": 0.298463,
+       "worst_case_pct": 14.7907
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {
      "holds_from_phase": 10,
@@ -8787,9 +9749,9 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "cases": 25,
+      "cases": 35,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
@@ -8798,16 +9760,18 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
-      "headline": "H1",
-      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
-      "missed": [],
+      "headline": "H3",
+      "because": {},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_limits_not_assessed"],
-      "assumes": {
-       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
-       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
-      },
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
       "tanks_without_fit": []
      }
     }
@@ -8928,7 +9892,7 @@
      }
     },
     "capacitors": {
-     "holds_from_phase": 2,
+     "holds_from_phase": 7,
      "value": {
       "every_capacitor": {
        "Cp1": {
@@ -8936,26 +9900,46 @@
         "parts_pf": [51.0, 62.0],
         "tolerances_pf": [2.55, 3.1],
         "basis": "sourced",
-        "tank_need_held_fixed": ["Cs12"]
+        "tank_need_held_fixed": []
        },
        "Cp2": {
         "target_pf": 113.679415,
         "parts_pf": [39.0, 75.0],
         "tolerances_pf": [1.95, 3.75],
         "basis": "sourced",
-        "tank_need_held_fixed": ["Cs12", "Cs23"]
+        "tank_need_held_fixed": []
        },
        "Cp3": {
         "target_pf": 113.279432,
         "parts_pf": [51.0, 62.0],
         "tolerances_pf": [2.55, 3.1],
         "basis": "sourced",
-        "tank_need_held_fixed": ["Cs23"]
+        "tank_need_held_fixed": []
        },
-       "Cs12": {"target_pf": 0.001343, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
-       "Cs23": {"target_pf": 0.001343, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": null},
-       "Ce_in": {"target_pf": 0.401332, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1},
-       "Ce_out": {"target_pf": 0.401332, "part": null, "reason": "below the smallest sourced value (0.5 pF)", "fallback_tolerance_pf": 0.1}
+       "Cs12": {
+        "target_pf": 0.001343,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": null
+       },
+       "Cs23": {
+        "target_pf": 0.001343,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": null
+       },
+       "Ce_in": {
+        "target_pf": 0.401332,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": 0.1
+       },
+       "Ce_out": {
+        "target_pf": 0.401332,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": 0.1
+       }
       }
      }
     },
@@ -8963,23 +9947,44 @@
      "holds_from_phase": 5,
      "value": {"status": "validated", "failed_checks": []}
     },
-    "couplers": {"fixed_at_start_of_phase": 7},
+    "couplers": {
+     "holds_from_phase": 7,
+     "value": {
+      "Cs12": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.001343,
+       "arms_pf": 3.3,
+       "shunt_pf": 8200.0,
+       "before_stray_pf": 0.001327,
+       "with_stray_pf": 0.001327,
+       "worst_case_pct": 20.3162
+      },
+      "Cs23": {
+       "realization": "tee",
+       "asked": "tee",
+       "target_pf": 0.001343,
+       "arms_pf": 3.3,
+       "shunt_pf": 8200.0,
+       "before_stray_pf": 0.001327,
+       "with_stray_pf": 0.001327,
+       "worst_case_pct": 20.3162
+      }
+     }
+    },
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 7,
      "value": {
       "headline": "H1",
-      "because": {
-       "Cp1": ["fit_not_demonstrated"],
-       "Cp2": ["fit_not_demonstrated"],
-       "Cp3": ["fit_not_demonstrated"],
-       "Cs12": ["below_smallest_sourced", "tolerance_unavailable"],
-       "Cs23": ["below_smallest_sourced", "tolerance_unavailable"],
-       "Ce_in": ["below_smallest_sourced"],
-       "Ce_out": ["below_smallest_sourced"]
-      },
-      "missed": [],
+      "because": {"Ce_in": ["below_smallest_sourced"], "Ce_out": ["below_smallest_sourced"]},
+      "missed": [
+       [
+        "coupler_error",
+        ["Cs12", "Cs23"]
+       ]
+      ],
       "not_checked": ["build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
@@ -9072,13 +10077,54 @@
      }
     },
     "capacitors": {
-     "holds_from_phase": 2,
+     "holds_from_phase": 7,
      "value": {
-      "couplers_and_ends": {
-       "Cs12": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
-       "Cs23": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
-       "Ce_in": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
-       "Ce_out": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"}
+      "every_capacitor": {
+       "Cp1": {
+        "target_pf": 113.279432,
+        "parts_pf": [51.0, 62.0],
+        "tolerances_pf": [2.55, 3.1],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs12"]
+       },
+       "Cp2": {
+        "target_pf": 113.679415,
+        "parts_pf": [39.0, 75.0],
+        "tolerances_pf": [1.95, 3.75],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs12", "Cs23"]
+       },
+       "Cp3": {
+        "target_pf": 113.279432,
+        "parts_pf": [51.0, 62.0],
+        "tolerances_pf": [2.55, 3.1],
+        "basis": "sourced",
+        "tank_need_held_fixed": ["Cs23"]
+       },
+       "Cs12": {
+        "target_pf": 0.001343,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": null
+       },
+       "Cs23": {
+        "target_pf": 0.001343,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": null
+       },
+       "Ce_in": {
+        "target_pf": 0.401332,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": 0.1
+       },
+       "Ce_out": {
+        "target_pf": 0.401332,
+        "part": null,
+        "reason": "below the smallest sourced value (0.5 pF)",
+        "fallback_tolerance_pf": 0.1
+       }
       }
      }
     },
@@ -9089,10 +10135,19 @@
     "couplers": {
      "holds_from_phase": 7,
      "value": {
-      "realization": "direct",
-      "parts": {
-       "Cs12": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
-       "Cs23": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"}
+      "Cs12": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 0.001343,
+       "part": null,
+       "reason": "below the smallest sourced value (0.5 pF)"
+      },
+      "Cs23": {
+       "realization": "direct",
+       "asked": "direct",
+       "target_pf": 0.001343,
+       "part": null,
+       "reason": "below the smallest sourced value (0.5 pF)"
       }
      }
     },
@@ -9145,7 +10200,7 @@
    "id": "S1",
    "what": "W2: a capacitor T on a preset band-pass",
    "cell": "preset-2m-bp",
-   "fixed_at_start_of_phase": 7
+   "holds_from_phase": 7
   },
   {"id": "S2", "what": "W7: tapped ends build", "cell": "narrow-bp-430-440", "fixed_at_start_of_phase": 8},
   {

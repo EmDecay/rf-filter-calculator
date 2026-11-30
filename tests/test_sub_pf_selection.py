@@ -186,13 +186,11 @@ class TestFlagChoosesSubPfParts:
         assert SUB_PF_WARNING not in deck
 
     def test_bandpass_coupling_capacitors_follow_the_flag(self, monkeypatch, capsys):
-        default = cli_stdout(monkeypatch, capsys, *SUB_PF_BANDPASS, *NO_SUGGESTIONS)
-        allowed = cli_stdout(
-            monkeypatch, capsys, *SUB_PF_BANDPASS, *NO_SUGGESTIONS, SUB_PF_CLI_FLAG
-        )
-        deck = cli_stdout(
-            monkeypatch, capsys, *SUB_PF_BANDPASS, "--format", "spice", SUB_PF_CLI_FLAG
-        )
+        # Its couplers stay direct parts, so the sub-pF rule decides them (a T would not).
+        argv = (*SUB_PF_BANDPASS, "--coupler-parts", "direct")
+        default = cli_stdout(monkeypatch, capsys, *argv, *NO_SUGGESTIONS)
+        allowed = cli_stdout(monkeypatch, capsys, *argv, *NO_SUGGESTIONS, SUB_PF_CLI_FLAG)
+        deck = cli_stdout(monkeypatch, capsys, *argv, "--format", "spice", SUB_PF_CLI_FLAG)
 
         # 89.95 fF is below the smallest sourced value: no part either way.
         below = "Cs12 calculated 89.95 fF\n  Use:            none (below 0.5 pF; see warning)"

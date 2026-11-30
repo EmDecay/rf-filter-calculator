@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from filter_lib.design import inductor_option_inputs
+from filter_lib.design import coupler_option_inputs, inductor_option_inputs
 from filter_lib.design.render_options import BUILD_OPTION_LABEL
 from filter_lib.wizard.build_options import (
     BUILD_FIELDS,
@@ -29,10 +29,15 @@ from filter_lib.wizard.screens.bandpass import (
     RESONATOR_Q_NOTE,
 )
 from filter_lib.wizard.screens.output_options import (
+    BANDPASS_SECTION,
     BUILD_INDUCTOR_CHOICES,
     BUILD_INDUCTORS_HELP,
     BUILD_INDUCTORS_LABEL,
+    COUPLER_CHOICES,
+    COUPLER_PARTS_HELP,
+    COUPLER_PARTS_LABEL,
     ESERIES_CHOICES,
+    FOCUS_FLOW,
     FORMAT_CHOICES,
     INDUCTOR_CHOICES,
     INDUCTOR_DETAIL_HELP,
@@ -53,15 +58,25 @@ def _template(name: str) -> str:
     return (TEMPLATES / name).read_text(encoding="utf-8")
 
 
+# The shared modules whose constants the ``labels.<key>`` entries these tests resolve name.
+_LABEL_MODULES = (inductor_option_inputs, coupler_option_inputs)
+
+
 def _web_label(key: str):
     """``labels.<key>`` in the templates, as ``create_app`` sets it in ``app.py``.
 
     The entries these tests resolve name constants of
-    ``filter_lib.design.inductor_option_inputs``, which the wizard also imports.
+    ``filter_lib.design.inductor_option_inputs`` or ``coupler_option_inputs``, which the
+    wizard also imports.
     """
     entry = re.search(rf'^\s*"{key}": (\w+),$', (WEB / "app.py").read_text("utf-8"), re.M)
     assert entry, key
-    return getattr(inductor_option_inputs, entry.group(1))
+    (value,) = [
+        getattr(module, entry.group(1))
+        for module in _LABEL_MODULES
+        if hasattr(module, entry.group(1))
+    ]
+    return value
 
 
 def _segmented_choices(template: str, name: str) -> list[tuple[str, str]]:
@@ -90,6 +105,7 @@ def _wizard_choices(choices) -> list[tuple[str, str]]:
         ("output_options.html", "output_format", FORMAT_CHOICES),
         ("output_options.html", "eseries", ESERIES_CHOICES),
         ("output_options.html", "inductor_suggestions", INDUCTOR_CHOICES),
+        ("output_options.html", "coupler_parts", COUPLER_CHOICES),
         ("build_options.html", "build_inductors", BUILD_INDUCTOR_CHOICES),
     ],
 )
@@ -109,9 +125,10 @@ def test_output_choices_have_the_web_values_labels_and_order(template, name, wiz
             INDUCTOR_DETAIL_HELP,
         ),
         ("build_options.html", "build_inductors", BUILD_INDUCTORS_LABEL, BUILD_INDUCTORS_HELP),
+        ("output_options.html", "coupler_parts", COUPLER_PARTS_LABEL, COUPLER_PARTS_HELP),
     ],
 )
-def test_inductor_controls_have_the_web_label_and_help(template, name, label, help_text):
+def test_shared_choice_controls_have_the_web_label_and_help(template, name, label, help_text):
     text = _template(template)
     call = re.search(rf'segmented\("{name}", labels\.(\w+), ', text)
 
@@ -120,6 +137,21 @@ def test_inductor_controls_have_the_web_label_and_help(template, name, label, he
     assert _web_label(key) == label
     assert f"{{{{ labels.{key}_help }}}}" in text
     assert _web_label(f"{key}_help") == help_text
+
+
+def test_coupler_parts_follow_the_stray_field_for_bandpass_only_on_both_interfaces():
+    """The web shows the choice only on the band-pass form; the wizard only for band-pass."""
+    template = _template("output_options.html")
+    stray = template.index('text_field("stray_capacitance"')
+    guard = template.index('{% if category == "bandpass" %}')
+    control = template.index('segmented("coupler_parts"')
+
+    assert stray < guard < control < template.index("{% endif %}", control)
+    assert template.index("{% endif %}", control) < template.index('"inductor_suggestions"')
+    flow = list(FOCUS_FLOW)
+    assert flow[flow.index("#stray-capacitance") + 1] == "#coupler-parts"
+    assert flow[flow.index("#coupler-parts") + 1] == "#inductor-detail"
+    assert BANDPASS_SECTION == {"#coupler-parts"}
 
 
 def test_band_choice_has_the_web_labels():
@@ -213,6 +245,11 @@ def test_defaults_are_the_web_form_defaults(category):
     assert state.build_inductors == web["build_inductors"]
     # "Custom": no band preset.
     assert state.band is None and web["band"] == "custom"
+    # Coupler parts Auto; only the band-pass form has the choice.
+    if category == "bandpass":
+        assert state.coupler_parts == web["coupler_parts"]
+    else:
+        assert "coupler_parts" not in web
     count = web["resonators" if category == "bandpass" else "components"]
     assert str(state.order) == count
     # Build fields are pre-filled with the CLI defaults, as on the web (D10).

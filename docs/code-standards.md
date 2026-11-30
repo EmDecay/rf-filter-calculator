@@ -183,14 +183,15 @@ in `shared/capacitor_choice.py`:
 - below 1 pF, choose nothing unless `DesignRequest.allow_sub_pf` is set (CLI `--allow-sub-pf`,
   wizard/web **Allow capacitors below 1 pF**); the warning names that option.
 
-Surfaces set the series, the sub-pF switch, the grade, the tolerance override, the stray and
-the two inductor options on `DesignRequest` only; `design()` resolves one `MatchPolicy` from
-them (`design/part_resolution.py::resolve_match_policy`) and every chosen part once
-(`resolve_parts`), and stores them as `ResolvedParts` on `DesignResult.parts`. Nothing else
-builds a `MatchPolicy`, a `ResolvedParts` or a `DesignResult`
+Surfaces set the series, the sub-pF switch, the grade, the tolerance override, the stray, the
+coupler parts and the two inductor options on `DesignRequest` only; `design()` resolves one
+`MatchPolicy` from them (`design/part_resolution.py::resolve_match_policy`) and every chosen
+part once (`resolve_parts`), and stores them as `ResolvedParts` on `DesignResult.parts`. Nothing
+else builds a `MatchPolicy`, a `ResolvedParts` or a `DesignResult`
 (`tests/test_part_policy_carrier.py`), and only `design/part_resolution.py` calls a part
-selection function (`match_component`, and each inductor kind's selector such as
-`suggest_toroids`); `tests/test_part_resolution.py` enforces it. Formatters, both SPICE decks
+selection function (`match_component`, each inductor kind's selector such as
+`suggest_toroids`, and the capacitor-T search `tee_options`, `keep_candidates`,
+`select_chain`); `tests/test_part_resolution.py` enforces it. Formatters, both SPICE decks
 and the build take `parts` and read from it, so table, JSON, CSV, wizard, web UI, nominal
 realization, and SPICE agree on the selected result. A test with a hand-made result resolves
 parts with `tests/parts_helpers.py::parts_for`. Inductors remain calculated values with
@@ -304,6 +305,15 @@ the tolerance cases, so making a SPICE deck never runs them:
   reach. A fit always rests on the
   stated series inductance and is never called guaranteed; a need with an assumed input
   tolerance is conditional and names it (`tank_trimmers.*_assumption`);
+- a band-pass coupler built as a capacitor T (`ResolvedParts.couplers`) is its arms `CK<i>A`
+  (tank i to the junction) and `CK<i>B` (junction to tank i+1) and its shunt `CK<i>G` on a new
+  junction node numbered after the calculated circuit's nodes, each varying by its own
+  tolerance, plus a `fixed` junction stray `CSTRAY_CK<i>G` beside the shunt
+  (`component_realization.realize_coupler_tee`, substitution method `capacitor_tee`); the same in
+  the build and the chosen-parts deck, whose `* names:` comment maps `CK1A,CK1B,CK1G=Cs12`.
+  Tank sizing counts the T's whole diagonal term over its corners (`size_tanks(…, tees=)`), and
+  the joint search asks `TankFitModel`, built from the same branches, so a fit there is a split
+  in the sizing;
 - Q is converted to constant series resistance at a stated reference frequency;
 - a custom loss reference without an effective Q is rejected;
 - fixed tolerance cases and seeded extra random cases are not measurements, probabilities,
@@ -383,7 +393,16 @@ range), `bandpass/display.py` (`RESPONSE_CHECK_PASSED_TEXT`, `response_check_lin
 `design/part_resolution.py` (`NO_SUGGESTION_NOTE`, `SUGGESTIONS_NOT_USED_NOTE`),
 `design/inductor_option_inputs.py` (the wizard and web `INDUCTOR_DETAIL_LABEL`,
 `INDUCTOR_DETAIL_CHOICES`, `INDUCTOR_DETAIL_HELP`, `BUILD_INDUCTORS_LABEL`,
-`BUILD_INDUCTORS_CHOICES`, and their own `BUILD_INDUCTORS_HELP`), `shared/inductor_display.py`
+`BUILD_INDUCTORS_CHOICES`, and their own `BUILD_INDUCTORS_HELP`),
+`design/coupler_option_inputs.py` (`COUPLER_PARTS_LABEL`, `COUPLER_PARTS_OPTION_CHOICES`,
+`COUPLER_PARTS_HELP` for the wizard and web, `COUPLER_PARTS_CLI_HELP`,
+`COUPLER_PARTS_BANDPASS_ONLY_MESSAGE`), `shared/coupler_tee.py` (`COUPLER_PARTS_MESSAGE`),
+`bandpass/coupler_display.py` (`TEE_SECTION_NOTE`, `tee_values_text`, `tee_coupling_text`,
+`fallback_text`, `no_fit_text`, `tank_plain_note`), `shared/coupler_tee.py` (`tee_parts_text`,
+the one T text the table, CSV, build and advice share), `shared/nominal_realization.py`
+(`tank_nothing_left_warning`),
+`design/buildability_text.py` (`coupler_error_line`, `coupler_fallback_line`),
+`shared/inductor_display.py`
 (`inductor_note_line`, `SECTION_NAME`), `shared/numeric.py`
 (`require_count`, used with the count messages by all three subcommands, the web, and the
 LP/HP and bandpass calculators),

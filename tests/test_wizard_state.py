@@ -36,6 +36,7 @@ class TestFilterState:
         assert state.build_inductor_tolerance_pct == defaults.inductor_tolerance_pct is None
         assert (state.capacitor_grade, state.capacitor_tolerance_pct) == ("standard", None)
         assert (state.capacitor_tolerance_text, state.stray_capacitance_text) == ("", "")
+        assert state.coupler_parts == "auto"
         assert state.build_inductor_q is None
         assert state.build_capacitor_q is None
         assert state.build_reference_frequency_hz is None

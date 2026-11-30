@@ -14,12 +14,18 @@ from .circuit_display_names import SELF_CAPACITANCE_PREFIX, STRAY_PREFIX, displa
 from .circuit_model import CircuitElement
 from .eseries import ESeriesMatch, MatchPolicy
 from .inductor_suggestion import SUGGESTED_INDUCTOR_METHOD, InductorSuggestion
-from .resolved_parts import InductorParts
+from .resolved_parts import CouplerRealization, InductorParts
 from .tank_trimmers import TankParts
 from .tank_tuning import TrimmerPlan, plan_trimmer, trimmer_element
 
 # The JSON ``method`` of a tank built as a fixed part plus a trimmer.
 FIXED_PLUS_TRIMMER_METHOD = "fixed_plus_trimmer"
+# The JSON ``method`` of a coupler built as a capacitor T (two arms and a shunt).
+CAPACITOR_TEE_METHOD = "capacitor_tee"
+# Name suffixes of a T's parts: the arm from the lower tank, the arm to the upper tank, and
+# the shunt to ground at the junction.
+TEE_ARM_SUFFIXES = ("A", "B")
+TEE_SHUNT_SUFFIX = "G"
 
 
 def inductor_case_tolerance_pct(config: BuildConfig) -> float:
@@ -112,6 +118,65 @@ def _realize_capacitor(
         stray_capacitance_f=stray,
     )
     return physical, substitution, list(match.warnings)
+
+
+def realize_coupler_tee(
+    element: CircuitElement,
+    coupler: CouplerRealization,
+    junction: int,
+    quality_factor: float | None,
+    reference_frequency_hz: float,
+) -> tuple[list[CircuitElement], ComponentSubstitution]:
+    """Realize coupler ``element`` as its capacitor T on the new node ``junction``.
+
+    Arm ``CK<i>A`` runs from the coupler's first node to the junction, arm ``CK<i>B`` from
+    the junction to its second node, the shunt ``CK<i>G`` from the junction to ground; each
+    part varies by its own tolerance. The junction stray ``CSTRAY_CK<i>G`` sits beside the
+    shunt at the entered value in every case.
+    """
+    tee = coupler.tee
+    assert tee is not None
+    ends = (
+        (element.node1, junction, tee.arm_f, tee.arm_tolerance_fraction),
+        (junction, element.node2, tee.arm_f, tee.arm_tolerance_fraction),
+        (junction, 0, tee.shunt_f, tee.shunt_tolerance_fraction),
+    )
+    physical = [
+        _with_loss(
+            replace(
+                element,
+                name=f"{element.name}{suffix}",
+                node1=node1,
+                node2=node2,
+                value=value,
+                logical_name=element.name,
+                series_resistance_ohm=0.0,
+                quality_factor=None,
+                loss_reference_frequency_hz=None,
+                tolerance=fraction,
+            ),
+            quality_factor,
+            reference_frequency_hz,
+        )
+        for suffix, (node1, node2, value, fraction) in zip(
+            (*TEE_ARM_SUFFIXES, TEE_SHUNT_SUFFIX), ends
+        )
+    ]
+    stray = coupler.junction_stray_f
+    if stray:
+        shunt = physical[-1]
+        physical.append(stray_element(replace(shunt, logical_name=shunt.name), stray))
+    substitution = ComponentSubstitution(
+        logical_name=element.name,
+        kind="C",
+        calculated_value=element.value,
+        nominal_value=tee.coupling_f(stray),
+        physical_parts=(tee.arm_f, tee.arm_f, tee.shunt_f),
+        method=CAPACITOR_TEE_METHOD,
+        status="recommended",
+        stray_capacitance_f=stray or None,
+    )
+    return physical, substitution
 
 
 def stray_element(element: CircuitElement, value: float) -> CircuitElement:

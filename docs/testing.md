@@ -148,9 +148,19 @@ measured field of `synthesis_validation`.
   cancellation between a case's two measurements
   ([test_tank_tuning.py](../tests/test_tank_tuning.py))
 - coupling advice ([test_coupling_advice.py](../tests/test_coupling_advice.py)): the 2 m
-  band-pass's 21 nH advice and its CLI rerun as printed, the 21.06 nH estimate missing the
-  floor, when no advice applies, the no-candidate and search-budget messages, and cancellation
-  between trials
+  band-pass's 21 nH advice with direct couplers, the part its rerun builds and its CLI rerun as
+  printed, the 21.06 nH estimate missing the floor, when no advice applies (a T that fits needs
+  none; one that leaves a tank unfitted still triggers it), a trial with parts not in the
+  sourced data, the no-candidate and search-budget messages, and cancellation between trials
+- capacitor-T couplers: every candidate's worst case and tank loading, the end-tank filter and
+  the cut as the only drops, and whole chains (four couplers, 430–440 MHz, a forced T above
+  5 pF) against an independent oracle with no arm ceiling and no cut, scored at all 16 corners
+  ([test_coupler_tee.py](../tests/test_coupler_tee.py),
+  [coupler_tee_oracle.py](../tests/coupler_tee_oracle.py), which also fixes the matrix cells'
+  couplers); the joint search against whole-chain enumeration, both objective regimes, the
+  lower-position rule, unfittable tanks, the state bound and cancellation
+  ([test_coupler_chain.py](../tests/test_coupler_chain.py)); the web control against the CLI
+  ([test_web_coupler_parts_option.py](../tests/test_web_coupler_parts_option.py))
 
 ### Circuit and build analysis
 

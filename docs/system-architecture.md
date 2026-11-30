@@ -1,6 +1,6 @@
 # System Architecture
 
-**Last updated:** November 20, 2026
+**Last updated:** November 30, 2026
 **Applies to:** RF Filter Calculator 3.0.0 (unreleased)
 
 ## Overview
@@ -21,7 +21,9 @@ design(request, should_cancel)     filter_lib.design; the request is validated o
         ├─ resolve_parts ──────────── ResolvedParts on DesignResult.parts (cancellable):
         │                               capacitor choices; per inductor, each kind's
         │                               suggestions and the part the build uses;
-        │                               band-pass tanks as fixed part + trimmer
+        │                               band-pass couplers as capacitor T or direct
+        │                               part, chosen together; then the tanks as
+        │                               fixed part + trimmer
         │
         ├─ advise_coupling ────────── band-pass only, when a coupler has no part ≥ 1 pF:
         │                               reruns synthesize + resolve_parts per trial
@@ -52,14 +54,17 @@ formatter, or the build analysis directly.
 
 The request is the one carrier of everything that decides the parts: the standard capacitor
 series (`eseries`, `None` for no standard values), the sub-pF switch, the capacitor grade, the
-tolerance override, the assumed stray, the inductor suggestion detail
+tolerance override, the assumed stray, how band-pass couplers between resonators are built
+(`coupler_parts`), the inductor suggestion detail
 (`inductor_suggestions`) and build choice (`build_inductors`), the build settings
 (`realization`) and whether to run the build simulation (`run_build_analysis`). `design()`
 synthesizes, then resolves every chosen part once (`design/part_resolution.py::resolve_parts`)
 into a `ResolvedParts` (`shared/resolved_parts.py`): the `MatchPolicy`, each capacitor's
 choice, each inductor's suggestions by kind with the part the build uses, and, for a
-band-pass design with standard values, each tank's fixed-part-plus-trimmer sizing. A band-pass
-design whose coupling capacitors have no part of 1 pF or more then gets its tank-inductance
+band-pass design with standard values, how each coupler between resonators is built
+([capacitor-T couplers](#capacitor-t-couplers)) and then each tank's fixed-part-plus-trimmer
+sizing. A band-pass design whose coupling capacitors have no part of 1 pF or more available
+then gets its tank-inductance
 advice (`design/coupling_advice.py`), whose trials rerun `synthesize` and `resolve_parts`
 (never `design()`, so there is no recursion). After the optional build,
 `design/buildability.py::collect_findings` turns the parts, the calculated design's checks
@@ -103,9 +108,10 @@ The wizard and the web offer the same options with the same labels, defaults, an
 disable a control that cannot apply to the chosen output instead of ignoring it or refusing the
 submission. Which options apply is one rule,
 [`design/option_applicability.py`](../filter_lib/design/option_applicability.py):
-`inapplicable_options(OutputChoices)` returns `{option: reason}` for the eleven options
+`inapplicable_options(OutputChoices)` returns `{option: reason}` for the twelve options
 (`eseries`, `allow_sub_pf`, `capacitor_grade`, `capacitor_tolerance`, `stray_capacitance`,
-`inductor_detail`, `plot`, `raw`, `build`, `build_inductors`, `loss_q`); `OutputChoices`
+`coupler_parts`, `inductor_detail`, `plot`, `raw`, `build`, `build_inductors`, `loss_q`);
+`coupler_parts` follows the capacitor choices' rule, and only the band-pass forms offer it. `OutputChoices`
 carries the `inductor_detail`, because a forced inductor kind needs suggestions to build with.
 It restates, in the interfaces' words, exactly the combinations the CLI refuses
 (`shared/cli_output_validation.py`, `shared/cli_bandpass_output_validation.py`,
@@ -117,7 +123,7 @@ document of the same design uses. Each document follows the rules of one output 
 (`DOCUMENT_FORMATS`: design JSON and the chosen-parts SPICE deck follow JSON; CSV, the
 calculated-values deck, and response data follow CSV), plus any rules of its own: the
 calculated-values deck uses no standard capacitors, so it leaves out the E-series and the
-capacitor grade, tolerance, stray and sub-pF options (`document_reasons`,
+capacitor grade, tolerance, stray, sub-pF and coupler-parts options (`document_reasons`,
 `document_own_options`). A disabled control's visible value is
 added to each document it applies to, so Values only with E-series None downloads JSON as
 `--format json --no-match`, never with a substituted E24. The web downloads
@@ -125,8 +131,8 @@ added to each document it applies to, so Values only with E-series None download
 call it. A new option or rule belongs here, never in one interface.
 
 The build simulation's Q reference frequency label, help, and parser are shared the same way in
-`design/q_reference_frequency.py`, and the inductor controls' labels and help in
-`design/inductor_option_inputs.py`.
+`design/q_reference_frequency.py`, the inductor controls' labels and help in
+`design/inductor_option_inputs.py`, and **Coupler parts** in `design/coupler_option_inputs.py`.
 
 ## Command layer
 
@@ -248,6 +254,33 @@ physical branches, each with its own tolerance, plus a fixed `CSTRAY_<part>` cap
 each pair for the assumed stray. They read every part from `ResolvedParts`; where it holds no
 part (no eligible preferred value, or no inductor suggestion for the chosen build kind), the
 realization records an exact calculated fallback explicitly, with the reason.
+
+### Capacitor-T couplers
+
+A band-pass coupler between resonators is often below 1 pF at VHF, where no part is chosen
+automatically or none is sourced. `--coupler-parts` (`DesignRequest.coupler_parts`) builds it
+as a capacitor T of catalogued parts of 1 pF or more instead (default `auto`: below 1 pF). The
+T's Π equivalent is exact for ideal parts ([filter theory](filter-theory.md#capacitor-t-couplers-bandpass)),
+so synthesis is untouched and the choice is part resolution's alone.
+
+A T loads each tank beside it with most of an arm, so a coupler cannot be chosen alone: the
+best-scoring T may leave a tank no trimmer fit, and an interior tank carries two. So
+`part_resolution._resolve_couplers` runs before tank sizing. `shared/coupler_tee.py` lists each
+coupler's candidates with their exact worst case and loading range; `shared/coupler_chain.py`
+chooses the whole chain at once by an exact dynamic program over positions (its docstring gives
+the order and why keeping one state per option is exact), asking
+`shared/tank_trimmers.py::TankFitModel` whether each tank still fits. `TankFitModel` is built
+from the same branches and trimmer ranges as `size_tanks`, so a fit in the search is a split in
+the sizing; `size_tanks(…, tees=)` then sizes every tank with the chosen Ts' loading. The result
+is `ResolvedParts.couplers`, which the outputs and the verdict (`coupler_error`,
+`coupler_fallback`) read; `ResolvedParts.coupler_parts(name)` answers which parts a coupler
+has, whether they are catalogued, and whether its tanks fit, for the coupling advice and the
+table's no-fit note. The realization
+builds the T as `CK<i>A`, `CK<i>B` and `CK<i>G` on a new junction node with a fixed
+`CSTRAY_CK<i>G`. Because a T adds more to a tank than the calculated coupler, a tank beside one
+also gets a plain part for its net value (`ResolvedParts.tank_plain_choice`), which the
+`No trimmer:` line, the build and the verdict use for a tank without its trimmer. The end
+couplers stay direct parts.
 
 ### Inductor suggestions
 

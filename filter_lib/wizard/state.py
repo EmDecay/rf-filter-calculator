@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING, Literal
 
 from filter_lib.shared.build_types import BuildConfig
 from filter_lib.shared.cli_aliases import DEFAULT_ESERIES, DEFAULT_RIPPLE_DB
+from filter_lib.shared.coupler_tee import DEFAULT_COUPLER_PARTS
 from filter_lib.shared.eseries import DEFAULT_STRAY_CAPACITANCE_F
 from filter_lib.shared.inductor_suggestion import DEFAULT_BUILD_INDUCTORS
 
@@ -131,6 +132,9 @@ class FilterState(DesignInputsMixin):
     capacitor_tolerance_text: str = ""
     stray_capacitance_text: str = ""
     capacitor_input_error: str | None = None
+    # "Coupler parts" (CLI --coupler-parts): auto, direct, or tee. Band-pass only; a
+    # ladder design never uses it.
+    coupler_parts: str = DEFAULT_COUPLER_PARTS
     # "table", "quiet" (Values only), "json", or "csv".
     output_format: str = "table"
     # Text plot in the table (CLI --plot), off by default as in the CLI and web.

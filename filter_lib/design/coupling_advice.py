@@ -2,26 +2,28 @@
 
 A Top-C coupling capacitor scales about as ``1/L`` with the tank inductance and an end
 capacitor about as ``1/sqrt(L)``, so a lower inductance raises them all. When some coupling
-capacitor (``Cs12`` ..., ``Ce_in``, ``Ce_out``) has no standard part of 1 pF or more, the
-advice looks for the tank inductance closest to the design's that gives every one of them
-such a part.
+capacitor (``Cs12`` ..., ``Ce_in``, ``Ce_out``) has no part of 1 pF or more available (part
+availability: a coupler between resonators built as a capacitor T that keeps its tanks fitted
+counts as available; a T that does not, or a direct part below 1 pF, does not), the advice
+looks for the tank inductance closest to the design's that gives every one of them such parts.
 
-It tries only inductances that a built-in inductor suggestion supplies: the catalog values of
+It tries only inductances that a built-in inductor suggestion can supply: the catalog values of
 the chip inductors and catalog air-core coils, and the whole-turn windings of the verified
 toroid cores, below the design's inductance. It starts at the inverse-``L`` estimate and walks up while a value works, or
 down until one does, recalculating at most ``MAX_COUPLING_ADVICE_TRIALS`` designs. Each
 trial is the rerun a user makes: the value is written as the text the advice prints
 (``21nH``), read back with the CLI's parser, and recalculated through ``synthesize`` and
 ``resolve_parts`` with every other setting of the request (no advice, so no recursion).
-A trial works when every coupling capacitor gets a part of 1 pF or more and a qualifying
-suggestion supplies the value; the advice keeps that rerun's parts. The trials spend the
+A trial works when every coupling capacitor gets catalogued parts of 1 pF or more (a part
+the sourced table does not list, such as an E96 value that is not made, does not count) and
+the rerun's tank inductor has a qualifying suggestion (plan decision PD19); the advice keeps
+that rerun's parts and names the part its build uses. The trials spend the
 design's calibration budget (``shared/calibration_budget.py``): when it runs out the search
 stops there and the advice says so.
 """
 
 from __future__ import annotations
 
-import math
 from bisect import bisect_right
 from dataclasses import dataclass, field, replace
 
@@ -37,6 +39,7 @@ from ..shared.cancellation import CancellationCheck, raise_if_cancelled
 from ..shared.chip_inductor_data import catalog_parts
 from ..shared.circuit_display_names import display_component_name, format_name_list
 from ..shared.cli_argument_parsers import RESONATOR_IMPEDANCE_FLAGS, RESONATOR_INDUCTANCE_FLAGS
+from ..shared.coupler_tee import tee_parts_text
 from ..shared.eseries import ESeriesMatch
 from ..shared.formatting import format_capacitance, format_inductance
 from ..shared.inductor_suggestion import DEFAULT_INDUCTOR_DETAIL, KIND_LABELS, InductorSuggestion
@@ -48,8 +51,6 @@ from .design_request import DesignRequest
 
 # The most designs one advice recalculates (each is a full calibration).
 MAX_COUPLING_ADVICE_TRIALS = 8
-# A suggestion supplies a value when its own value matches it this closely (relative).
-_SUPPLY_TOLERANCE = 1e-9
 # The end coupling capacitors of a band-pass design (the inter-resonator ones are CK1, CK2 ...).
 _END_COUPLERS = ("CIN", "COUT")
 
@@ -76,9 +77,10 @@ ADVICE_STOPPED_AT_LIMIT = advice_stopped_at_limit()
 class AdviceTrial:
     """One recalculated design: the value tried and whether it works.
 
-    ``couplers_ok``: every coupling capacitor got a part of 1 pF or more;
-    ``supplied``: a qualifying inductor suggestion supplies the value. ``reason`` says why
-    the recalculation failed when it did.
+    ``couplers_ok``: every coupling capacitor got parts of 1 pF or more (part availability);
+    ``unsourced`` names those whose parts the sourced table does not list, so the trial does
+    not work although its couplers have parts; ``supplied``: the rerun's tank inductor has a
+    qualifying suggestion. ``reason`` says why the recalculation failed when it did.
     """
 
     inductance_h: float
@@ -88,10 +90,25 @@ class AdviceTrial:
     reason: str | None = None
     # The inductance a failed recalculation says the tank must exceed, when it names one.
     minimum_h: float | None = None
+    unsourced: tuple[str, ...] = ()
+    # The rerun's couplers between resonators and their worst case (``None``: no parts), and
+    # its response check; empty and ``None`` when the recalculation failed.
+    worst_cases: tuple[tuple[str, float | None], ...] = ()
+    response_validation_status: str | None = None
 
     @property
     def works(self) -> bool:
-        return self.couplers_ok and self.supplied
+        return self.couplers_ok and not self.unsourced and self.supplied
+
+
+@dataclass(frozen=True)
+class AdvisedCoupler:
+    """One coupling capacitor of the advised rerun: how it is built and its worst case."""
+
+    name: str
+    kind: str
+    parts_f: tuple[float, ...]
+    worst_case_pct: float | None
 
 
 @dataclass(frozen=True)
@@ -99,10 +116,11 @@ class CouplingAdvice:
     """The advice for one design (``None`` on ``DesignResult`` when it does not apply).
 
     ``short_couplers`` are the coupling capacitors (circuit names) with no part of 1 pF
-    or more. ``setting`` is the advised value as written for a rerun, ``inductance_h``
-    the value it reads as, ``part`` the suggestion that supplies it, and ``couplers``
-    the rerun's coupling-capacitor choices; all ``None`` (and ``couplers`` empty) when no
-    value works, with ``reason_none`` saying why.
+    or more available. ``setting`` is the advised value as written for a rerun,
+    ``inductance_h`` the value it reads as, ``part`` the inductor part the rerun's build uses
+    for its tanks (``None`` when it builds the calculated inductance), and ``couplers`` the
+    rerun's coupling capacitors; all ``None`` (and
+    ``couplers`` empty) when no value works, with ``reason_none`` saying why.
     """
 
     short_couplers: tuple[str, ...]
@@ -117,7 +135,7 @@ class CouplingAdvice:
     inductance_h: float | None = None
     setting: str | None = None
     part: InductorSuggestion | None = None
-    couplers: dict[str, ESeriesMatch] = field(default_factory=dict)
+    couplers: dict[str, AdvisedCoupler] = field(default_factory=dict)
     response_validation_status: str | None = None
     reason_none: str | None = None
     # The design's calibration budget ran out before the search finished, at this ceiling.
@@ -158,13 +176,26 @@ def _has_part_at_floor(match: ESeriesMatch, floor_f: float) -> bool:
     return selected is not None and min(selected) >= floor_f
 
 
+def _available(parts: ResolvedParts, name: str) -> bool:
+    """Whether coupler ``name`` has parts of 1 pF or more: a capacitor T that keeps its tanks
+    fitted, or a direct part of at least the floor."""
+    coupler = parts.coupler_parts(name)
+    if coupler.kind == "tee":
+        return coupler.fits
+    return _has_part_at_floor(parts.capacitor(name), parts.match_policy.minimum_capacitance_f)
+
+
 def short_couplers(parts: ResolvedParts) -> tuple[str, ...]:
-    """The coupling capacitors with no standard part of 1 pF or more."""
-    floor = parts.match_policy.minimum_capacitance_f
+    """The coupling capacitors with no part of 1 pF or more available (part availability)."""
+    return tuple(name for name in _coupler_names(parts) if not _available(parts, name))
+
+
+def unsourced_couplers(parts: ResolvedParts) -> tuple[str, ...]:
+    """The coupling capacitors whose parts the sourced table does not list."""
     return tuple(
         name
         for name in _coupler_names(parts)
-        if not _has_part_at_floor(parts.capacitor(name), floor)
+        if parts.coupler_parts(name).has_parts and not parts.coupler_parts(name).catalogued
     )
 
 
@@ -190,21 +221,26 @@ def _candidates(result: dict, below_h: float) -> list[float]:
     return sorted(value for value in values if value < below_h)
 
 
-def _supplied_value(suggestion: InductorSuggestion) -> float:
-    """The value a suggestion supplies: a catalog part's catalog value, a winding's
-    inductance."""
-    if suggestion.part_model is not None:
-        return suggestion.part_model.catalog_inductance_h
-    return suggestion.achieved_h
+def _build_part(parts: ResolvedParts) -> InductorSuggestion | None:
+    """The part the rerun's build uses for its tanks (``None`` when it builds the calculated
+    inductance, whether or not a suggestion qualifies)."""
+    return parts.inductor("LT1").build_pick
 
 
-def _supplier(parts: ResolvedParts, value_h: float) -> InductorSuggestion | None:
-    """The first qualifying suggestion (build order) whose own value is ``value_h``."""
-    resonator = parts.inductor("LT1")
-    for suggestion in resonator.suggestions:
-        if math.isclose(_supplied_value(suggestion), value_h, rel_tol=_SUPPLY_TOLERANCE):
-            return suggestion
-    return None
+def _qualifies(parts: ResolvedParts) -> bool:
+    """Whether some built-in inductor suggestion qualifies for the rerun's tanks."""
+    return bool(parts.inductor("LT1").suggestions)
+
+
+def _advised_couplers(parts: ResolvedParts) -> dict[str, AdvisedCoupler]:
+    """The rerun's coupling capacitors: how each is built, and its worst case."""
+    advised = {}
+    for name in _coupler_names(parts):
+        coupler = parts.coupler_parts(name)
+        realization = parts.coupler(name)
+        worst = realization.worst_case_pct if realization is not None else None
+        advised[name] = AdvisedCoupler(name, coupler.kind, coupler.parts_f, worst)
+    return advised
 
 
 @dataclass
@@ -215,7 +251,7 @@ class _Search:
     trials: list[AdviceTrial] = field(default_factory=list)
     stopped_at_limit: bool = False
     # Each working value's trial and rerun, by its index in the candidate list.
-    reruns: dict[int, tuple[AdviceTrial, dict, ResolvedParts, InductorSuggestion]] = field(
+    reruns: dict[int, tuple[AdviceTrial, dict, ResolvedParts, InductorSuggestion | None]] = field(
         default_factory=dict
     )
 
@@ -255,10 +291,19 @@ class _Search:
                 self.stopped_at_limit = True
                 return None
             couplers_ok = not short_couplers(parts)
-            supplier = _supplier(parts, read)
-            trial = AdviceTrial(read, setting, couplers_ok, supplier is not None)
-            if trial.works and supplier is not None:
-                self.reruns[index] = (trial, result, parts, supplier)
+            trial = AdviceTrial(
+                read,
+                setting,
+                couplers_ok,
+                _qualifies(parts),
+                unsourced=unsourced_couplers(parts) if couplers_ok else (),
+                worst_cases=tuple(
+                    (name, coupler.worst_case_pct) for name, coupler in parts.couplers.items()
+                ),
+                response_validation_status=result.get("response_validation_status"),
+            )
+            if trial.works:
+                self.reruns[index] = (trial, result, parts, _build_part(parts))
         self.trials.append(trial)
         return trial
 
@@ -381,7 +426,7 @@ def advise_coupling(
         inductance_h=chosen.inductance_h,
         setting=chosen.setting,
         part=supplier,
-        couplers={name: rerun_parts.capacitor(name) for name in _coupler_names(rerun_parts)},
+        couplers=_advised_couplers(rerun_parts),
         response_validation_status=rerun_result.get("response_validation_status"),
         **common,
     )
@@ -404,10 +449,18 @@ def no_value_works_reason(trials: tuple[AdviceTrial, ...]) -> str:
             "no tank inductance is advised."
         )
     tried = ", ".join(format_inductance(trial.inductance_h) for trial in trials)
+    unsourced = [trial for trial in trials if trial.couplers_ok and trial.unsourced]
+    note = ""
+    if unsourced:
+        values = ", ".join(format_inductance(trial.inductance_h) for trial in unsourced)
+        note = (
+            f" With {values} every coupling capacitor has parts of 1 pF or more, but some are "
+            "not in the sourced part data (an E96 value that is not made), so those do not count."
+        )
     return (
         f"None of the {len(trials)} tank inductances tried ({tried}) gives every coupling "
-        "capacitor a part of 1 pF or more with a built-in inductor suggestion, so no tank "
-        "inductance is advised."
+        "capacitor catalogued parts of 1 pF or more with a built-in inductor suggestion, so no "
+        f"tank inductance is advised.{note}"
     )
 
 
@@ -420,12 +473,26 @@ RERUN_STATUS_TEXT = {
 }
 
 
+def _advised_text(coupler: AdvisedCoupler) -> str:
+    """``4.70 pF`` or ``capacitor T, 4.70 pF arms, 24.00 pF to ground``, with its worst case."""
+    if coupler.kind == "tee":
+        arm, _arm, shunt = coupler.parts_f
+        text = tee_parts_text(arm, shunt)
+    else:
+        text = " || ".join(format_capacitance(value) for value in coupler.parts_f)
+    if coupler.worst_case_pct is not None:
+        text += f", worst case ±{coupler.worst_case_pct:.1f}%"
+    return text
+
+
 def advice_lines_text(advice: CouplingAdvice) -> list[str]:
     """The advice as paragraphs (the table wraps them)."""
     short = format_name_list(display_component_name(name) for name in advice.short_couplers)
-    verb = "gets" if len(advice.short_couplers) == 1 else "get"
+    one = len(advice.short_couplers) == 1
+    verb, own = ("gets", "its") if one else ("get", "their")
     opening = (
-        f"{short} {verb} no standard part of {_floor_text(advice.floor_f)} or more with "
+        f"Part availability: {short} {verb} no catalogued part of {_floor_text(advice.floor_f)} "
+        f"or more that fits beside {own} tanks, with "
         f"{format_inductance(advice.original_inductance_h)} tanks. A lower tank inductance "
         "raises every coupling capacitor."
     )
@@ -436,24 +503,23 @@ def advice_lines_text(advice: CouplingAdvice) -> list[str]:
         return [opening, advice.reason_none or "", *stopped]
     clear = f' and clear "{IMPEDANCE_FIELD_LABEL}"' if advice.clears_impedance else ""
     groups: dict[str, list[str]] = {}
-    for name, match in advice.couplers.items():
-        text = " || ".join(format_capacitance(value) for value in match.selected_components or ())
-        groups.setdefault(text, []).append(display_component_name(name))
+    for name, coupler in advice.couplers.items():
+        groups.setdefault(_advised_text(coupler), []).append(display_component_name(name))
     values = "; ".join(f"{format_name_list(names)}: {text}" for text, names in groups.items())
     part, inductance = advice.part, advice.inductance_h
-    assert part is not None and inductance is not None
-    supplier = (
-        f"{KIND_LABELS[part.kind].lower()} {part.part_name}"
-        if advice.names_part
-        else "a built-in inductor suggestion"
+    assert inductance is not None
+    builder = (
+        f"its tanks are built with {KIND_LABELS[part.kind].lower()} {part.part_name}"
+        if advice.names_part and part is not None
+        else "a built-in inductor suggestion qualifies for its tanks"
     )
     status = RERUN_STATUS_TEXT.get(advice.response_validation_status, "")
     return [
         opening,
         f'Rerun with "{FIELD_LABEL}" set to {inductance_setting(inductance, " ")}{clear} '
         f"({CLI_FLAG} {advice.setting}). Recalculated with that value, every coupling "
-        f"capacitor gets a part of {_floor_text(advice.floor_f)} or more ({values}), "
-        f"and {supplier} supplies the inductance.{status} Every capacitor of the design "
-        "changes; use the rerun's own output.",
+        f"capacitor gets catalogued parts of {_floor_text(advice.floor_f)} or more ({values}), "
+        f"and {builder}.{status} Every capacitor of the design changes; use the rerun's own "
+        "output.",
         *stopped,
     ]

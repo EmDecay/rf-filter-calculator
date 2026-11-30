@@ -21,6 +21,7 @@ from filter_lib.design.option_applicability import (
     BUILD_INDUCTORS_NEEDS_SUGGESTIONS_MESSAGE,
     CAPACITOR_GRADE,
     CAPACITOR_TOLERANCE,
+    COUPLER_PARTS,
     CSV_BUILD_INDUCTORS_MESSAGE,
     ESERIES,
     ESERIES_RAW_MESSAGE,
@@ -71,11 +72,13 @@ TABLE_ONLY = {
     TEXT_PLOT: TEXT_PLOT_NEEDS_TABLE_MESSAGE,
     INDUCTOR_DETAIL: INDUCTOR_DETAIL_NEEDS_TABLE_MESSAGE,
 }
-# The capacitor grade, tolerance and stray follow the sub-pF option's rule, in its words.
+# The capacitor grade, tolerance and stray, and the band-pass coupler parts, follow the
+# sub-pF option's rule, in its words.
 POLICY_LABELS = {
     CAPACITOR_GRADE: "Capacitor grade",
     CAPACITOR_TOLERANCE: "Capacitor tolerance",
     STRAY_CAPACITANCE: "Stray capacitance",
+    COUPLER_PARTS: "Coupler parts",
 }
 POLICY_VALUES_ONLY = {
     option: f'"{label}" has no effect with Values only, which shows only calculated values'
@@ -163,7 +166,14 @@ def test_document_reason_judges_each_document_by_its_own_format(document, expect
 def test_the_calculated_values_deck_has_its_own_rule_for_chosen_parts():
     """Exact SPICE uses no chosen part: every matching option and the build inductors are
     left out of it (the CLI refuses them with an exact deck)."""
-    assert set(MATCHING_OPTIONS) == {ESERIES, ALLOW_SUB_PF, *POLICY_LABELS}
+    assert MATCHING_OPTIONS == (
+        ESERIES,
+        ALLOW_SUB_PF,
+        CAPACITOR_GRADE,
+        CAPACITOR_TOLERANCE,
+        STRAY_CAPACITANCE,
+        COUPLER_PARTS,
+    )
     chosen_parts = frozenset({*MATCHING_OPTIONS, BUILD_INDUCTORS})
     assert document_own_options("spice-exact") == chosen_parts
     for document in ("json", "spice-nominal"):
@@ -288,6 +298,11 @@ POLICY_FLAGS = {
     "tolerance": (CAPACITOR_TOLERANCE, ("--capacitor-tolerance", "3")),
     "stray": (STRAY_CAPACITANCE, ("--stray-capacitance", "0.1pF")),
 }
+# Only the band-pass command has couplers between resonators.
+BANDPASS_POLICY_FLAGS = {
+    **POLICY_FLAGS,
+    "coupler_parts": (COUPLER_PARTS, ("--coupler-parts", "tee")),
+}
 INDUCTOR_FLAGS = {
     "best": (),
     "full": ("--inductor-suggestions", "full"),
@@ -302,10 +317,16 @@ BUILD_INDUCTORS_FLAGS = {
 }
 
 
-# Per category: the design arguments, the parser, and whether resonator Q exists.
+# Per category: the design arguments, the parser, whether resonator Q exists, and the
+# capacitor policy options.
 CATEGORIES = {
-    "lowpass": (("bw", "pi", "10MHz"), lowpass_setup, (False,)),
-    "bandpass": (("bw", "top", "-f", "14MHz", "-b", "500kHz"), bandpass_setup, (False, True)),
+    "lowpass": (("bw", "pi", "10MHz"), lowpass_setup, (False,), POLICY_FLAGS),
+    "bandpass": (
+        ("bw", "top", "-f", "14MHz", "-b", "500kHz"),
+        bandpass_setup,
+        (False, True),
+        BANDPASS_POLICY_FLAGS,
+    ),
 }
 
 
@@ -331,20 +352,21 @@ def test_the_rule_accepts_exactly_what_the_cli_accepts(capsys, category):
     inductor controls, not selections the rule refuses, as in the CLI; ``full`` and
     ``compact`` select the table-only detail. "Inductors in the build" is read only
     with the build ticked, and only a forced kind counts as selected ("Calculated
-    values" is what None means anyway). Band-pass adds resonator Q (``--qu``).
+    values" is what None means anyway). Band-pass adds resonator Q (``--qu``) and the
+    coupler parts (``--coupler-parts``).
     """
-    design_argv, _setup, loss_q_values = CATEGORIES[category]
+    design_argv, _setup, loss_q_values, policies = CATEGORIES[category]
     disagreements = []
     for fmt, series, detail, loss_q, policy, raw, plot, build in product(
         FORMAT_FLAGS,
         ESERIES_FLAGS,
         INDUCTOR_FLAGS,
         loss_q_values,
-        POLICY_FLAGS,
+        policies,
         *[(False, True)] * 3,
     ):
         for build_inductors in BUILD_INDUCTORS_FLAGS if build else ("auto",):
-            policy_option, policy_flags = POLICY_FLAGS[policy]
+            policy_option, policy_flags = policies[policy]
             argv = [*design_argv, *FORMAT_FLAGS[fmt], *ESERIES_FLAGS[series]]
             argv += [*INDUCTOR_FLAGS[detail], *(("--qu", "200") if loss_q else ()), *policy_flags]
             argv += [
@@ -401,3 +423,52 @@ def test_spice_decks_take_capacitor_options_exactly_as_the_cli_does(policy, real
 
     assert cli_accepts is (document_reason(document, option) is None)
     assert cli_accepts is (realization == "nominal-build")
+
+
+# The --coupler-parts column of the option table: each output or document, the CLI flags
+# that make it, the choices the rule judges, the document (None for the output shown),
+# and whether the option applies there.
+COUPLER_PARTS_COLUMN = {
+    "table": ((), OutputChoices(), None, True),
+    "table-no-match": (("--no-match",), OutputChoices(eseries=None), None, False),
+    "table-raw": (("--raw",), OutputChoices(raw=True), None, False),
+    "table-raw-build": (
+        ("--raw", "--sim-build"),
+        OutputChoices(raw=True, build=True),
+        None,
+        True,
+    ),
+    "design-json": (("--format", "json"), OutputChoices(), "json", True),
+    "csv": (("--format", "csv"), OutputChoices(), "csv", True),
+    "spice-calculated": (
+        ("--format", "spice", "--spice-realization", "exact"),
+        OutputChoices(),
+        "spice-exact",
+        False,
+    ),
+    "spice-chosen-parts": (
+        ("--format", "spice", "--spice-realization", "nominal-build"),
+        OutputChoices(),
+        "spice-nominal",
+        True,
+    ),
+    "response-json": (("--plot-data", "json"), OutputChoices(), "response-json", False),
+    "response-csv": (("--plot-data", "csv"), OutputChoices(), "response-csv", False),
+    "values-only": (("--quiet",), OutputChoices(output_format="quiet"), None, False),
+}
+
+
+@pytest.mark.parametrize("cell", list(COUPLER_PARTS_COLUMN))
+def test_coupler_parts_applies_exactly_where_the_option_table_says(capsys, cell):
+    flags, choices, document, applies = COUPLER_PARTS_COLUMN[cell]
+
+    reasons = (
+        inapplicable_options(choices) if document is None else document_reasons(choices, document)
+    )
+    cli_accepts = _cli_accepts(
+        "bandpass", [*CATEGORIES["bandpass"][0], *flags, "--coupler-parts", "tee"]
+    )
+    capsys.readouterr()
+
+    assert (COUPLER_PARTS not in reasons) is applies
+    assert cli_accepts is applies

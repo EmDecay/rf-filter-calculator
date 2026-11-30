@@ -26,6 +26,7 @@ ALLOWED_CALLERS = {
     "DesignResult": {"design/design_service.py"},
     "MatchPolicy": {"shared/eseries.py", "design/part_resolution.py"},
     "ResolvedParts": {"design/part_resolution.py"},
+    "CouplerRealization": {"design/part_resolution.py"},
 }
 
 

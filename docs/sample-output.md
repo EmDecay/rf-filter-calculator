@@ -214,25 +214,148 @@ Band-pass values are calibrated against a simulation of the circuit, and every r
 own response check (`response_validation_status` in JSON). The attenuation line reports the
 lossless circuit at harmonics of f₀; it is not part of the response check.
 
-## Band-Pass Coupling Advice and Tank Trimmers
+## Band-Pass Couplers, Coupling Advice and Tank Trimmers
 
-The 2 m band-pass as designed needs 0.386 pF coupling capacitors, below the 1 pF floor for a
-chosen part. After its standard values the table advises a tank inductance and sizes each tank
-as a fixed part plus a trimmer (excerpt):
+The 2 m band-pass as designed needs 0.386 pF couplers between resonators. By default
+(`--coupler-parts auto`, **Coupler parts** Auto in the wizard and web UI) each is built as a
+[capacitor T](user-guide.md#couplers-between-resonators): the diagram draws it, the standard
+values give its parts, its coupling and its worst case, and the verdict holds that worst case
+against the 10% coupler limit (excerpt):
 
 ```bash
 uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5
 ```
 
 ```text
+Verdict: Can be built with catalogued parts, but misses a limit
+  Missed limit: couplers Cs12, Cs23 may each be off by up to 14.6% (limit 10%),
+    with every part at either end of its tolerance; the bandwidth follows the
+    coupling.
+  Not checked: how much part tolerances move the band edges. Turn on "Simulate
+    the built filter" (--sim-build) to check it.
+  Assumes: the trimmers of Cp1–Cp3 have at most 10.00 nH series inductance (an
+    assumption; the maker states no bound).
+...
+Topology:
+      Ce_in     Cs12           Cs23      Ce_out     
+  IN ──┤├──┬─┤├───┬──┤├───┬─┤├───┬──┤├───┬──┤├── OUT
+           │      │       │      │       │          
+        ┌──┴──┐   │    ┌──┴──┐   │    ┌──┴──┐       
+        │     │  ─┴─   │     │  ─┴─   │     │       
+        Cp1  L1  ─┬─   Cp2  L2  ─┬─   Cp3  L3       
+        │     │   │    │     │   │    │     │       
+        └──┬──┘   │    └──┬──┘   │    └──┬──┘       
+           │      │       │      │       │          
+          GND    GND     GND    GND     GND         
+...
+A coupler between resonators below 1 pF is built as a capacitor T: two equal arms
+through a junction and a part from the junction to ground, each a catalogued part
+of 1 pF or more. Its worst case takes every part at either end of its tolerance
+and the junction stray from 0 to the assumed stray.
+
+Cp1 calculated 18.80 pF
+  Use:            6.20 pF + trimmer TF5A (see Tank Trimmers)
+  No trimmer:     4.70 pF || 4.70 pF (-1.7%)
+  Nearest single: 10.00 pF (+4.5%)
+  Note: Beside a capacitor T, a part without a trimmer is for 9.57 pF: the
+    calculated 18.80 pF less what the T adds to the tank (its part to ground).
+Cp2 calculated 21.03 pF
+  Use:            trimmer KP4HV alone (see Tank Trimmers)
+  No trimmer:     2.70 pF (+4.9%)
+  Note: Beside a capacitor T, a part without a trimmer is for 2.57 pF: the
+    calculated 21.03 pF less what the T adds to the tank (its part to ground).
+...
+Cs12 calculated 386.34 fF
+  Use:            capacitor T, 10.00 pF arms, 240.00 pF to ground; 384.62 fF
+                  before stray (-0.4%), 384.32 fF with the 0.2 pF junction stray
+                  (-0.5%); worst case ±14.6%
+...
+```
+
+Each T adds about 9.6 pF to each tank beside it, so the tanks' fixed parts shrink: Cp2, between
+two Ts, is a trimmer alone. The part without a trimmer (`No trimmer:`) is chosen for what is
+left, as the note under each tank says. JSON describes each T under `coupler_parts`
+(fragment):
+
+```bash
+uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --format json
+```
+
+```json
+{
+  "name": "Cs12",
+  "value_farads": 3.863359338999785e-13,
+  "coupler_parts": {
+    "mode": "auto",
+    "asked": "tee",
+    "used": "tee",
+    "worst_case_pct": 14.607792205004118,
+    "limit_pct": 10.0,
+    "tee": {
+      "arm": {
+        "value_farads": 1e-11,
+        "tolerance_farads": 5e-13
+      },
+      "shunt": {
+        "value_farads": 2.4e-10,
+        "tolerance_farads": 1.2e-11
+      },
+      "junction_stray_farads": 2e-13,
+      "coupling_before_stray_farads": 3.846153846153846e-13,
+      "coupling_with_stray_farads": 3.843197540353574e-13,
+      "tank_loading_farads": [
+        9.134615384615386e-12,
+        1.0096449487554906e-11
+      ]
+    },
+    "fallback_tanks": [],
+    "tee_possible": true,
+    "tanks_beside_fit": true,
+    "kept_as_asked_without_fit": false,
+    "tee_candidates_considered": 4559,
+    "tee_candidates_cut": true
+  }
+}
+```
+
+The chosen-parts SPICE deck builds each T on its own junction node (excerpt):
+
+```bash
+uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --format spice
+```
+
+```spice
+* names: CT1+CTRIM_CT1=Cp1 LT1=L1 CTRIM_CT2=Cp2 LT2=L2 CT3+CTRIM_CT3=Cp3 LT3=L3 CK1A,CK1B,CK1G=Cs12 CK2A,CK2B,CK2G=Cs23 CIN=Ce_in COUT=Ce_out
+...
+* part used: CK1 E24 capacitor T calculated=3.863359339e-13 arms=1e-11 shunt=2.4e-10 nominal=3.84319754035e-13 stray=2e-13
+* capacitor T: CK1A and CK1B are its arms through a junction node, CK1G the shunt from the junction to ground; nominal is the coupling the T gives with its junction stray
+* stray: CSTRAY_CK1G is the assumed stray at this T's junction, the same in every tolerance case
+...
+CK1A 1 6 1e-11
+CK1B 6 2 1e-11
+CK1G 6 0 2.4e-10
+CSTRAY_CK1G 6 0 2e-13
+```
+
+With direct parts the couplers get no part below 1 pF. After its standard values the table then
+advises a tank inductance, and each tank beside a coupler without a part has a conditional need
+(excerpt):
+
+```bash
+uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --coupler-parts direct
+```
+
+```text
 Coupling Advice
 ──────────────────────────────────────────────────
-Cs12, Cs23 get no standard part of 1 pF or more with 54.51 nH tanks. A lower tank
-  inductance raises every coupling capacitor.
+Part availability: Cs12, Cs23 get no catalogued part of 1 pF or more that fits beside
+  their tanks, with 54.51 nH tanks. A lower tank inductance raises every coupling
+  capacitor.
 Rerun with "Resonator inductance" set to 21 nH (--tank-inductance 21nH). Recalculated
-  with that value, every coupling capacitor gets a part of 1 pF or more (Ce_in, Ce_out:
-  4.30 pF; Cs12, Cs23: 1.00 pF), and chip inductor LQW15AN21NG80D supplies the
-  inductance. Every capacitor of the design changes; use the rerun's own output.
+  with that value, every coupling capacitor gets catalogued parts of 1 pF or more
+  (Ce_in, Ce_out: 4.30 pF; Cs12, Cs23: 1.00 pF, worst case ±25.2%), and its tanks are
+  built with air-core coil B07TFLC. Every capacitor of the design changes; use the
+  rerun's own output.
 
 Tank Trimmers
 ──────────────────────────────────────────────────
@@ -251,10 +374,11 @@ Cp1: 4.30 pF || 11.00 pF + trimmer Knowles TF5A, 0.80–4.50 pF guaranteed
 ```
 
 Each tank is sized for its default pick, here the catalog air coil 1812SMS-56NGLC, which comes
-before the chip inductors in the kind order; the advice names the chip because only
-LQW15AN21N_80D has the advised 21 nH as its catalog value. The need is conditional because
-Cs12 has no chosen part. After the advice every coupling capacitor has a part, so every tank's
-need rests on sourced tolerances, and the build tunes each trimmer (excerpt):
+before the chip inductors in the kind order. The advice names the part its rerun's build uses
+for the 21 nH tanks, the 22 nH air coil B07TFLC (±1 %), which qualifies for 21 nH and comes
+before the chip LQW15AN21NG80D. After the advice every coupling capacitor has a part, so every
+tank's need rests on sourced tolerances, and the build tunes each trimmer (excerpt; the same
+with `--coupler-parts direct`, because the rerun's couplers are not below 1 pF):
 
 ```bash
 uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --tank-inductance 21nH --sim-build
@@ -288,11 +412,9 @@ Spread after retuning the trimmers in each case:
   -3 dB bandwidth:         3.014 / 3.63 / 4.142 / 4.709 / 5.273 MHz
 ```
 
-The rerun builds its 21 nH tanks from the 22 nH air coil B07TFLC (±1 %), which qualifies for
-21 nH and comes before the chip LQW15AN21NG80D; each tank's trimmer absorbs the difference.
 Retuning brings every case's center back to 146 MHz, but not its bandwidth: the 1 pF coupling
-capacitors keep their ±0.25 pF tolerance, and retuning restores each tank's resonance, not the
-coupling between tanks.
+capacitors keep their ±0.25 pF tolerance (±25.2%, which the rerun's verdict reports against the
+coupler limit), and retuning restores each tank's resonance, not the coupling between tanks.
 
 ## Band Presets
 
@@ -394,10 +516,10 @@ missed limit, check that did not run and assumption. The table shows it right af
 passed") yet: without a build the tolerance spread is not checked, and the build simulation
 does not yet judge every build limit.
 
-A coupling capacitor below 1 pF (headline 1):
+A coupling capacitor below 1 pF, built as its direct part (headline 1):
 
 ```bash
-uv run filter-calc bp ch top --band 2m -n 3 -r 0.1
+uv run filter-calc bp ch top --band 2m -n 3 -r 0.1 --coupler-parts direct
 ```
 
 ```text
@@ -413,6 +535,26 @@ Verdict: Cannot be built with catalogued parts
     stay within their assumed tolerances (Cp1: Cs12; Cp2: Cs12, Cs23; Cp3:
     Cs23). Assumed: Cs12, Cs23 (no standard part chosen; its calculated value at
     ±0.1 pF assumed).
+```
+
+With the default `--coupler-parts auto` the same couplers are capacitor Ts, whose worst case
+misses the coupler limit (headline 3):
+
+```bash
+uv run filter-calc bp ch top --band 2m -n 3 -r 0.1
+```
+
+```text
+Verdict: Can be built with catalogued parts, but misses a limit
+  Missed limit: couplers Cs12, Cs23 may each be off by up to 13.3% (limit 10%),
+    with every part at either end of its tolerance; the bandwidth follows the
+    coupling.
+  Not checked: how much part tolerances move the band edges. Turn on "Simulate
+    the built filter" (--sim-build) to check it.
+  Assumes: the trimmers of Cp1, Cp3 have at most 10.00 nH series inductance (an
+    assumption; the maker states no bound).
+  Assumes: the trimmer of Cp2 has at most 10.34 nH series inductance (the bound
+    from its minimum SRF of 700 MHz at its maximum).
 ```
 
 Part selection turned off (headline 2):
