@@ -6,6 +6,9 @@ from typing import Any
 from .cli_aliases import SPICE_REALIZATION_CHOICES, resolve_spice_realization
 from .inductor_suggestion import BUILD_INDUCTOR_CHOICES, BUILD_INDUCTORS_FLAG, BUILD_INDUCTORS_HELP
 
+# The build simulation's flag, as other texts name it.
+SIM_BUILD_FLAG = "--sim-build"
+
 
 class _StoreSpiceRealization(Action):
     """Store the canonical ``--spice-realization`` value so an alias behaves identically."""
@@ -24,7 +27,7 @@ class _StoreSpiceRealization(Action):
 def add_build_analysis_args(parser: ArgumentParser) -> None:
     """Add build simulation and SPICE realization controls."""
     parser.add_argument(
-        "--sim-build",
+        SIM_BUILD_FLAG,
         action="store_true",
         help="Build simulation: simulate the filter with the chosen parts (standard "
         "capacitor values, suggested inductors, and each band-pass tank's fixed part plus "

@@ -654,3 +654,60 @@ def test_csv_with_resonator_q_saves_the_cli_qu_json(monkeypatch, capsys):
     assert _document(state.output_text) == _document(csv_doc)
     assert format_component_csv(state) == csv_doc
     assert format_component_json(state) == json_doc
+
+
+# --- Buildability verdict: one stored result, each document its own verdict -------------
+
+
+def _verdict_line(text: str) -> str:
+    return next(line for line in text.splitlines() if line.startswith("Verdict: "))
+
+
+def _verdict_block(text: str) -> list[str]:
+    """The table's verdict block: the headline line and its indented lines."""
+    lines = text.splitlines()
+    start = lines.index(_verdict_line(text))
+    end = lines.index("", start)
+    return lines[start:end]
+
+
+def test_one_stored_result_gives_each_saved_document_its_own_verdict(monkeypatch, capsys):
+    """The shown table and the saved CSV and JSON reuse one result without a build; each
+    carries the verdict the CLI prints for that document (the CSV with its CSV hint)."""
+    from filter_lib.design.buildability_text import HEADLINES, SOME_CHECKS_NOT_RUN
+    from filter_lib.wizard.export_formatting import format_component_csv, format_component_json
+
+    state = _saved(_ladder("lowpass", "chebyshev", "pi", eseries="E24"))
+    argv = (*_ladder_argv(state), "-e", "E24")
+
+    assert state.design_result(CSV_DOCUMENT) is state.design_outcome
+    assert state.design_result(JSON_DOCUMENT) is state.design_outcome
+    table = _cli_stdout(monkeypatch, capsys, *argv)
+    assert _document(state.output_text) == _document(table)
+    assert _verdict_line(table) == f"Verdict: {HEADLINES[SOME_CHECKS_NOT_RUN]}"
+    csv_text = _cli_stdout(monkeypatch, capsys, *argv, "--format", "csv")
+    assert format_component_csv(state) == csv_text
+    assert "CSV cannot carry the build simulation" in csv_text
+    assert format_component_json(state) == _cli_stdout(
+        monkeypatch, capsys, *argv, "--format", "json"
+    )
+
+
+@pytest.mark.parametrize("build", [False, True], ids=["no-build", "build"])
+def test_a_raw_table_gives_the_cli_raw_verdict(monkeypatch, capsys, build):
+    """Without a build a raw table reports the capacitor parts as not checked; with one it
+    keeps the build's verdict, as the CLI's --raw does. (With a build the wizard also adds
+    its note above the build block, so only the verdict block is compared there.)"""
+    from filter_lib.design.buildability_text import HEADLINES, SELECTION_OFF, SOME_CHECKS_NOT_RUN
+
+    extra = {**_BUILD_STATE, "build_inductors": "auto"} if build else {}
+    state = _ladder("lowpass", "chebyshev", "pi", eseries="E24", raw_units=True, **extra)
+    flags = _BUILD_ARGV[:-2] if build else ()
+    expected = _cli_stdout(monkeypatch, capsys, *_ladder_argv(state), "--raw", *flags)
+
+    wizard = _wizard_output(state)
+    if not build:
+        assert _document(wizard) == _document(expected)
+    assert _verdict_block(wizard) == _verdict_block(expected)
+    headline = SOME_CHECKS_NOT_RUN if build else SELECTION_OFF
+    assert _verdict_line(expected) == f"Verdict: {HEADLINES[headline]}"

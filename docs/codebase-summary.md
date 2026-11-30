@@ -53,8 +53,16 @@ filter_lib/
   band preset, one complete frequency method: with it every frequency field is `None`, and
   synthesis derives its targets without writing them back
 - `design_result.py` — `DesignResult`: the request, the result dict, the resolved `parts`
-  (`ResolvedParts`; `match_policy` is a property of it), the optional build analysis and the
-  band-pass `coupling_advice`; only `design()` builds one
+  (`ResolvedParts`; `match_policy` is a property of it), the optional build analysis, the
+  band-pass `coupling_advice` and the verdict's `findings`; only `design()` builds one
+- `buildability.py` — the buildability verdict: `collect_findings` (called by `design()` after
+  the build) reads the parts, the calculated design's checks and the build into ordered
+  `Finding`s (because, missed limit, not checked, assumes; one line per cause, its parts
+  merged); `buildability_verdict(outcome, options)` adds the document's own lines (the CSV
+  hint, a raw table without a build) and picks the headline by precedence. It never selects a
+  part, and an unknown part state raises
+- `buildability_text.py` — every headline, line and hint of the verdict (`HEADLINES`, the
+  `*_LINE` constants and `*_line` builders, `control_hint`)
 - `coupling_advice.py` — `advise_coupling`: when a band-pass coupling capacitor has no part of
   1 pF or more, the tank inductance closest to the design's that a built-in suggestion supplies
   and that gives every coupler such a part; each trial reruns `synthesize` and `resolve_parts`
@@ -77,7 +85,9 @@ filter_lib/
 - `capacitor_policy_inputs.py` — wizard and web labels, help, and field parsers for the
   capacitor grade, tolerance override, and stray
 - `render_options.py`, `render.py` — `RenderOptions` and `render_lines` for table, quiet,
-  JSON, and CSV; shared surface messages such as `BUILD_NEEDS_ESERIES_MESSAGE`
+  JSON, and CSV (each with its verdict, values only without one); shared surface messages such
+  as `BUILD_NEEDS_ESERIES_MESSAGE` and the control labels other texts name
+  (`ESERIES_OPTION_LABEL`, `RAW_UNITS_LABEL`, `BUILD_OPTION_LABEL`)
 - `export.py` — `export_spice`, `export_response_data`, and `response_series`
 - `option_applicability.py` — the one rule for which output and build options apply to a set of
   choices (`inapplicable_options`, `option_reason`, `require_applicable`) and which a
@@ -254,6 +264,9 @@ controls, with the reason, from `design/option_applicability.py`.
 - `formatting.py` — finite SI/scientific rendering
 - `strict_json.py` — non-finite-tree rejection and JSON serialization
 - `display_common.py`, `lp_hp_display.py` — common table/JSON/CSV presentation
+- `buildability_display.py` — the buildability verdict as the table block after the header
+  (`Verdict:`), the JSON `buildability` object and the three trailing CSV columns
+  (`VERDICT_CSV_HEADER`)
 - `display_helpers.py` — shared `SECTION_RULE`, E-series section heading/note, and `Use:` rows
 - `inductor_display.py` — the Inductor Suggestions table section (every kind, the error budget
   line, the reasons a kind has none), the `inductor_suggestions` JSON object, and the CSV

@@ -14,18 +14,20 @@ command that goes missing from the fixture fails the test.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
 
 from filter_lib.shared.srf_screen import DESIGN_ALLOWANCE_PCT, DRIFT_ALLOWANCE_PCT
+from tests.buildability_oracle import expected_verdict
 from tests.cli_parity_helpers import cli_stdout
 
 # A band-pass preset's values come from a calibration, so a value is compared with the
 # oracle's within this relative tolerance (both calibrations converge far tighter).
 CALIBRATED_REL = 1e-6
 
-IMPLEMENTED_THROUGH_PHASE = 5
+IMPLEMENTED_THROUGH_PHASE = 6
 LAST_PHASE = 11
 FIXTURE = Path(__file__).parent / "fixtures" / "buildable_matrix_expectations.json"
 INDUCTOR_KINDS = ("toroid", "air-coil", "chip")
@@ -294,6 +296,41 @@ def test_no_outcome_due_by_this_phase_is_still_waiting_to_be_fixed():
     assert waiting == []
 
 
+def test_every_verdict_follows_the_truth_table():
+    """Each fixed verdict is the truth table applied to the cell's other fixed outcomes.
+
+    The tanks for which no trimmer fits are the verdict's own ``tanks_without_fit`` (the one
+    fact no other field holds; the verdict checker compares it with the tank sizing). A cell
+    whose capacitors field lists only its couplers and ends has the verdict of the cell with
+    its command, until its own options arrive.
+    """
+    cells = _cells()
+    checked = 0
+    for cell in cells:
+        field = cell["expected"]["verdict"]
+        if "value" not in field or field["holds_from_phase"] > IMPLEMENTED_THROUGH_PHASE:
+            continue
+        verdict = field["value"]
+        expected = {
+            name: item["value"] for name, item in cell["expected"].items() if "value" in item
+        }
+        if "every_capacitor" not in expected["capacitors"]:
+            argv = _argv(cell, IMPLEMENTED_THROUGH_PHASE)
+            [twin] = [
+                other
+                for other in cells
+                if other is not cell
+                and _argv(other, IMPLEMENTED_THROUGH_PHASE) == argv
+                and "every_capacitor" in other["expected"]["capacitors"]["value"]
+            ]
+            assert verdict == twin["expected"]["verdict"]["value"], cell["id"]
+            continue
+        tanks = verdict.get("tanks_without_fit")
+        assert verdict == expected_verdict(expected, cell["build"], tanks), cell["id"]
+        checked += 1
+    assert checked == 86
+
+
 def _part_level(argv: list[str]) -> list[str]:
     """The cell's command without its build: parts are resolved from the design alone."""
     return [arg for arg in argv if arg != "--sim-build"]
@@ -432,11 +469,149 @@ def _check_response_check(monkeypatch, capsys, argv: list[str], expected: dict) 
     assert data["synthesis_validation"]["failed_checks"] == expected["failed_checks"]
 
 
+_FULL_RUNS: dict[tuple[str, ...], dict] = {}
+
+
+def _cell_json(monkeypatch, capsys, argv: list[str]) -> dict:
+    """The cell's design JSON as the cell runs it (with its build, if it has one)."""
+    key = tuple(argv)
+    if "--sim-build" not in key:
+        return _part_level_json(monkeypatch, capsys, argv)
+    if key not in _FULL_RUNS:
+        _FULL_RUNS[key] = json.loads(cli_stdout(monkeypatch, capsys, *key, "--format", "json"))
+    return _FULL_RUNS[key]
+
+
+def _check_build(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
+    """The build's facts the verdict reads, from its own per-case records.
+
+    Each case is judged by its response after retuning its trimmers when it has any, else by
+    its response; a split passband counts only in a measurement that converged, and only when
+    its reference peak and two of its ranges lie within the qualified frequencies (else it is
+    counted apart).
+    """
+    data = _cell_json(monkeypatch, capsys, argv)
+    cases = data["tolerance_analysis"]["cases"]
+    judged = [(case["tuning"] or case)["measurement"] for case in cases]
+    tunings = [case["tuning"] for case in cases if case["tuning"] is not None]
+    qualified = data["nominal_build"]["qualified_range_hz"]
+
+    def split(measurement: dict) -> bool:
+        return measurement["measurement_converged"] and measurement["connected_region_count"] > 1
+
+    def shown_inside(measurement: dict) -> bool:
+        if qualified is None:
+            return True
+        low, high = qualified
+        peak = measurement["reference_peak_frequency_hz"]
+        if peak is None or not low <= peak <= high:
+            return False
+        ranges = measurement["half_power_regions"]
+        inside = [
+            (item["f_low_hz"] is None or item["f_low_hz"] <= high)
+            and (item["f_high_hz"] is None or item["f_high_hz"] >= low)
+            for item in ranges
+        ]
+        return sum(inside) > 1
+
+    assert {
+        "cases": len(cases),
+        "split_passband_cases": sum(split(item) and shown_inside(item) for item in judged),
+        "nominal_split": split(judged[0]) and shown_inside(judged[0]),
+        "split_outside_qualified_range_cases": sum(
+            split(item) and not shown_inside(item) for item in judged
+        ),
+        "trimmer_out_of_range_cases": sum(
+            not tuning["all_trimmers_in_range"] for tuning in tunings
+        ),
+        "unresolved_cases": sum(not measurement["measurement_converged"] for measurement in judged),
+    } == expected
+
+
+# Each verdict line's kind and the key of the fixture's verdict value it is listed under.
+VERDICT_KEYS = {
+    "because": "because",
+    "missed_limit": "missed",
+    "not_checked": "not_checked",
+    "assumes": "assumes",
+}
+
+
+# The JSON headline code of each fixture headline (spec section 13's order).
+HEADLINE_CODES = {
+    "H1": "cannot_be_built",
+    "H2": "not_checked_selection_off",
+    "H3": "misses_a_limit",
+    "H4": "some_checks_not_run",
+    "H5": "every_check_passed",
+}
+# A build line's count of cases, and the build record's field it must state.
+CASE_COUNTS = {
+    "split_passband": "split_passband_cases",
+    "split_outside_qualified_range": "split_outside_qualified_range_cases",
+    "trimmer_out_of_range": "trimmer_out_of_range_cases",
+    "unresolved_cases": "unresolved_cases",
+}
+
+
+def _verdict_codes(verdict: dict) -> dict:
+    """A verdict object's line codes with the parts they name, in the fixture's form.
+
+    Every part a line names is kept, so a line repeated or given to the wrong part differs.
+    """
+    codes = {"because": {}, "missed": [], "not_checked": [], "assumes": {}}
+    for line in verdict["lines"]:
+        key = VERDICT_KEYS[line["kind"]]
+        if key == "because":
+            for part in line["parts"]:
+                codes["because"].setdefault(part, []).append(line["code"])
+        elif key == "assumes":
+            codes["assumes"].setdefault(line["code"], []).extend(line["parts"])
+        else:
+            assert line["parts"] == [], line
+            codes[key].append(line["code"])
+    codes["because"] = {part: sorted(found) for part, found in codes["because"].items()}
+    codes["assumes"] = {code: sorted(parts) for code, parts in sorted(codes["assumes"].items())}
+    return codes
+
+
+def _tanks_without_fit(data: dict) -> list[str]:
+    """The band-pass tanks the tank sizing found no trimmer for (not those with no part)."""
+    tanks = data["tank_trimmers"]["tanks"]
+    return [tank["name"] for tank in tanks if not tank["splits"] and tank["reason_none"] is None]
+
+
+def _check_verdict(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
+    """The headline, each line's code and parts, and each count a build line states, as the
+    cell runs (with its build, if any); the tanks without a fit against the tank sizing."""
+    data = _cell_json(monkeypatch, capsys, argv)
+    verdict = data["buildability"]
+    assert verdict["headline"] == HEADLINE_CODES[expected["headline"]]
+    assert verdict["headline_text"] == _fixture()["verdict_codes"][expected["headline"]]
+    want = {key: value for key, value in expected.items() if key != "headline"}
+    want["because"] = {part: sorted(found) for part, found in want["because"].items()}
+    got = _verdict_codes(verdict)
+    if "tanks_without_fit" in want:
+        assert _tanks_without_fit(data) == want["tanks_without_fit"]
+        got["tanks_without_fit"] = want["tanks_without_fit"]
+    assert got == want
+    if "--sim-build" in argv:
+        [cell] = [cell for cell in _cells() if _argv(cell, IMPLEMENTED_THROUGH_PHASE) == argv]
+        record = cell["expected"]["build"]["value"]
+        for line in verdict["lines"]:
+            if line["code"] in CASE_COUNTS:
+                stated = re.findall(r"\b(\d+) of the (\d+) simulated cases", line["text"])
+                count = record[CASE_COUNTS[line["code"]]]
+                assert stated == [(str(count), str(record["cases"]))], line
+
+
 CHECKERS = {
     "inductors": _check_inductors,
     "capacitors": _check_capacitors,
     "design": _check_design,
     "response_check": _check_response_check,
+    "build": _check_build,
+    "verdict": _check_verdict,
 }
 
 
@@ -492,10 +667,24 @@ def _mask_met_shape_not_confirmed(item: dict) -> None:
         assert "passband_shape" in field["value"]["failed_checks"], name
 
 
+def _split_passband_reported(item: dict) -> None:
+    """The named cell's build splits its passband, the nominal build among its cases, and its
+    verdict reports that as a missed limit (headline 3); phase 10 judges it against Z."""
+    cell = next(cell for cell in _cells() if cell["id"] == item["cell"])
+    build = cell["expected"]["build"]
+    verdict = cell["expected"]["verdict"]
+    assert build["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
+    assert verdict["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
+    assert build["value"]["split_passband_cases"] > 0 and build["value"]["nominal_split"]
+    assert verdict["value"]["headline"] == "H3"
+    assert "split_passband" in verdict["value"]["missed"]
+
+
 # Named outcomes that hold through a cell's own fields; the rest get checkers in their phases.
 NAMED_CHECKERS = {
     "F2": _every_inductor_has_a_part,
     "F3": _sub_pf_series_capacitors,
+    "F4": _split_passband_reported,
     "F5": _mask_met_shape_not_confirmed,
     "S5": _mask_met,
     "S6": _mask_met,

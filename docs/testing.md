@@ -181,6 +181,13 @@ measured field of `synthesis_validation`.
 - a representative grid that touches every CLI option for each filter kind: valid commands
   exit 0 with well-formed output, and invalid or extreme input exits 1 or 2 with a one-line
   message and no traceback ([test_cli_input_robustness.py](../tests/test_cli_input_robustness.py))
+- the buildability verdict's truth table: every headline, precedence, the per-document lines
+  (raw table, CSV hint) and an unknown part state raising
+  ([test_buildability_verdict.py](../tests/test_buildability_verdict.py)), and the wording
+  checklist of `docs/code-standards.md` over every verdict text
+  ([test_buildability_wording.py](../tests/test_buildability_wording.py)); the buildable
+  acceptance matrix asserts each cell's verdict, fixed from
+  [buildability_oracle.py](../tests/buildability_oracle.py)
 - every `uv run filter-calc` example in the README and `docs/` runs cleanly as written
   ([test_cli_documented_examples.py](../tests/test_cli_documented_examples.py)). A new or
   edited example must stay runnable; syntax templates with `<...>` or `[...]` are skipped,

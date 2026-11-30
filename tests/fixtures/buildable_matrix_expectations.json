@@ -86,8 +86,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 19,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -156,8 +175,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 13,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -271,8 +309,28 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 33,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -346,8 +404,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 19,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -416,8 +493,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 13,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -531,8 +627,31 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 29,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -600,8 +719,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 15,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -676,8 +814,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 17,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -791,8 +948,31 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 25,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -860,8 +1040,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 15,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -936,8 +1135,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 13,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -1051,8 +1269,31 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 23,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -1170,7 +1411,17 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cp2": ["no_trimmer_fit"]},
+      "missed": ["passband_shape", "ripple"],
+      "not_checked": ["build_not_run"],
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp3"]},
+      "tanks_without_fit": ["Cp2"]
+     }
+    }
    }
   },
   {
@@ -1288,7 +1539,21 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cp2": ["no_trimmer_fit"]},
+      "missed": ["passband_shape", "ripple"],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp3"]
+      },
+      "tanks_without_fit": ["Cp2"]
+     }
+    }
    }
   },
   {
@@ -1397,7 +1662,17 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H3",
+      "because": {},
+      "missed": ["ripple"],
+      "not_checked": ["build_not_run"],
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -1506,7 +1781,20 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
+      "missed": ["ripple"],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -1581,7 +1869,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -1654,7 +1951,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -1723,7 +2029,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -1802,7 +2117,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2", "L3"]}
+     }
+    }
    }
   },
   {
@@ -1877,7 +2201,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -1950,7 +2283,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L3"]}
+     }
+    }
    }
   },
   {
@@ -2019,7 +2361,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -2089,7 +2440,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2", "L3"]}
+     }
+    }
    }
   },
   {
@@ -2158,7 +2518,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -2228,7 +2597,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2", "L3"]}
+     }
+    }
    }
   },
   {
@@ -2297,7 +2675,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -2361,7 +2748,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2", "L3"]}
+     }
+    }
    }
   },
   {
@@ -2430,7 +2826,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -2494,7 +2899,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2", "L3"]}
+     }
+    }
    }
   },
   {
@@ -2557,7 +2971,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -2621,7 +3044,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L3"]}
+     }
+    }
    }
   },
   {
@@ -2684,7 +3116,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -2754,7 +3195,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L3"]}
+     }
+    }
    }
   },
   {
@@ -2817,7 +3267,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -2881,7 +3340,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2", "L3"]}
+     }
+    }
    }
   },
   {
@@ -2999,7 +3467,17 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cp2": ["no_trimmer_fit"]},
+      "missed": ["passband_shape", "ripple"],
+      "not_checked": ["build_not_run"],
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp3"]},
+      "tanks_without_fit": ["Cp2"]
+     }
+    }
    }
   },
   {
@@ -3117,7 +3595,17 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cp1": ["no_trimmer_fit"], "Cp2": ["no_trimmer_fit"], "Cp3": ["no_trimmer_fit"]},
+      "missed": ["passband_shape", "ripple"],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2", "L3"]},
+      "tanks_without_fit": ["Cp1", "Cp2", "Cp3"]
+     }
+    }
    }
   },
   {
@@ -3235,7 +3723,21 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -3353,7 +3855,21 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -3471,7 +3987,21 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -3580,7 +4110,21 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -3689,7 +4233,21 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -3798,7 +4356,21 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -3907,7 +4479,21 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -4025,7 +4611,21 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -4148,8 +4748,28 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 37,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cp2": ["no_trimmer_fit"]},
+      "missed": ["passband_shape", "ripple"],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp3"]},
+      "tanks_without_fit": ["Cp2"]
+     }
+    }
    }
   },
   {
@@ -4272,8 +4892,32 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 33,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -4396,8 +5040,32 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 29,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -4460,7 +5128,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -4529,7 +5206,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -4599,7 +5285,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -4672,7 +5367,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2", "L3"]}
+     }
+    }
    }
   },
   {
@@ -4741,7 +5445,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -4804,7 +5517,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -4874,7 +5596,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"L1": ["no_inductor"]},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -4950,7 +5681,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"toroid_winding": ["L1", "L2", "L3"]}
+     }
+    }
    }
   },
   {
@@ -5059,7 +5799,20 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -5177,7 +5930,21 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -5286,7 +6053,17 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -5404,7 +6181,21 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -5513,8 +6304,31 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 25,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -5603,7 +6417,20 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_one_pf"]},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2"],
+       "trimmer_series_inductance": ["Cp1", "Cp2"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -5832,7 +6659,29 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {
+       "Cs12": ["below_one_pf"],
+       "Cs23": ["below_smallest_sourced"],
+       "Cs34": ["below_smallest_sourced"],
+       "Cs45": ["below_smallest_sourced"],
+       "Cs56": ["below_smallest_sourced"],
+       "Cs67": ["below_smallest_sourced"],
+       "Cs78": ["below_smallest_sourced"],
+       "Cs89": ["below_one_pf"]
+      },
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3", "Cp4", "Cp5", "Cp6", "Cp7", "Cp8", "Cp9"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3", "Cp4", "Cp5", "Cp6", "Cp7", "Cp8", "Cp9"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -5876,7 +6725,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -5965,7 +6823,16 @@
       }
      }
     },
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -6084,8 +6951,31 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 31,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -6204,8 +7094,31 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 27,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -6300,8 +7213,39 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 19,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {
+       "Cp1": ["fit_not_demonstrated"],
+       "Cp2": ["fit_not_demonstrated"],
+       "Cp3": ["fit_not_demonstrated"],
+       "Cs12": ["below_smallest_sourced", "tolerance_unavailable"],
+       "Cs23": ["below_smallest_sourced", "tolerance_unavailable"],
+       "Ce_in": ["below_one_pf"],
+       "Ce_out": ["below_one_pf"]
+      },
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -6396,8 +7340,36 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 23,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {
+       "Cs12": ["below_smallest_sourced"],
+       "Cs23": ["below_smallest_sourced"],
+       "Ce_in": ["below_one_pf"],
+       "Ce_out": ["below_one_pf"]
+      },
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -6492,8 +7464,39 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 19,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {
+       "Cp1": ["fit_not_demonstrated"],
+       "Cp2": ["fit_not_demonstrated"],
+       "Cp3": ["fit_not_demonstrated"],
+       "Cs12": ["below_smallest_sourced", "tolerance_unavailable"],
+       "Cs23": ["below_smallest_sourced", "tolerance_unavailable"],
+       "Ce_in": ["below_smallest_sourced"],
+       "Ce_out": ["below_smallest_sourced"]
+      },
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -6597,8 +7600,31 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 23,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -6702,8 +7728,31 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 27,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -6759,8 +7808,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 19,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -6815,8 +7883,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 17,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {"toroid_winding": ["L1", "L2", "L3"]}
+     }
+    }
    }
   },
   {
@@ -6876,8 +7963,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 13,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -6958,8 +8064,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 25,
+      "split_passband_cases": 24,
+      "nominal_split": true,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 1
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H3",
+      "because": {},
+      "missed": ["split_passband"],
+      "not_checked": ["unresolved_cases", "build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -7039,8 +8164,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 21,
+      "split_passband_cases": 18,
+      "nominal_split": true,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H3",
+      "because": {},
+      "missed": ["split_passband"],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -7100,8 +8244,37 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 21,
+      "split_passband_cases": 18,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {
+       "C1": ["below_one_pf"],
+       "C2": ["below_smallest_sourced"],
+       "C3": ["below_smallest_sourced"],
+       "C4": ["below_smallest_sourced"],
+       "C5": ["below_one_pf"],
+       "L1": ["no_inductor"],
+       "L2": ["no_inductor"],
+       "L3": ["no_inductor"],
+       "L4": ["no_inductor"]
+      },
+      "missed": ["split_passband"],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -7205,8 +8378,31 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 29,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_one_pf"], "Cs23": ["below_one_pf"]},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -7262,8 +8458,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 15,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {"toroid_winding": ["L1", "L2"]}
+     }
+    }
    }
   },
   {
@@ -7367,8 +8582,31 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 29,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -7424,8 +8662,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 19,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -7529,8 +8786,31 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 25,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {"Cs12": ["below_smallest_sourced"], "Cs23": ["below_smallest_sourced"]},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -7586,8 +8866,27 @@
       }
      }
     },
-    "build": {"fixed_at_start_of_phase": 6},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "build": {
+     "holds_from_phase": 6,
+     "value": {
+      "cases": 19,
+      "split_passband_cases": 0,
+      "nominal_split": false,
+      "split_outside_qualified_range_cases": 0,
+      "trimmer_out_of_range_cases": 0,
+      "unresolved_cases": 0
+     }
+    },
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H4",
+      "because": {},
+      "missed": [],
+      "not_checked": ["build_limits_not_assessed"],
+      "assumes": {}
+     }
+    }
    }
   },
   {
@@ -7667,7 +8966,29 @@
     "couplers": {"fixed_at_start_of_phase": 7},
     "end_coupling": {"fixed_at_start_of_phase": 8},
     "loss": {"fixed_at_start_of_phase": 10},
-    "verdict": {"fixed_at_start_of_phase": 6}
+    "verdict": {
+     "holds_from_phase": 6,
+     "value": {
+      "headline": "H1",
+      "because": {
+       "Cp1": ["fit_not_demonstrated"],
+       "Cp2": ["fit_not_demonstrated"],
+       "Cp3": ["fit_not_demonstrated"],
+       "Cs12": ["below_smallest_sourced", "tolerance_unavailable"],
+       "Cs23": ["below_smallest_sourced", "tolerance_unavailable"],
+       "Ce_in": ["below_smallest_sourced"],
+       "Ce_out": ["below_smallest_sourced"]
+      },
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
+     }
+    }
    }
   },
   {
@@ -7798,11 +9119,22 @@
      "value": {
       "headline": "H1",
       "because": {
-       "Cs12": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
-       "Cs23": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
-       "Ce_in": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"},
-       "Ce_out": {"part": null, "reason": "below the smallest sourced value (0.5 pF)"}
-      }
+       "Cp1": ["fit_not_demonstrated"],
+       "Cp2": ["fit_not_demonstrated"],
+       "Cp3": ["fit_not_demonstrated"],
+       "Cs12": ["below_smallest_sourced", "tolerance_unavailable"],
+       "Cs23": ["below_smallest_sourced", "tolerance_unavailable"],
+       "Ce_in": ["below_smallest_sourced"],
+       "Ce_out": ["below_smallest_sourced"]
+      },
+      "missed": [],
+      "not_checked": ["build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"],
+       "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
+      "tanks_without_fit": []
      }
     }
    }
@@ -7854,8 +9186,8 @@
   {
    "id": "F4",
    "cell": "range-hp-450mhz-n9-t",
-   "diagnosis": "disconnected cases fail Z",
-   "fixed_at_start_of_phase": 6
+   "diagnosis": "disconnected cases fail Z; reported from phase 6 as a split passband in the build (a missed limit), judged against Z in phase 10",
+   "holds_from_phase": 6
   },
   {
    "id": "F5",

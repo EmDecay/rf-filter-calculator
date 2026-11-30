@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from types import ModuleType
 
+from .buildability import Verdict, buildability_verdict
 from .design_result import DesignResult
 from .render_options import RenderOptions
 
@@ -30,7 +31,7 @@ def _formatters(category: str) -> ModuleType:
     return display
 
 
-def _table_lines(outcome: DesignResult, options: RenderOptions) -> list[str]:
+def _table_lines(outcome: DesignResult, options: RenderOptions, verdict: Verdict) -> list[str]:
     if outcome.category == "bandpass":
         from ..bandpass.display import format_table_lines
 
@@ -40,6 +41,7 @@ def _table_lines(outcome: DesignResult, options: RenderOptions) -> list[str]:
             raw=options.raw,
             show_plot=options.show_plot,
             coupling_advice=outcome.coupling_advice,
+            verdict=verdict,
         )
 
     from ..shared.lp_hp_display import CAPACITOR_MATCH, LpHpRenderOptions, render_results_lines
@@ -59,6 +61,7 @@ def _table_lines(outcome: DesignResult, options: RenderOptions) -> list[str]:
             show_plot=options.show_plot,
             match=CAPACITOR_MATCH,
             trailing_blank=False,
+            verdict=verdict,
         ),
     )
 
@@ -69,13 +72,18 @@ def render_lines(outcome: DesignResult, options: RenderOptions) -> list[str]:
     Machine formats return one element without a trailing newline. Table output
     appends the realized-build block when the outcome carries one. Every format reads
     the outcome's resolved parts; how much of the inductor suggestions the table shows
-    is the request's ``inductor_suggestions``.
+    is the request's ``inductor_suggestions``. The table (after its header), JSON and CSV
+    carry the buildability verdict this document gets (``buildability_verdict``); values
+    only carries none.
     """
     build_analysis = outcome.build_analysis
     if build_analysis is not None:
         options.validate_for_build()
     display = _formatters(outcome.category)
     result = outcome.result
+    if options.output_format == "quiet":
+        return [display.format_quiet(result, options.raw)]
+    verdict = buildability_verdict(outcome, options)
 
     if options.output_format == "json":
         if outcome.category == "bandpass":
@@ -85,15 +93,18 @@ def render_lines(outcome: DesignResult, options: RenderOptions) -> list[str]:
                     outcome.parts,
                     build_analysis=build_analysis,
                     coupling_advice=outcome.coupling_advice,
+                    verdict=verdict,
                 )
             ]
-        return [display.format_json(result, outcome.parts, build_analysis=build_analysis)]
+        return [
+            display.format_json(
+                result, outcome.parts, build_analysis=build_analysis, verdict=verdict
+            )
+        ]
     if options.output_format == "csv":
-        return [display.format_csv(result, outcome.parts)]
-    if options.output_format == "quiet":
-        return [display.format_quiet(result, options.raw)]
+        return [display.format_csv(result, outcome.parts, verdict=verdict)]
 
-    lines = _table_lines(outcome, options)
+    lines = _table_lines(outcome, options, verdict)
     if options.trailing_blank:
         lines.append("")
     if build_analysis is not None:

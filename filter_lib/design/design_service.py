@@ -18,6 +18,7 @@ from ..shared.cancellation import (
 )
 from ..shared.cli_aliases import COMPONENT_COUNT_MESSAGE, DEFAULT_RIPPLE_DB
 from ..shared.numeric import require_count
+from .buildability import collect_findings
 from .coupling_advice import advise_coupling
 from .design_request import DesignRequest
 from .design_result import DesignResult
@@ -182,7 +183,8 @@ def synthesize(
 def design(request: DesignRequest, should_cancel: CancellationCheck | None = None) -> DesignResult:
     """Synthesize ``request``, resolve its parts, and run the build when asked.
 
-    The build simulation runs only when ``request.run_build_analysis`` is set. A
+    The build simulation runs only when ``request.run_build_analysis`` is set. The result
+    carries the buildability verdict's findings, collected after the build. A
     band-pass design whose coupling capacitors are too small gets its tank-inductance
     advice (``coupling_advice``). Synthesis and the advice share one calibration budget
     (``CALIBRATION_CEILING`` calibrations per design). ``should_cancel`` is polled by synthesis, part
@@ -212,4 +214,5 @@ def design(request: DesignRequest, should_cancel: CancellationCheck | None = Non
         warnings=tuple(result.get("warnings", ())),
         build_analysis=analysis,
         coupling_advice=advice,
+        findings=collect_findings(request, result, parts, analysis),
     )

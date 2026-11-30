@@ -15,6 +15,13 @@ from ..shared.eseries import SUB_PF_OPTION_LABEL
 
 OUTPUT_FORMATS = ("table", "json", "csv", "quiet")
 
+# The labels of the output controls the wizard and the web share, for every text that names
+# one (the web form spells the same labels; ``tests/test_wizard_web_alignment.py``).
+FORMAT_OPTION_LABEL = "Format"
+ESERIES_OPTION_LABEL = "Standard capacitor values"
+RAW_UNITS_LABEL = "Raw units (F, H)"
+BUILD_OPTION_LABEL = "Simulate the built filter"
+
 
 def needs_eseries_message(subject: str) -> str:
     """The one wording for "``subject`` cannot work without standard capacitor values"."""

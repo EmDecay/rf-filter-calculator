@@ -18,6 +18,13 @@ Impedance Z₀:        50 Ω
 Order:               3
 ==================================================
 
+Verdict: Buildability was not checked: part selection is turned off
+  Not checked: the inductor parts, because "Inductor suggestions (table detail)"
+    (--inductor-suggestions none) is None. Choose another detail to have them
+    chosen.
+  Not checked: how much part tolerances move the cutoff. Turn on "Simulate the
+    built filter" (--sim-build) to check it.
+
 Topology:
   IN ───┬───┤ L1 ├───┬─── OUT
         │            │       
@@ -85,6 +92,13 @@ Impedance Z₀:        50 Ω
 Order:               3
 ==================================================
 
+Verdict: Buildability was not checked: part selection is turned off
+  Not checked: the inductor parts, because "Inductor suggestions (table detail)"
+    (--inductor-suggestions none) is None. Choose another detail to have them
+    chosen.
+  Not checked: how much part tolerances move the cutoff. Turn on "Simulate the
+    built filter" (--sim-build) to check it.
+
 Topology:
   IN ───┤C1├───┬───┤C2├─── OUT
                │              
@@ -142,6 +156,17 @@ Resonators:          3
 Coupling:            Top-coupled (series capacitors)
 Response Check:      Passed (simulated circuit matches the requested response)
 ==================================================
+
+Verdict: Buildability was not checked: part selection is turned off
+  Not checked: the capacitor parts, because "Standard capacitor values" is None
+    (--no-match). Choose E12, E24 or E96 to have parts chosen.
+  Not checked: the inductor parts, because "Inductor suggestions (table detail)"
+    (--inductor-suggestions none) is None. Choose another detail to have them
+    chosen.
+  Not checked: how much part tolerances move the band edges. The build
+    simulation needs standard capacitor values: choose E12, E24 or E96 for
+    "Standard capacitor values" (not --no-match) and turn on "Simulate the built
+    filter" (--sim-build).
 
 Insertion loss at f₀ for resonator Qu (inductor and capacitor losses together):
   Qu=100:  Cohn estimate 7.04 dB, circuit simulation 6.87 dB
@@ -290,6 +315,17 @@ Impedance Z₀:        50 Ω
 Order:               5
 Mask Check:          Mask met
 ==================================================
+
+Verdict: Buildability was not checked: part selection is turned off
+  Not checked: the capacitor parts, because "Standard capacitor values" is None
+    (--no-match). Choose E12, E24 or E96 to have parts chosen.
+  Not checked: the inductor parts, because "Inductor suggestions (table detail)"
+    (--inductor-suggestions none) is None. Choose another detail to have them
+    chosen.
+  Not checked: how much part tolerances move the cutoff. The build simulation
+    needs standard capacitor values: choose E12, E24 or E96 for "Standard
+    capacitor values" (not --no-match) and turn on "Simulate the built filter"
+    (--sim-build).
 ```
 
 A band-pass preset reports the mask and the response shape separately. The 80 m design needed 5%
@@ -324,6 +360,21 @@ Shape Check:         Passband shape not confirmed: shape error 0.51 dB (limit 0.
                      0.1 dB plus 0.2 dB)
 ==================================================
 
+Verdict: Buildability was not checked: part selection is turned off
+  Missed limit: passband shape not confirmed: shape error 0.51 dB (limit
+    0.30 dB).
+  Missed limit: passband ripple not confirmed: ripple 0.46 dB (limit 0.30 dB,
+    the requested 0.1 dB plus 0.2 dB).
+  Not checked: the capacitor parts, because "Standard capacitor values" is None
+    (--no-match). Choose E12, E24 or E96 to have parts chosen.
+  Not checked: the inductor parts, because "Inductor suggestions (table detail)"
+    (--inductor-suggestions none) is None. Choose another detail to have them
+    chosen.
+  Not checked: how much part tolerances move the band edges. The build
+    simulation needs standard capacitor values: choose E12, E24 or E96 for
+    "Standard capacitor values" (not --no-match) and turn on "Simulate the built
+    filter" (--sim-build).
+
 Warnings:
   ⚠ Passband shape not confirmed: shape error 0.51 dB (limit 0.30 dB). The passband edges are
     placed to keep the band's mask inside; check the response plot before building.
@@ -333,6 +384,134 @@ Warnings:
 ```
 
 The −3 dB edges, center and bandwidth are the calculated design's half-power points.
+
+## Buildability Verdict
+
+Every table, JSON and CSV result carries a
+[buildability verdict](user-guide.md#buildability-verdict): one headline, then each cause,
+missed limit, check that did not run and assumption. The table shows it right after the header
+(excerpts below), JSON as its last key and CSV in its last three columns. No design reaches the last headline ("every check the calculator runs
+passed") yet: without a build the tolerance spread is not checked, and the build simulation
+does not yet judge every build limit.
+
+A coupling capacitor below 1 pF (headline 1):
+
+```bash
+uv run filter-calc bp ch top --band 2m -n 3 -r 0.1
+```
+
+```text
+Verdict: Cannot be built with catalogued parts
+  Because: no catalogued part for Cs12, Cs23: no part is chosen below 1 pF. Turn
+    on "Allow capacitors below 1 pF" (--allow-sub-pf) to choose from the sourced
+    0.5–0.9 pF steps.
+  Not checked: how much part tolerances move the band edges. Turn on "Simulate
+    the built filter" (--sim-build) to check it.
+  Assumes: the trimmers of Cp1–Cp3 have at most 10.00 nH series inductance (an
+    assumption; the maker states no bound).
+  Assumes: the trimmer fits of Cp1–Cp3 hold only while the parts beside them
+    stay within their assumed tolerances (Cp1: Cs12; Cp2: Cs12, Cs23; Cp3:
+    Cs23). Assumed: Cs12, Cs23 (no standard part chosen; its calculated value at
+    ±0.1 pF assumed).
+```
+
+Part selection turned off (headline 2):
+
+```bash
+uv run filter-calc lp ch pi --band 40m -n 5 -r 0.1 --no-match
+```
+
+```text
+Verdict: Buildability was not checked: part selection is turned off
+  Not checked: the capacitor parts, because "Standard capacitor values" is None
+    (--no-match). Choose E12, E24 or E96 to have parts chosen.
+  Not checked: how much part tolerances move the cutoff. The build simulation
+    needs standard capacitor values: choose E12, E24 or E96 for "Standard
+    capacitor values" (not --no-match) and turn on "Simulate the built filter"
+    (--sim-build).
+  Assumes: L1, L2 are toroid windings within ±10% of each winding's inductance;
+    RF Q, core loss and self-resonance are not checked for toroids.
+```
+
+A failed response check (headline 3):
+
+```bash
+uv run filter-calc bp ch top --band 6m -n 3 -r 0.5
+```
+
+```text
+Verdict: Can be built with catalogued parts, but misses a limit
+  Missed limit: passband ripple not confirmed: ripple 0.75 dB (limit 0.70 dB,
+    the requested 0.5 dB plus 0.2 dB).
+  Not checked: how much part tolerances move the band edges. Turn on "Simulate
+    the built filter" (--sim-build) to check it.
+  Assumes: the trimmers of Cp1, Cp3 have at most 10.55 nH series inductance (the
+    bound from its minimum SRF of 400 MHz at its maximum).
+  Assumes: the trimmer of Cp2 has at most 10.00 nH series inductance (an
+    assumption; the maker states no bound).
+```
+
+A split passband in the build simulation (headline 3):
+
+```bash
+uv run filter-calc hp ch t 450MHz -n 9 -r 3 --sim-build
+```
+
+```text
+Verdict: Can be built with catalogued parts, but misses a limit
+  Missed limit: a single passband in the build simulation: in 18 of the 21
+    simulated cases, the nominal case among them, the response rises above its
+    half-power level (3 dB below the case's reference peak) in separate
+    frequency ranges.
+  Not checked: whether part tolerances move the cutoff by more than a limit. The
+    build simulation does not assess this limit yet.
+```
+
+Every part catalogued, the build not run (headline 4):
+
+```bash
+uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1
+```
+
+```text
+Verdict: Can be built with catalogued parts; some checks did not run
+  Not checked: how much part tolerances move the cutoff. Turn on "Simulate the
+    built filter" (--sim-build) to check it.
+  Assumes: L1, L2 are toroid windings within ±10% of each winding's inductance;
+    RF Q, core loss and self-resonance are not checked for toroids.
+```
+
+JSON carries the same lines in its last key, `buildability`:
+
+```bash
+uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1 --format json
+```
+
+```json
+{
+  "buildability": {
+    "headline": "some_checks_not_run",
+    "headline_text": "Can be built with catalogued parts; some checks did not run",
+    "lines": [
+      {
+        "kind": "not_checked",
+        "code": "build_not_run",
+        "parts": [],
+        "text": "Not checked: how much part tolerances move the cutoff. Turn on \"Simulate the built filter\" (--sim-build) to check it."
+      },
+      {
+        "kind": "assumes",
+        "code": "toroid_winding",
+        "parts": [
+          "L1",
+          "L2"
+        ],
+        "text": "Assumes: L1, L2 are toroid windings within ±10% of each winding's inductance; RF Q, core loss and self-resonance are not checked for toroids."
+      }
+    ]
+  }
+}
+```
 
 ## Strict JSON
 
@@ -471,13 +650,16 @@ uv run filter-calc lp bw pi 10MHz --format csv
 ```
 
 ```csv
-Component,Value,Unit,NearestStdValue,NearestStdUnit,NearestStdErrorPct,ParallelStdValues,ParallelStdErrorPct,Eseries,RecommendedStdKind,RecommendedStdValues,RecommendedStdErrorPct,RecommendationStatus,RecommendationReason,RecommendationWarnings,RecommendationPolicy,InductorKind,InductorPart,InductorSRFBasis,InductorBudgetNominalPct,InductorBudgetTolerancePct,InductorBudgetSRFDriftLowPct,InductorBudgetSRFDriftHighPct,ToroidCore,ToroidMix,ToroidTurns,ToroidAWG,ToroidActualL_uH,ToroidErrorPct,ToroidWireLength_mm,ToroidDCR_mohm,ToroidWireDCRReactanceRatioCeiling,ToroidTempCoeff_ppm,ToroidCandidateStatus,ToroidProvenanceStatus,ToroidCoreSourceURL,ToroidFrequencySourceURL,ToroidMechanicalStatus,ToroidMechanicalSourceURL,ToroidRFQStatus,ToroidSRFStatus,ToroidPowerStatus,ToroidWarnings,ChipManufacturer,ChipTolerancePct,ChipLTest_MHz,ChipSRFMin_MHz,ChipQMin,ChipQTest_MHz,ChipAchievedL_nH,ChipAchievedLAt_MHz,ChipSelfCapacitance_fF,ChipAllowanceLow_MHz,ChipAllowanceHigh_MHz,ChipSourceURL,ChipDriftAllowancePct,ChipDesignAllowancePct,ChipModelBasis,ChipWarnings,AirCoilManufacturer,AirCoilTolerancePct,AirCoilLTest_MHz,AirCoilSRFMin_MHz,AirCoilQMin,AirCoilQTest_MHz,AirCoilAchievedL_nH,AirCoilAchievedLAt_MHz,AirCoilSelfCapacitance_fF,AirCoilAllowanceLow_MHz,AirCoilAllowanceHigh_MHz,AirCoilSourceURL,AirCoilDriftAllowancePct,AirCoilDesignAllowancePct,AirCoilModelBasis,AirCoilWarnings
-C1,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
-C2,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
-L1,1.59,µH,,,,,,,,,,,,,,toroid,T50-2,not_checked,-0.25,4.99,,,T50-2,2,18,20,1.5876,-0.25,310.8,12.15,8210,95,screened_candidate,primary_verified,https://datasheets.micrometals.com/T50-2-DataSheet.pdf,https://www.amidoncorp.com/2ipt/,manufacturer_single_layer,https://datasheets.micrometals.com/T50-2-DataSheet.pdf,not_assessed,not_assessed,not_assessed,"Not checked: RF Q, core loss, SRF, saturation, heating, power handling. Measure before use.",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+Component,Value,Unit,NearestStdValue,NearestStdUnit,NearestStdErrorPct,ParallelStdValues,ParallelStdErrorPct,Eseries,RecommendedStdKind,RecommendedStdValues,RecommendedStdErrorPct,RecommendationStatus,RecommendationReason,RecommendationWarnings,RecommendationPolicy,InductorKind,InductorPart,InductorSRFBasis,InductorBudgetNominalPct,InductorBudgetTolerancePct,InductorBudgetSRFDriftLowPct,InductorBudgetSRFDriftHighPct,ToroidCore,ToroidMix,ToroidTurns,ToroidAWG,ToroidActualL_uH,ToroidErrorPct,ToroidWireLength_mm,ToroidDCR_mohm,ToroidWireDCRReactanceRatioCeiling,ToroidTempCoeff_ppm,ToroidCandidateStatus,ToroidProvenanceStatus,ToroidCoreSourceURL,ToroidFrequencySourceURL,ToroidMechanicalStatus,ToroidMechanicalSourceURL,ToroidRFQStatus,ToroidSRFStatus,ToroidPowerStatus,ToroidWarnings,ChipManufacturer,ChipTolerancePct,ChipLTest_MHz,ChipSRFMin_MHz,ChipQMin,ChipQTest_MHz,ChipAchievedL_nH,ChipAchievedLAt_MHz,ChipSelfCapacitance_fF,ChipAllowanceLow_MHz,ChipAllowanceHigh_MHz,ChipSourceURL,ChipDriftAllowancePct,ChipDesignAllowancePct,ChipModelBasis,ChipWarnings,AirCoilManufacturer,AirCoilTolerancePct,AirCoilLTest_MHz,AirCoilSRFMin_MHz,AirCoilQMin,AirCoilQTest_MHz,AirCoilAchievedL_nH,AirCoilAchievedLAt_MHz,AirCoilSelfCapacitance_fF,AirCoilAllowanceLow_MHz,AirCoilAllowanceHigh_MHz,AirCoilSourceURL,AirCoilDriftAllowancePct,AirCoilDesignAllowancePct,AirCoilModelBasis,AirCoilWarnings,Buildability,BuildabilityDesignLines,BuildabilityPartLines
+C1,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Can be built with catalogued parts; some checks did not run,"Not checked: how much part tolerances move the cutoff. CSV cannot carry the build simulation: choose Table or JSON for ""Format"" (--format table or json) and turn on ""Simulate the built filter"" (--sim-build).",
+C2,318.31,pF,330.00,pF,3.7,47.00 pF || 270.00 pF,-0.4,E24,parallel,47.00 pF || 270.00 pF,-0.4,recommended,parallel_worst_case_materially_better,,worst-case;grade=standard;grade-tolerance=0.5-0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/10-10000pF:5%;part-tolerance=larger-of-grade-and-override;tolerance-override=none;not-sourced-tolerance=5%(assumed);not-sourced-floor=<=0.9pF:0.1pF/1-5pF:0.25pF/5.1-9.9pF:0.5pF/>=10pF:5%;stray=0.2pF(assumed);parallel-improvement>=0.5pp;minimum-cap=1pF,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Can be built with catalogued parts; some checks did not run,"Not checked: how much part tolerances move the cutoff. CSV cannot carry the build simulation: choose Table or JSON for ""Format"" (--format table or json) and turn on ""Simulate the built filter"" (--sim-build).",
+L1,1.59,µH,,,,,,,,,,,,,,toroid,T50-2,not_checked,-0.25,4.99,,,T50-2,2,18,20,1.5876,-0.25,310.8,12.15,8210,95,screened_candidate,primary_verified,https://datasheets.micrometals.com/T50-2-DataSheet.pdf,https://www.amidoncorp.com/2ipt/,manufacturer_single_layer,https://datasheets.micrometals.com/T50-2-DataSheet.pdf,not_assessed,not_assessed,not_assessed,"Not checked: RF Q, core loss, SRF, saturation, heating, power handling. Measure before use.",,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,Can be built with catalogued parts; some checks did not run,"Not checked: how much part tolerances move the cutoff. CSV cannot carry the build simulation: choose Table or JSON for ""Format"" (--format table or json) and turn on ""Simulate the built filter"" (--sim-build).","Assumes: L1 is a toroid winding within ±10% of its winding's inductance; RF Q, core loss and self-resonance are not checked for toroids."
 ```
 
 All rows have the same column count. Warning fields are CSV-quoted when necessary.
+The last three columns are the [buildability verdict](#buildability-verdict): the headline and
+the lines about the whole design on every row (here the CSV hint, since CSV cannot carry the
+build simulation), then the lines about that row's own part (here L1's toroid assumption).
 The inductor columns describe each inductor's best suggestion: its kind, part, SRF basis and
 error budget (each term in percent of the target; the drift is blank when the SRF is not
 checked), then the `Toroid*`, `Chip*` and `AirCoil*` details (blank for the other kinds); with

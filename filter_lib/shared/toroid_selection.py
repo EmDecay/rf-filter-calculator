@@ -29,6 +29,10 @@ from .toroid_core_data import (
 from .toroid_inductance import WindingSolution, compute_ideal_turns, solve_winding
 from .toroid_wire import MechanicalFit, fit_wire
 
+# The status of every toroid winding offered (JSON ``candidate_status``, the build pick's
+# ``status``): it passed the winding screen; what is not assessed is stated with it.
+SCREENED_CANDIDATE_STATUS = "screened_candidate"
+
 # Stated once per table section and once per JSON/CSV candidate.
 NOT_ASSESSED_WARNING = (
     "Not checked: RF Q, core loss, SRF, saturation, heating, power handling. Measure before use."
@@ -44,7 +48,7 @@ class ToroidRecommendation:
     mechanical: MechanicalFit
     wire_dcr_reactance_ratio_ceiling: float
     design_freq_hz: float
-    candidate_status: str = "screened_candidate"
+    candidate_status: str = SCREENED_CANDIDATE_STATUS
     frequency_status: str = "within_published_guidance"
     q_status: str = "not_assessed"
     srf_status: str = "not_assessed"

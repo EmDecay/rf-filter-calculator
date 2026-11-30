@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from ..shared.build_types import BuildAnalysisResult, BuildConfig
     from ..shared.eseries import MatchPolicy
     from ..shared.resolved_parts import ResolvedParts
+    from .buildability import Finding
     from .coupling_advice import CouplingAdvice
     from .design_request import DesignRequest
 
@@ -27,7 +28,9 @@ class DesignResult:
     build part. Every output (table, JSON, CSV, the build simulation, the chosen-parts
     SPICE deck) reads its parts from ``parts``, never from its own settings.
     ``coupling_advice`` is the band-pass tank-inductance advice when a coupling capacitor
-    has no part of 1 pF or more (``None`` otherwise).
+    has no part of 1 pF or more (``None`` otherwise). ``findings`` are the buildability
+    verdict's lines (``buildability.collect_findings``); each document picks its headline
+    from them when it is rendered (``buildability.buildability_verdict``).
     """
 
     category: str
@@ -37,6 +40,7 @@ class DesignResult:
     warnings: tuple[str, ...] = field(default_factory=tuple)
     build_analysis: BuildAnalysisResult | None = None
     coupling_advice: CouplingAdvice | None = None
+    findings: tuple[Finding, ...] = ()
 
     @property
     def match_policy(self) -> MatchPolicy:

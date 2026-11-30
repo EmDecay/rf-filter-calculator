@@ -8,6 +8,7 @@ import csv
 from io import StringIO
 
 from .band_presets import mask_check_text, preset_header_lines
+from .buildability_display import VERDICT_CSV_HEADER, verdict_csv_columns, verdict_payload
 from .display_helpers import format_component_value, split_value_unit
 from .eseries import ESeriesMatch
 from .formatting import (
@@ -191,6 +192,7 @@ def format_json_result(
     parts: ResolvedParts,
     primary_component: str = "capacitors",
     build_analysis=None,
+    verdict=None,
 ) -> str:
     """Format filter results as JSON.
 
@@ -200,6 +202,7 @@ def format_json_result(
             an E-series) and inductor suggestions (unless they are off)
         primary_component: Which component type to list first ('capacitors' or 'inductors')
         build_analysis: Optional realized-build analysis result
+        verdict: The buildability verdict (the ``buildability`` object, last)
 
     Returns:
         JSON string with filter data.
@@ -233,6 +236,9 @@ def format_json_result(
 
         output.update(build_analysis_fields(result, build_analysis))
 
+    if verdict is not None:
+        output["buildability"] = verdict_payload(verdict)
+
     return dumps_strict(output, indent=2)
 
 
@@ -240,6 +246,7 @@ def format_csv_result(
     result: dict,
     parts: ResolvedParts,
     primary_component: str = "capacitors",
+    verdict=None,
 ) -> str:
     """Format filter results as CSV.
 
@@ -249,6 +256,7 @@ def format_csv_result(
             design has an E-series, the inductor columns (each inductor's best
             suggestion) unless suggestions are off
         primary_component: Which component type to list first ('capacitors' or 'inductors')
+        verdict: The buildability verdict; its three columns come last
 
     Returns:
         CSV rows separated by LF, without a final line terminator; the CLI's
@@ -263,6 +271,8 @@ def format_csv_result(
         header.extend(ESERIES_CSV_HEADER)
     if emit_inductors:
         header.extend(CSV_INDUCTOR_HEADER)
+    if verdict is not None:
+        header.extend(VERDICT_CSV_HEADER)
     output = StringIO(newline="")
     writer = csv.writer(output, lineterminator="\n")
     writer.writerow(header)
@@ -285,6 +295,7 @@ def format_csv_result(
             row.extend(csv_match_fields(match, formatter, eseries))
             if emit_inductors:
                 row.extend(inductor_csv_columns(parts.inductor(name) if prefix == "L" else None))
+            row.extend(verdict_csv_columns(verdict, name))
             writer.writerow(row)
 
     return output.getvalue().removesuffix("\n")

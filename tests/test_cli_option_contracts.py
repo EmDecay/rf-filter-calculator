@@ -10,6 +10,7 @@ import sys
 import pytest
 
 from filter_lib.cli import bandpass_cmd, highpass_cmd, lowpass_cmd, main
+from filter_lib.shared.buildability_display import VERDICT_CSV_HEADER
 from filter_lib.shared.inductor_suggestion import FORCED_KIND_NEEDS_SUGGESTIONS_MESSAGE
 
 # Leaves inductor suggestions out of every output.
@@ -267,7 +268,13 @@ def test_oversized_values_print_scientific_base_units_instead_of_hundreds_of_dig
     separator = "," if "csv" in output_flags else " "
     assert f"3.183099e+297{separator}F" in output
     assert f"1.591549e+301{separator}H" in output
-    assert max(len(line) for line in output.splitlines()) <= 80
+    if "csv" in output_flags:
+        # Every row but the verdict's three trailing columns (its sentences) stays short.
+        rows = list(csv.reader(io.StringIO(output)))
+        assert rows[0][-3:] == VERDICT_CSV_HEADER
+        assert max(len(",".join(row[:-3])) for row in rows) <= 80
+    else:
+        assert max(len(line) for line in output.splitlines()) <= 80
 
 
 def test_infeasible_toroid_screen_does_not_abort_valid_extreme_design(monkeypatch, capsys) -> None:
