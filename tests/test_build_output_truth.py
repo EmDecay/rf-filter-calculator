@@ -47,9 +47,9 @@ def _calculated_inductor_parts(result: dict, category: str):
     "inductance_override, build_inductors, used, fallbacks",
     [
         (None, "auto", True, []),
-        # 3 nH has no acceptable integer-turn winding on the qualified cores and is below
-        # the chip catalog (10 nH to 100 nH).
-        (3e-9, "auto", False, ["L1"]),
+        # 0.5 nH has no acceptable integer-turn winding on the qualified cores and is below
+        # every catalog part (the smallest is 1.3 nH).
+        (0.5e-9, "auto", False, ["L1"]),
         (None, "calculated", False, ["L1"]),
     ],
     ids=["suggestion-used", "no-qualifying-suggestion", "suggestions-not-used"],

@@ -6,9 +6,9 @@ capacitor (``Cs12`` ..., ``Ce_in``, ``Ce_out``) has no standard part of 1 pF or 
 advice looks for the tank inductance closest to the design's that gives every one of them
 such a part.
 
-It tries only inductances that a built-in inductor suggestion supplies: the chip-inductor
-catalog values and the whole-turn windings of the verified toroid cores, below the design's
-inductance. It starts at the inverse-``L`` estimate and walks up while a value works, or
+It tries only inductances that a built-in inductor suggestion supplies: the catalog values of
+the chip inductors and catalog air-core coils, and the whole-turn windings of the verified
+toroid cores, below the design's inductance. It starts at the inverse-``L`` estimate and walks up while a value works, or
 down until one does, recalculating at most ``MAX_COUPLING_ADVICE_TRIALS`` designs. Each
 trial is the rerun a user makes: the value is written as the text the advice prints
 (``21nH``), read back with the CLI's parser, and recalculated through ``synthesize`` and
@@ -25,7 +25,7 @@ from dataclasses import dataclass, field, replace
 
 from ..bandpass.coupling_math import TankTooLowError
 from ..shared.cancellation import CancellationCheck, raise_if_cancelled
-from ..shared.chip_inductor_data import chip_parts
+from ..shared.chip_inductor_data import catalog_parts
 from ..shared.circuit_display_names import display_component_name, format_name_list
 from ..shared.cli_argument_parsers import RESONATOR_IMPEDANCE_FLAGS, RESONATOR_INDUCTANCE_FLAGS
 from ..shared.eseries import ESeriesMatch
@@ -158,7 +158,7 @@ def _estimate(result: dict, parts: ResolvedParts, names: tuple[str, ...]) -> flo
 
 def _candidates(result: dict, below_h: float) -> list[float]:
     """Inductances a built-in suggestion can supply, below ``below_h``, ascending."""
-    values = {part.inductance_h for part in chip_parts()}
+    values = {part.inductance_h for part in catalog_parts()}
     for core in iter_auto_selectable_cores_for_frequency(result["f0"]):
         # Every whole-turn winding the core's published winding table can hold.
         capacity = max((row.full_winding_turns for row in core.winding_table), default=0)
@@ -168,7 +168,8 @@ def _candidates(result: dict, below_h: float) -> list[float]:
 
 
 def _supplied_value(suggestion: InductorSuggestion) -> float:
-    """The value a suggestion supplies: a chip's catalog value, a winding's inductance."""
+    """The value a suggestion supplies: a catalog part's catalog value, a winding's
+    inductance."""
     if suggestion.part_model is not None:
         return suggestion.part_model.catalog_inductance_h
     return suggestion.achieved_h

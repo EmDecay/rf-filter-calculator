@@ -44,10 +44,11 @@ jobs:
   # supported range and the rule for moving it are in docs/code-standards.md
   # ("Supported Python versions"); tests/test_packaging.py keeps these versions, the
   # classifiers, and requires-python in agreement.
+  # The full suite takes about 24 minutes on a hosted runner, so the limit leaves room to grow.
   test:
     name: Python ${{ matrix.python-version }} (${{ matrix.role }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:

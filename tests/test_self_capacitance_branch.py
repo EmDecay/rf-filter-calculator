@@ -21,7 +21,10 @@ from filter_lib.shared.nominal_realization import SELF_CAPACITANCE_LIMITATION
 from filter_lib.shared.tolerance_screening import perturb_circuit
 
 FAST = BuildConfig(grid_points=51)
-LP_440 = DesignRequest("lowpass", "chebyshev", "pi", 440e6, 50.0, 5, ripple_db=0.1)
+# The 2508-23NGLC air coil would come first in kind order; the scenarios are the chip's.
+LP_440 = DesignRequest(
+    "lowpass", "chebyshev", "pi", 440e6, 50.0, 5, ripple_db=0.1, build_inductors="chip"
+)
 
 
 def _spice_elements(deck: str) -> list[tuple[str, int, int, float]]:
@@ -100,7 +103,7 @@ def test_the_self_capacitance_is_named_and_explained_where_it_is_used():
     assert "* part used: L1 chip inductor " in deck
     assert "self-capacitance=6.03" in deck
     assert "* self-capacitance: CSELF_L1 is this inductor's self-capacitance" in deck
-    assert "each chip inductor's self-capacitance" in deck
+    assert "the self-capacitance of each chip inductor and air-core coil" in deck
     # The names comment lists parts only, never the fixed branches.
     assert "CSELF_" not in "".join(line for line in deck.splitlines() if "* names:" in line)
 
@@ -172,7 +175,7 @@ def test_the_tolerance_corners_are_stress_cases_outside_the_guaranteed_envelope(
 
 
 def test_an_entered_q_is_said_to_apply_to_the_chip_s_inductance_alone():
-    from filter_lib.shared.nominal_realization import CHIP_Q_LIMITATION
+    from filter_lib.shared.nominal_realization import CATALOG_Q_LIMITATION
 
     outcome = design(LP_440)
     with_q = realize_nominal_build(
@@ -180,8 +183,8 @@ def test_an_entered_q_is_said_to_apply_to_the_chip_s_inductance_alone():
     )
     without_q = realize_nominal_build(outcome.result, "lowpass", FAST, parts=outcome.parts)
 
-    assert CHIP_Q_LIMITATION in with_q.limitations
-    assert CHIP_Q_LIMITATION not in without_q.limitations
+    assert CATALOG_Q_LIMITATION in with_q.limitations
+    assert CATALOG_Q_LIMITATION not in without_q.limitations
 
 
 def test_a_calculated_or_toroid_inductor_has_no_self_capacitance_branch():

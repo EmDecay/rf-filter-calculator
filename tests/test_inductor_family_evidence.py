@@ -1,10 +1,11 @@
 """The inductor-family evidence appendix, its screen results and the matrix expectations agree.
 
-``docs/component-data-sources-inductor-families.md`` records catalog rows that no output uses
-yet; ``tests/fixtures/inductor_family_screen_results.json`` records how every variant screens
-over the acceptance designs. The results are recomputed here with an independent exact screen
-(``tests/inductor_screen_oracle.py``), and the appendix tables and the expected picks of the
-acceptance matrix are checked against them, until the rows are packaged.
+``docs/component-data-sources-inductor-families.md`` records the catalog rows that the
+packaged catalog holds beside the main page's; ``tests/fixtures/inductor_family_screen_results.json``
+records how every variant screens over the acceptance designs. The results are recomputed here
+with an independent exact screen (``tests/inductor_screen_oracle.py``), and the appendix tables
+and the expected picks of the acceptance matrix are checked against them. The product's own
+screen must reproduce the same results (``tests/test_inductor_family_coverage.py``).
 """
 
 from __future__ import annotations
@@ -74,19 +75,23 @@ def _variants() -> dict[str, oracle.Variant]:
                 part, row["kind"], row["l"], row["fm"], row["srf"], value, unit
             )
     catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+    units = {"pct": "%", "nh": "nH"}
     for row in catalog["parts"]:
-        codes = catalog["families"][row["family"]]["tolerance_codes"]
+        family = catalog["families"][row["family"]]
         for letter in row["tolerance_codes"]:
             part = row["part_number"].replace("_", letter, 1)
-            variants[part] = oracle.variant(
+            code = family["tolerance_codes"][letter]
+            item = oracle.variant(
                 part,
-                "chip",
+                family["kind"],
                 row["inductance_nh"],
                 row["test_frequency_mhz"],
                 row["srf_min_mhz"],
-                codes[letter],
-                "%",
+                code["value"],
+                units[code["unit"]],
             )
+            # A packaged variant is the documented one, where the appendix documents it.
+            assert variants.setdefault(part, item) == item, part
     return variants
 
 

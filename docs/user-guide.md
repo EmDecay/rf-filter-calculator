@@ -95,7 +95,7 @@ uses the chosen parts: the standard capacitor values and the inductor suggestion
 | Option | Meaning |
 |--------|---------|
 | `--sim-build` | Simulate the ideal values and the chosen parts, at nominal values and across tolerance cases (all parts low, all high, each part low and high alone). Table or JSON output only |
-| `--inductor-tolerance PCT` (alias `--ind-tolerance`) | Tolerance of every inductor in ± percent, 0 to under 100 (default: each chip inductor's own guaranteed tolerance, and 10 for toroid windings and calculated values). Capacitors use their own tolerances; see Standard Capacitor Values |
+| `--inductor-tolerance PCT` (alias `--ind-tolerance`) | Tolerance of every inductor in ± percent, 0 to under 100 (default: each chip inductor's or air-core coil's own guaranteed tolerance, and 10 for toroid windings and calculated values). Capacitors use their own tolerances; see Standard Capacitor Values |
 | `--inductor-q Q`, `--capacitor-q Q` | Part losses (Q), 0.01 to 1e9, for `--sim-build` and the chosen-parts SPICE deck. Each Q becomes a fixed series resistance at the frequency where the Q values apply. Omit for lossless parts |
 | `--source-resistance`, `--load-resistance` | Simulation source and load resistance (1e-6 to 1e6 times `-z`). Component values are still designed for equal source and load impedance |
 | `--loss-reference-frequency` | Frequency at which the Q values apply (default: cutoff or center frequency); needs a Q option |
@@ -256,8 +256,9 @@ values, and JSON a `coupling_advice` object (`null` otherwise; CSV, values-only 
 it out). It needs standard values (an E-series).
 
 The advice names the tank inductance closest to the design's that gives every coupling capacitor
-such a part, and only a value a built-in inductor suggestion supplies: a chip-inductor catalog
-value or a whole-turn winding of a verified toroid core. It starts at the inverse-`L` estimate
+such a part, and only a value a built-in inductor suggestion supplies: the catalog value of a
+chip inductor or catalog air coil, or a whole-turn winding of a verified toroid core. The
+supplying part must be among the suggestions the rerun lists (up to three per kind). It starts at the inverse-`L` estimate
 and recalculates at most 8 designs. Each one is the rerun you would make: the value is written
 as the text it prints, read back, and recalculated with every other setting of the run. So the
 printed value is exactly the one checked:
@@ -792,17 +793,23 @@ example `uv run filter-calc lp bw pi 10MHz --plot-data json > response.json`.
 For every inductor the calculator looks for a buildable part of each kind, always in the same
 order: toroid winding, air-core coil, chip inductor. Each kind keeps its own selection rules,
 and a kind with no part for an inductor states the limit that failed. Toroid windings on HF
-cores and chip inductors are offered:
+cores, catalog air-core coils and chip inductors are offered:
 
 | Kind | Offered | Reason shown when there is no part |
 |---|---|---|
-| Toroid winding | T25-6, T50-2, and T68-2, within each core's rated frequency range ([below](#toroid-winding-suggestions)) | "No suitable toroid core in the built-in list: …" naming the limit that failed (whole-turn inductance within the A_L tolerance, or winding fit), or above every core's range "No built-in toroid core is rated for 146 MHz. VHF toroids are not offered: the core maker publishes no self-resonance or winding-capacitance data, so the inductance near the band cannot be checked." |
-| Air-core coil | No | "Air-core coils are not offered: no published self-capacitance model is validated for coils of a few spaced turns, so their self-resonance cannot be checked." |
-| Chip inductor | 259 parts from Coilcraft 0603CS and Murata LQW18AN_00, LQW18AN_80 and LQW15AN_80, 10 nH to 100 nH, each with a guaranteed tolerance, minimum SRF and minimum Q ([below](#chip-inductor-suggestions)) | "No chip inductor qualifies: …" naming the limit that failed (the ±10% allowance once tolerance and SRF drift are counted, the ±5% SRF drift, or either) and the frequencies checked |
+| Toroid winding | T25-6, T50-2, and T68-2, within each core's rated frequency range ([below](#toroid-winding-suggestions)) | "No suitable toroid core in the built-in list: …" naming the limit that failed (whole-turn inductance within the A_L tolerance, or winding fit), or outside every core's range "No built-in toroid core is rated for 146 MHz: mix 2 cores are rated from 2 MHz to 30 MHz and mix 6 cores from 10 MHz to 50 MHz.", followed above 50 MHz by "VHF toroids are not offered: the core maker publishes no self-resonance or winding-capacitance data, so the inductance near the band cannot be checked." |
+| Air-core coil | 115 catalog parts: Coilcraft Micro Spring (0906, 1606), Mini Spring (AxxT, BxxT), Low Profile Mini Spring (1508, 2508), Midi Spring (1812SMS) and Maxi Spring (132-xxSM), 1.65 nH to 538 nH, each with a guaranteed tolerance, minimum SRF and minimum Q, screened like chip inductors ([below](#chip-inductor-and-air-core-coil-suggestions)). Hand-wound coils are not offered | "No catalog air-core coil qualifies: …" naming the limit that failed, as for chip inductors. Only without any catalog coil would it read "Hand-wound air-core coils are not offered: no published self-capacitance model is validated for coils of a few spaced turns, so their self-resonance cannot be checked." |
+| Chip inductor | 753 parts from Coilcraft 0603CS and 1008CS and Murata LQW18AN_00, LQW18AN_80 and LQW15AN_80, 1.3 nH to 8.2 µH, each with a guaranteed tolerance, minimum SRF and minimum Q ([below](#chip-inductor-and-air-core-coil-suggestions)) | "No chip inductor qualifies: …" naming the limit that failed (the ±10% allowance once tolerance and SRF drift are counted, the ±5% SRF drift, or either) and the frequencies checked |
 
 [component-data-sources.md](component-data-sources.md) records the evidence behind each
 decision (its "Chip inductors", "VHF iron-powder toroids", "Air-core coils", and "Decisions"
-sections); the packaged chip catalog is its "Recommended catalog" table.
+sections); the packaged catalog is its "Recommended catalog" table and the catalog rows of
+[Inductor Family Data](component-data-sources-inductor-families.md#catalog-rows).
+
+Where a catalog air coil and a chip inductor both qualify, the air coil comes first in the
+kind order, so it is the part the build and the band-pass tank sizing use. For example the 2 m
+band-pass `bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5` builds its 54.51 nH tanks from the Midi
+Spring 1812SMS-56NGLC; `--inductor-suggestions full` lists the chip 0603CS-56NXGRW after it.
 
 ### How much is shown
 
@@ -827,23 +834,27 @@ nominal, ±4.99% tolerance, SRF drift not checked`, every term in percent of the
 part's nominal distance from the target, its ± manufacturing tolerance (for a toroid, the
 core's ±5% A_L tolerance of the achieved inductance, restated against the target), and the
 change of inductance from self-resonance, not checked for toroid windings. The terms add up
-to the part's true worst case. A chip inductor, whose SRF is checked, adds a line with the
-worst case they total and the ±10% allowance it meets. An inductor with no suggestion lists one
-reason per kind, as from `uv run filter-calc lp bw pi 146MHz -n 5 -z 300`, whose 529 nH is
-above the chip catalog:
+to the part's true worst case. A chip inductor or catalog air coil, whose SRF is checked, adds a
+line with the worst case they total and the ±10% allowance it meets. An inductor with no
+suggestion lists one reason per kind, as from `uv run filter-calc hp ch t 450MHz -n 9 -r 3 -z
+200`, whose 91.15 nH from 450 to 900 MHz no catalog part reaches:
 
 ```text
-  L1 target: 529.15 nH at 146 MHz
+  L1 target: 91.15 nH at 450 MHz
   ────────────────────────────────────────────────
   No inductor suggestion qualifies:
-  - No built-in toroid core is rated for 146 MHz. VHF toroids are not offered: the core
+  - No built-in toroid core is rated for 450 MHz: mix 2 cores are rated from 2 MHz to 30
+    MHz and mix 6 cores from 10 MHz to 50 MHz. VHF toroids are not offered: the core
     maker publishes no self-resonance or winding-capacitance data, so the inductance
     near the band cannot be checked.
-  - Air-core coils are not offered: no published self-capacitance model is validated for
-    coils of a few spaced turns, so their self-resonance cannot be checked.
-  - No chip inductor qualifies: every part in the built-in chip catalog (10.00 nH to
-    100.00 nH) misses this inductance by more than ±10% once its tolerance and SRF drift
-    are counted (checked from DC to 146 MHz).
+  - No catalog air-core coil qualifies: each part in the built-in air-core coil catalog
+    (1.65 nH to 538.00 nH) either drifts more than ±5% from its catalog value from 450
+    MHz to 900 MHz because of its self-resonance or misses this inductance by more than
+    ±10% once its tolerance and SRF drift are counted.
+  - No chip inductor qualifies: each part in the built-in chip catalog (1.30 nH to 8.20
+    µH) either drifts more than ±5% from its catalog value from 450 MHz to 900 MHz
+    because of its self-resonance or misses this inductance by more than ±10% once its
+    tolerance and SRF drift are counted.
 ```
 
 The component table's footnote reads `Inductors: no standard values; see Inductor
@@ -855,10 +866,13 @@ In JSON each inductor carries `inductor_suggestions` (absent with `none`): `best
 `rank`, or `null`) and `kinds`, one entry per kind in order with its `suggestions` and
 `reason_none`. Each suggestion gives `kind`, `rank`, `part_name`, `status`, `target_henries`,
 `achieved_henries`, `tolerance_pct`, `srf_basis` (`not_checked` for toroids,
-`guaranteed_minimum` for chip inductors), `srf_accuracy`, `error_budget` (with `worst_case_pct`
-when the SRF is checked), `allowance_range_hz` (the frequencies where a chip inductor stays
-within its allowances; `null` for toroids), `source`, the kind's own `build` details, and
-`warnings`.
+`guaranteed_minimum` for chip inductors and catalog air coils), `srf_accuracy`, `error_budget`
+(with `worst_case_pct` when the SRF is checked), `allowance_range_hz` (the frequencies where a
+catalog part stays within its allowances; `null` for toroids), `source`, the kind's own `build`
+details, and `warnings`. A catalog part's `build` gives `tolerance_pct` (percent of the
+catalog value) beside the maker's code: `tolerance_code`, `tolerance_value` and
+`tolerance_unit` (`%` or `nH`). In CSV a chip inductor fills the `Chip…` columns and a catalog
+air coil the matching `AirCoil…` columns, after them.
 
 ### Inductors in the build
 
@@ -942,12 +956,20 @@ filter and consult the manufacturer data before applying power; see the
 [caveats](caveats-and-known-issues.md#toroid-winding-suggestions).
 
 
-### Chip inductor suggestions
+### Chip inductor and air-core coil suggestions
 
-A chip inductor is suggested only from the sourced catalog: Coilcraft 0603CS and Murata
-LQW18AN_00, LQW18AN_80 and LQW15AN_80 wirewound parts from 10 nH to 100 nH, each with its
-guaranteed inductance tolerance (2%, 3% or 5%), minimum self-resonant frequency (SRF) and
-minimum Q, as listed in [component-data-sources.md](component-data-sources.md#recommended-catalog).
+A chip inductor or air-core coil is suggested only from the sourced catalog: Coilcraft 0603CS
+and 1008CS and Murata LQW18AN_00, LQW18AN_80 and LQW15AN_80 wirewound chips from 1.3 nH to
+8.2 µH, and Coilcraft Micro, Mini, Low Profile Mini, Midi and Maxi Spring air-core coils from
+1.65 nH to 538 nH, each with its guaranteed inductance tolerance, minimum self-resonant
+frequency (SRF) and minimum Q, as listed in
+[component-data-sources.md](component-data-sources.md#recommended-catalog) and
+[its appendix](component-data-sources-inductor-families.md#catalog-rows). A tolerance is a
+percentage (±1% to ±10%) or, for Murata's smallest chips, an absolute deviation (±0.1 nH,
+±0.2 nH or ±0.5 nH): the output shows the maker's code (`5.00 nH ±0.1 nH at 100 MHz`) and the
+screen compares that exact deviation, while the error budget, the JSON `tolerance_pct` and the
+CSV columns give it in percent of the catalog value (±0.1 nH on 5 nH is 2%). Air coils share
+the chip screen, ranking, model and caveats, under their own heading.
 Each part is modelled as `L0` in parallel with a self-capacitance `C_self`, where
 `L0 = L_m (1 − (f_m/SRF)²)` from its catalog value `L_m` at its test frequency `f_m`, and
 `C_self = 1/((2π·SRF)²·L0)` from the minimum SRF (an upper bound at the catalog inductance,
@@ -1006,11 +1028,12 @@ everywhere in it. `compact` prints `1. Chip LQW15AN75NG80D (Murata)   75.15 nH a
 SRF min 2.4 GHz`.
 
 **In the build.** The build simulation and the chosen-parts SPICE deck model each chip inductor
-as `L0` with a fixed capacitor `CSELF_<inductor>` across it (`L1 self-capacitance` in readable
+and catalog air coil as `L0` with a fixed capacitor `CSELF_<inductor>` across it (`L1 self-capacitance` in readable
 text), which together give the catalog value at the test frequency; the `Parts used:` line
 reads `L1: 75.00 nH, chip inductor LQW15AN75NG80D, plus 58.74 fF self-capacitance`. Without an
-entered inductor tolerance each chip inductor's tolerance cases use its own guaranteed
-tolerance (`Tolerance cases: …, each chip inductor at its own tolerance (±2%).`); toroid
+entered inductor tolerance the tolerance cases of each chip inductor and air coil use its own
+guaranteed tolerance (`Tolerance cases: …, each chip inductor and air-core coil at its own
+tolerance (±2%).`); toroid
 windings and calculated values keep ±10%. The self-capacitance stays fixed while a case moves
 the inductance, so a case can fall slightly outside the part's guaranteed range: the cases are
 stress cases of the model, not qualified values. Capacitor ESL, package and trace parasitics,
@@ -1019,10 +1042,10 @@ applied to the chip's inductance alone, so with its self-capacitance across it t
 terminals is a little lower, more so near its SRF (the model limits say so), and the qualified
 range says it is the lossless part model's.
 
-**Qualified range.** The build states the frequencies where every chip inductor it uses stays
-within its allowances: `Qualified range: DC to 532.7 MHz, where every chip inductor stays
-within its allowances; results outside it are predicted with the parasitic model, not
-qualified.` Every frequency a chosen-parts result reports is checked against it: a cutoff or
+**Qualified range.** The build states the frequencies where every chip inductor and air coil
+it uses stays within its allowances: `Qualified range: DC to 532.7 MHz, where every chip
+inductor and air-core coil stays within its allowances; results outside it are predicted with
+the parasitic model, not qualified.` Every frequency a chosen-parts result reports is checked against it: a cutoff or
 edge (and a band-pass center and bandwidth taken from it), the peak the −3 dB points are
 measured from, the frequency of the peak gain, and any separate range above −3 dB. Any of them
 outside the range is labelled (`-3 dB cutoff predicted with the parasitic model, not
@@ -1034,8 +1057,9 @@ lossless parts), and the response data are never labelled. A high-pass build's p
 upper edge, so it ends at the top of the qualified range (never below twice the cutoff), and
 its peak and half-power threshold are taken only inside that range: `Passband = from the
 requested cutoff up to 900 MHz, including both; a high-pass build takes its peak and half-power
-threshold only where its chip inductors are qualified.` (`uv run filter-calc hp bw pi 125MHz -n
-3 -z 19.8 --sim-build`). A cutoff crossing below the range is still reported, labelled. A build
+threshold only where its chip inductors and air-core coils are qualified.` (`uv run filter-calc
+hp bw pi 125MHz -n 3 -z 19.8 --sim-build --build-inductors chip`; with `auto` the 2508-27NGLC
+air coil is built instead, qualified to 313.9 MHz). A cutoff crossing below the range is still reported, labelled. A build
 whose inductors are toroid windings or calculated values has no qualified range, and its figures
 use the whole sweep as before.
 ## Migrating from 2.x

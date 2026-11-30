@@ -53,15 +53,17 @@ SRF_MODEL = "model"  # a published model, with its stated accuracy
 SRF_NOT_CHECKED = "not_checked"  # legacy HF toroid windings only
 SRF_BASES = (SRF_GUARANTEED_MINIMUM, SRF_MODEL, SRF_NOT_CHECKED)
 
-# Why a kind is never offered, worded in docs/component-data-sources.md. Every reason a
-# kind has no part names the kind, so a list of reasons reads without labels.
+# Why a kind (or part of one) is never offered, worded in docs/component-data-sources.md.
+# Every reason a kind has no part names the kind, so a list of reasons reads without
+# labels. Catalog air-core coils are offered (``chip_selection``); hand-wound ones are not,
+# and the air-coil kind gives that reason only when no catalog air coil is packaged.
 VHF_TOROID_EXCLUSION = (
     "VHF toroids are not offered: the core maker publishes no self-resonance or "
     "winding-capacitance data, so the inductance near the band cannot be checked."
 )
 AIR_COIL_EXCLUSION = (
-    "Air-core coils are not offered: no published self-capacitance model is validated for "
-    "coils of a few spaced turns, so their self-resonance cannot be checked."
+    "Hand-wound air-core coils are not offered: no published self-capacitance model is "
+    "validated for coils of a few spaced turns, so their self-resonance cannot be checked."
 )
 
 # CLI spellings and help; the wizard and web word their controls from
@@ -193,15 +195,16 @@ class InductorSuggestion:
     """One buildable part for one inductor (see the module docstring).
 
     ``build`` holds the kind's own build details (for a toroid, the screened
-    ``ToroidRecommendation``; for a chip, its ``ChipSuggestion``); ``part_name`` names
+    ``ToroidRecommendation``; for a chip inductor or a catalog air-core coil, its
+    ``CatalogSuggestion``); ``part_name`` names
     the part in one word (a core name or a part number); ``status`` is the kind's
     candidate status.
 
     A part whose SRF is checked also gives the model the build simulates
     (``part_model``: its inductance with a fixed self-capacitance in parallel) and
     ``allowance_range_hz``, every frequency at which it stays within its SRF drift and
-    design allowances; the build reports results outside the range as predicted, not
-    qualified. Both are ``None`` when the SRF is not checked.
+    design allowances (a single frequency when the part is exactly at a limit there); the
+    build reports results outside the range as predicted, not qualified. Both are ``None`` when the SRF is not checked.
     """
 
     kind: str
@@ -258,7 +261,7 @@ class InductorSuggestion:
             not isinstance(allowance, tuple)
             or len(allowance) != 2
             or not all(is_finite_real(value) for value in allowance)
-            or not 0 <= allowance[0] < allowance[1]
+            or not 0 <= allowance[0] <= allowance[1]
         ):
             raise ValueError("The allowance range must be a finite (lowest, highest) pair")
 

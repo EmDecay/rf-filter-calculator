@@ -201,7 +201,8 @@ inductor suggestions; harmonic E-series matching keeps the nominal rule.
   and achieved inductance, tolerance, SRF basis, error budget, source, the kind's own `build`
   details, status, and warnings. Ordering, the build pick, the table section, JSON, and CSV
   read only the record; a kind adds only its selector and its own title and detail lines
-  (`toroid_display.py` for toroids, `chip_display.py` for chip inductors).
+  (`toroid_display.py` for toroids, `chip_display.py` for the catalog kinds: chip inductors
+  and catalog air-core coils).
 - **Fixed kind order.** Kinds are always listed in `INDUCTOR_KINDS` order (toroid, air coil,
   chip), each kind's suggestions in its own rank, at most `MAX_SUGGESTIONS_PER_KIND` (3).
   `auto` builds the first suggestion in that order; "best" shows the build pick, else the first.
@@ -220,17 +221,25 @@ inductor suggestions; harmonic E-series matching keeps the nominal rule.
   stated decimals (a part exactly at a limit is within it), always with the maker's guaranteed
   tolerance; an extreme design makes its parts fail, never aborts. The budget's terms are in
   percent of the target, each drift term taken at the tolerance end it adds to, so
-  `ErrorBudget.worst_case_pct` is their exact total. Chip inductors (`chip_selection.py`,
-  `chip_inductor_data.py`) rank by the smallest worst case, then part number; the minimum Q is
-  shown, never ranked. The packaged catalog matches the evidence page's table
-  (`tests/test_chip_inductor_data.py`), and the acceptance designs match its coverage table
-  (`tests/test_vhf_acceptance_coverage.py`).
+  `ErrorBudget.worst_case_pct` is their exact total. Chip inductors and catalog air-core coils
+  share one catalog (`chip_inductor_data.py`, each family naming its kind) and one selector
+  (`chip_selection.suggest_catalog_parts(kind, …)`), and rank within their kind by the smallest
+  worst case, then part number; the minimum Q is shown, never ranked. A tolerance code is a
+  percentage or an absolute nH deviation (`ToleranceCode.unit`): the part keeps an absolute code
+  exactly (`CatalogPart.tolerance_h`, a `Fraction` of henries) beside the float percentage
+  every other reader uses, and the screen compares the exact deviation
+  (`screen_part(…, tolerance_h=…)`). The packaged catalog matches the tables of the evidence
+  page and its inductor-family appendix (`tests/test_chip_inductor_data.py`), the product
+  screen reproduces the appendix's per-variant results (`tests/test_inductor_family_coverage.py`),
+  and the acceptance designs match the coverage table (`tests/test_vhf_acceptance_coverage.py`).
 - **Say why a kind has no part.** `KindSuggestions.reason_none` states the limit that failed
   and names the kind, so reasons read without labels. A kind that is never offered states why
   in the words of `docs/component-data-sources.md` (`VHF_TOROID_EXCLUSION`,
-  `AIR_COIL_EXCLUSION`); change the text and that page together. A chip inductor's reason
-  (`chip_selection.no_qualifying_chip_reason`) names the allowance, the drift limit or both, and
-  the frequencies checked.
+  `AIR_COIL_EXCLUSION`, which names hand-wound coils and is given only when no catalog air coil
+  is packaged); change the text and that page together. A catalog kind's reason
+  (`chip_selection.no_qualifying_part_reason`) names the allowance, the drift limit or both, and
+  the frequencies checked. The toroid reason gives each mix's rated range
+  (`toroid_selection.no_rated_core_reason`).
 
 Toroid screening uses only exact parts marked primary-source verified in
 `toroid_core_data.json`. Legacy records remain inspectable but are not auto-selected. Preserve
@@ -259,7 +268,7 @@ the tolerance cases, so making a SPICE deck never runs them:
   elements are never varied, so they change neither the case list nor the seeded draws, and a
   stray of 0 adds no element. Every element name starts with the letter of its kind
   (`CircuitElement` refuses any other), so a SPICE reader sees what the solver sees;
-- a suggestion with a part model (a chip inductor) is built as its `L0` with a `fixed`
+- a suggestion with a part model (a chip inductor or catalog air coil) is built as its `L0` with a `fixed`
   capacitor `CSELF_<inductor>` across it (`circuit_display_names.SELF_CAPACITANCE_PREFIX`,
   shown as "<inductor> self-capacitance"), the same in the build and the chosen-parts deck and
   never varied; the tolerance cases are then stress cases of that fixed branch
@@ -273,7 +282,7 @@ the tolerance cases, so making a SPICE deck never runs them:
   never are. A high-pass build measures only up to `build_response.highpass_passband_top` and
   takes its peak and threshold only inside `highpass_peak_range`. With no such part (toroid
   windings, calculated values) nothing is limited or labelled. An entered inductor Q applies to
-  a chip's inductance branch alone (`nominal_realization.CHIP_Q_LIMITATION`);
+  a chip's inductance branch alone (`nominal_realization.CATALOG_Q_LIMITATION`);
 - a band-pass tank with a fitting split (`ResolvedParts.tanks`, sized once in
   `part_resolution` by `shared/tank_trimmers.size_tanks`) is built as its fixed part(s), one
   `fixed` `CSTRAY_CT<i>` of the assumed stray times the number of fixed parts, and the trimmer
@@ -345,9 +354,9 @@ grade, tolerance and stray, and `SUB_PF_HELP`), `shared/display_helpers.py`
 `VHF_TOROID_EXCLUSION`, `AIR_COIL_EXCLUSION`; the CLI help
 `INDUCTOR_SUGGESTIONS_HELP` and `BUILD_INDUCTORS_HELP`), `shared/toroid_selection.py`
 (`no_suitable_core_reason`, which names the limit that rejected the rated cores; `no_rated_core_reason`; `NOT_ASSESSED_WARNING`),
-`shared/chip_selection.py` (`no_qualifying_chip_reason`, `CHIP_NOT_ASSESSED_WARNING`),
+`shared/chip_selection.py` (`no_qualifying_part_reason`, `CATALOG_NOT_ASSESSED_WARNING`),
 `shared/chip_display.py` (`CHIP_HEADING`, `CHIP_MODEL_LINE`, `checked_line`),
-`shared/nominal_realization.py` (`SELF_CAPACITANCE_LIMITATION`, `CHIP_Q_LIMITATION`,
+`shared/nominal_realization.py` (`SELF_CAPACITANCE_LIMITATION`, `CATALOG_Q_LIMITATION`,
 `trimmer_limitation`), `shared/tank_trimmers.py` (`not_sourced_assumption`,
 `no_part_assumption`, `toroid_assumption`, `calculated_inductor_assumption`),
 `bandpass/trimmer_display.py` (`TANK_TRIMMERS_HEADING`, `COUPLING_ADVICE_HEADING`,

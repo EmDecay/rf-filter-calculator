@@ -3,9 +3,12 @@
 ``docs/component-data-sources.md`` (Coverage of the acceptance designs) lists, for every
 inductor of the four VHF/UHF acceptance designs, the chip inductor that ranks first, how
 many catalog variants qualify, its drift screen, error budget, achieved inductance and
-self-capacitance, and why VHF toroids and air-core coils offer none. Every positive row
-asserts its exact part and figures; every negative row asserts the limit that failed. The
-band-pass is also covered after applying its coupling advice, as the criterion requires.
+self-capacitance, the catalog air-core coil that ranks first (or the limit every one
+fails), and why VHF toroids offer none. Every positive row asserts its exact part and
+figures; every negative row asserts the limit that failed. The chip picks are those of the
+catalog before catalog air coils were added; where an air coil qualifies it comes first in
+the fixed kind order, so it is the default pick. The band-pass is also covered after
+applying its coupling advice, as the criterion requires.
 """
 
 from __future__ import annotations
@@ -13,9 +16,9 @@ from __future__ import annotations
 import pytest
 
 from filter_lib.design import DesignRequest, design
-from filter_lib.shared.chip_inductor_data import chip_parts
-from filter_lib.shared.chip_selection import qualifying_chips
-from filter_lib.shared.inductor_suggestion import AIR_COIL_EXCLUSION, VHF_TOROID_EXCLUSION
+from filter_lib.shared.chip_inductor_data import catalog_parts
+from filter_lib.shared.chip_selection import qualifying_parts
+from filter_lib.shared.inductor_suggestion import VHF_TOROID_EXCLUSION
 from filter_lib.shared.parsing import parse_inductance
 from filter_lib.shared.srf_screen import (
     LIMIT_ALLOWANCE,
@@ -115,15 +118,25 @@ ROWS = [
     ),
 ]
 IDS = ["lp-146", "lp-222", "lp-440", "bp-146-as-designed", "bp-146-21nH", "bp-146-20nH"]
+# The first catalog air coil of each row (None: every one misses a limit), which is then the
+# default pick (the build's and the tank sizing's); without one the chip is the default.
+AIR_COILS = {
+    "lp-146": None,
+    "lp-222": "1812SMS-47NGLC",
+    "lp-440": "2508-23NGLC",
+    "bp-146-as-designed": "1812SMS-56NGLC",
+    "bp-146-21nH": "B07TFLC",
+    "bp-146-20nH": "A05TFLC",
+}
 
 
 @pytest.mark.parametrize(
-    "request_, name, target_nh, part, count, drift, budget, worst, achieved_nh, c_self_pf",
-    ROWS,
+    "row_id, request_, name, target_nh, part, count, drift, budget, worst, achieved_nh, c_self_pf",
+    [(row_id, *row) for row_id, row in zip(IDS, ROWS, strict=True)],
     ids=IDS,
 )
 def test_each_inductor_gets_the_recorded_chip_inductor(
-    request_, name, target_nh, part, count, drift, budget, worst, achieved_nh, c_self_pf
+    row_id, request_, name, target_nh, part, count, drift, budget, worst, achieved_nh, c_self_pf
 ):
     outcome = design(request_)
     inductor = outcome.parts.inductor(name)
@@ -133,7 +146,7 @@ def test_each_inductor_gets_the_recorded_chip_inductor(
 
     assert inductor.target_h * 1e9 == pytest.approx(target_nh, abs=5e-5)
     assert best.part_name == part
-    assert len(qualifying_chips(inductor.target_h, outcome.parts.check_window)) == count
+    assert len(qualifying_parts("chip", inductor.target_h, outcome.parts.check_window)) == count
     assert [round(value * 100, 2) for value in screen.drift_range] == list(drift)
     terms = best.error_budget
     assert [
@@ -143,17 +156,22 @@ def test_each_inductor_gets_the_recorded_chip_inductor(
     assert [round(value, 2) for value in terms.worst_case_pct] == list(worst)
     assert round(best.achieved_h * 1e9, 3) == achieved_nh
     assert round(best.part_model.self_capacitance_f * 1e12, 4) == c_self_pf
-    # No toroid is rated at VHF, so the build uses the chip inductor.
-    assert inductor.build_pick == best
+    # No toroid is rated at VHF, so the build uses the first air coil, else the chip.
+    air_coils = inductor.kind("air-coil").suggestions
+    assert (air_coils[0].part_name if air_coils else None) == AIR_COILS[row_id]
+    assert inductor.build_pick == (air_coils[0] if air_coils else best)
 
 
 @pytest.mark.parametrize("request_", [row[0] for row in ROWS[:4]], ids=IDS[:4])
-def test_vhf_toroids_and_air_coils_state_why_they_offer_none(request_):
+def test_vhf_toroids_state_why_they_offer_none_and_air_coils_give_a_part_or_a_limit(request_):
     outcome = design(request_)
 
     for inductor in outcome.parts.inductors.values():
         assert VHF_TOROID_EXCLUSION in inductor.kind("toroid").reason_none
-        assert inductor.kind("air-coil").reason_none == AIR_COIL_EXCLUSION
+        air_coils = inductor.kind("air-coil")
+        assert air_coils.suggestions or air_coils.reason_none.startswith(
+            "No catalog air-core coil qualifies: "
+        )
         assert inductor.kind("chip").suggestions
 
 
@@ -165,7 +183,7 @@ def test_vhf_toroids_and_air_coils_state_why_they_offer_none(request_):
 def test_the_close_misses_fail_the_allowance(request_, number, worst_pct):
     outcome = design(request_)
     target = outcome.result["inductors"][0]
-    part = next(part for part in chip_parts() if part.part_number == number)
+    part = next(part for part in catalog_parts() if part.part_number == number)
     model = PartModel(part.inductance_h, part.test_frequency_hz, part.srf_min_hz)
 
     screen = screen_part(target, check_window(outcome.result, "lowpass"), model, part.tolerance_pct)
@@ -181,15 +199,17 @@ def test_the_band_pass_coupling_values_are_supplied_by_a_chip():
     # (LQW18AN20N_00D or LQW15AN20N_80D) from the catalog.
     window = CheckWindow(0.0, 148.01369798755184e6)
 
-    assert {chip.part.part_number for chip in qualifying_chips(21e-9, window)} >= {"LQW15AN21NG80D"}
+    assert {chip.part.part_number for chip in qualifying_parts("chip", 21e-9, window)} >= {
+        "LQW15AN21NG80D"
+    }
     assert {
         chip.part.part_number[:9]
-        for chip in qualifying_chips(20e-9, window)
+        for chip in qualifying_parts("chip", 20e-9, window)
         if round(chip.part.inductance_h * 1e9) == 20
     } == {"LQW18AN20", "LQW15AN20"}
     assert not any(
         round(chip.part.inductance_h * 1e9) == 21 and chip.part.family.name != "LQW15AN_80"
-        for chip in qualifying_chips(21e-9, window)
+        for chip in qualifying_parts("chip", 21e-9, window)
     )
 
 
@@ -203,6 +223,7 @@ def test_the_band_pass_after_its_coupling_advice_gets_its_chip_inductor():
 
     assert rerun.coupling_advice is None
     for inductor in rerun.parts.inductors.values():
-        assert inductor.build_pick.part_name == "LQW15AN21NG80D"
+        assert inductor.kind("chip").suggestions[0].part_name == "LQW15AN21NG80D"
+        # The 22 nH air coil B07TFLC qualifies for 21 nH and comes first in kind order.
+        assert inductor.build_pick.part_name == "B07TFLC"
         assert VHF_TOROID_EXCLUSION in inductor.kind("toroid").reason_none
-        assert inductor.kind("air-coil").reason_none == AIR_COIL_EXCLUSION

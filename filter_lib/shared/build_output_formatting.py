@@ -65,7 +65,7 @@ PASSBAND_NOTES = {
     "bandpass": "Passband = between the requested -3 dB edges, including them.",
 }
 
-# A chosen-parts result outside the frequencies where every chip inductor is within its
+# A chosen-parts result outside the frequencies where every catalog part is within its
 # allowances (BuildAnalysisResult.qualified_range_hz).
 PARASITIC_PREDICTION = "predicted with the parasitic model, not qualified"
 # Table labels for the figures a measurement reports outside the range (JSON keys of
@@ -93,7 +93,7 @@ def highpass_passband_note(top_hz: float | None) -> str:
     )
     return (
         f"Passband = from the requested cutoff {upper}; a high-pass build takes its peak and "
-        "half-power threshold only where its chip inductors are qualified."
+        "half-power threshold only where its chip inductors and air-core coils are qualified."
     )
 
 
@@ -106,17 +106,18 @@ def _outside_labels(keys) -> str:
 
 
 def qualified_range_line(qualified_range: tuple[float, float], lossy: bool = False) -> str:
-    """Where every chip inductor in the build is within its allowances.
+    """Where every chip inductor and air-core coil in the build is within its allowances.
 
-    ``lossy``: a Q is applied to a chip inductor, which the screen's lossless part model
+    ``lossy``: a Q is applied to such a part, which the screen's lossless part model
     does not include, so the line says the range is that model's.
     """
     model = (
         " (in its lossless part model; the Q you gave is not part of this check)" if lossy else ""
     )
     return (
-        f"Qualified range: {describe_range(qualified_range)}, where every chip inductor{model} "
-        f"stays within its allowances; results outside it are {PARASITIC_PREDICTION}."
+        f"Qualified range: {describe_range(qualified_range)}, where every chip inductor and "
+        f"air-core coil{model} stays within its allowances; results outside it are "
+        f"{PARASITIC_PREDICTION}."
     )
 
 
@@ -396,14 +397,14 @@ def _format_summary(
 
 
 def inductor_tolerance_text(analysis: BuildAnalysisResult) -> str:
-    """How the inductors' tolerances were set: entered, or each chip inductor's own."""
+    """How the inductors' tolerances were set: entered, or each catalog part's own."""
     default = f"±{inductor_case_tolerance_pct(analysis.config):g}%"
     inductors = [item for item in analysis.nominal_realization.substitutions if item.kind == "L"]
     own = sorted({item.tolerance_pct for item in inductors if item.own_tolerance})
     if not own:
         return f"L {default}"
     own_text = f"±{own[0]:g}%" if len(own) == 1 else f"±{own[0]:g}% to ±{own[-1]:g}%"
-    text = f"each chip inductor at its own tolerance ({own_text})"
+    text = f"each chip inductor and air-core coil at its own tolerance ({own_text})"
     if not all(item.own_tolerance for item in inductors):
         text += f", other inductors {default}"
     return text

@@ -1,8 +1,8 @@
 {
- "schema_version": 1,
+ "schema_version": 2,
  "dataset": {
-  "description": "Sourced chip inductors (wirewound, 0402 and 0603) with a guaranteed inductance tolerance, minimum SRF and minimum Q, 10 to 100 nH; see docs/component-data-sources.md (Chip inductors, Recommended catalog).",
-  "accessed_on": "2026-11-19"
+  "description": "Sourced inductors with a guaranteed inductance tolerance, minimum SRF and minimum Q: wirewound chip inductors (0402, 0603, 1008) from 1.3 nH to 8.2 uH and catalog air-core coils from 1.65 to 538 nH; tolerance codes in percent or nanohenries; see docs/component-data-sources.md (Chip inductors, Recommended catalog) and docs/component-data-sources-inductor-families.md (Catalog rows).",
+  "accessed_on": "2026-11-29"
  },
  "sources": {
   "CC-0603CS": {
@@ -32,17 +32,69 @@
    "revision": "Spec No. JELF243A_0100K-01",
    "url": "https://pim.murata.com/asset/pim4/inductor/JELF243A-0100_PDF_INDUCTOR",
    "sha256": "2bca847ecc569c11674d6af7ab390ed19be23467d925f48e04e7800825cb0a7c"
+  },
+  "CC-1008CS": {
+   "publisher": "Coilcraft",
+   "title": "1008CS datasheet (Chip Inductors – 1008CS (2520))",
+   "revision": "Doc 101-2, Revised 08/05/22",
+   "url": "https://www.coilcraft.com/getmedia/9b59774c-05d4-40c5-99c9-417bb8e881ea/1008cs.pdf",
+   "sha256": "691856064efde2aee75226d4ed300f279e19a02f9d1c5f0a15ce76c4e1f3ce29"
+  },
+  "CC-MICRO-SPRING": {
+   "publisher": "Coilcraft",
+   "title": "Micro Spring Air Core Inductors (0906, 1606)",
+   "revision": "Document 163, revised 05/10/21",
+   "url": "https://www.coilcraft.com/getmedia/c16a7c26-a30a-496f-8d57-494f3815d574/micro.pdf",
+   "sha256": "fc02ee1e9563ee4dccf8f4e38b0aab769f337d22c96373fe0e04522d9a1b7204"
+  },
+  "CC-MINI-SPRING": {
+   "publisher": "Coilcraft",
+   "title": "Mini Air Core Inductors (Mini Spring AxxT, BxxT)",
+   "revision": "Document 107, revised 07/23/21",
+   "url": "https://www.coilcraft.com/getmedia/43c5dfe5-bff4-43e2-bb28-73b5766b7523/mini.pdf",
+   "sha256": "8cc98c0751ebfc6479b86fb05837c26db37ce4dda37c73cf6ca9e2cca31f579d"
+  },
+  "CC-MINI-SPRING-LP": {
+   "publisher": "Coilcraft",
+   "title": "Low Profile Mini Spring Inductors (1508, 2508)",
+   "revision": "Document 404, revised 09/05/25",
+   "url": "https://www.coilcraft.com/getmedia/6d8693ef-1265-4c34-8a32-ef0bc75dbeeb/mini_lp.pdf",
+   "sha256": "f36de5b439d929527d1d8c9b1169f6082317f79bfa1385f6751ae3478fdedf6d"
+  },
+  "CC-MIDI-SPRING": {
+   "publisher": "Coilcraft",
+   "title": "Midi Spring Air Core Inductors (1812SMS)",
+   "revision": "Document 184, revised 12/02/21",
+   "url": "https://coilcraft.com/getmedia/c6fe1f83-b176-469d-a071-e2edb068fef2/midi.pdf",
+   "sha256": "e8ce1b27f9bea4630e9531c73fa777b2a6acfc8dc414bc4b45ecfc3bf6a42ce3"
+  },
+  "CC-MAXI-SPRING": {
+   "publisher": "Coilcraft",
+   "title": "Maxi Spring Air Core Inductors (132-xxSM)",
+   "revision": "Document 185, revised 12/01/21",
+   "url": "https://www.coilcraft.com/getmedia/00278fb1-1e62-470f-b300-af724bd301a4/maxi.pdf",
+   "sha256": "8c263e36e7121bcb536b539c72bb06749bf59e4e06cb9508a790a82be65a6e97"
   }
  },
  "families": {
   "0603CS": {
+   "kind": "chip",
    "manufacturer": "Coilcraft",
    "package": "0603 (1608)",
    "source": "CC-0603CS",
    "tolerance_codes": {
-    "G": 2,
-    "H": 3,
-    "J": 5
+    "G": {
+     "value": 2,
+     "unit": "pct"
+    },
+    "H": {
+     "value": 3,
+     "unit": "pct"
+    },
+    "J": {
+     "value": 5,
+     "unit": "pct"
+    }
    },
    "tolerance_guarantee": "maximum",
    "srf_guarantee": "minimum",
@@ -50,12 +102,27 @@
    "measurement": "L: Coilcraft SMD-A fixture, Agilent/HP 4286; Q: HP 4291A with 16193 fixture; SRF: HP 8720D with Coilcraft SMD-D fixture"
   },
   "LQW18AN_00": {
+   "kind": "chip",
    "manufacturer": "Murata",
    "package": "0603 (1608)",
    "source": "MU-LQW18AN-00",
    "tolerance_codes": {
-    "G": 2,
-    "J": 5
+    "C": {
+     "value": 0.2,
+     "unit": "nh"
+    },
+    "D": {
+     "value": 0.5,
+     "unit": "nh"
+    },
+    "G": {
+     "value": 2,
+     "unit": "pct"
+    },
+    "J": {
+     "value": 5,
+     "unit": "pct"
+    }
    },
    "tolerance_guarantee": "maximum",
    "srf_guarantee": "minimum",
@@ -63,12 +130,27 @@
    "measurement": "L and Q: Keysight E4991A with 16197A fixture; SRF: Keysight N5230A"
   },
   "LQW18AN_80": {
+   "kind": "chip",
    "manufacturer": "Murata",
    "package": "0603 (1608)",
    "source": "MU-LQW18AN-80",
    "tolerance_codes": {
-    "G": 2,
-    "J": 5
+    "B": {
+     "value": 0.1,
+     "unit": "nh"
+    },
+    "C": {
+     "value": 0.2,
+     "unit": "nh"
+    },
+    "G": {
+     "value": 2,
+     "unit": "pct"
+    },
+    "J": {
+     "value": 5,
+     "unit": "pct"
+    }
    },
    "tolerance_guarantee": "maximum",
    "srf_guarantee": "minimum",
@@ -76,17 +158,171 @@
    "measurement": "L and Q: Keysight E4991A with 16197A fixture; SRF: Keysight N5230A"
   },
   "LQW15AN_80": {
+   "kind": "chip",
    "manufacturer": "Murata",
    "package": "0402 (1005)",
    "source": "MU-LQW15AN-80",
    "tolerance_codes": {
-    "G": 2,
-    "J": 5
+    "B": {
+     "value": 0.1,
+     "unit": "nh"
+    },
+    "C": {
+     "value": 0.2,
+     "unit": "nh"
+    },
+    "D": {
+     "value": 0.5,
+     "unit": "nh"
+    },
+    "G": {
+     "value": 2,
+     "unit": "pct"
+    },
+    "J": {
+     "value": 5,
+     "unit": "pct"
+    }
    },
    "tolerance_guarantee": "maximum",
    "srf_guarantee": "minimum",
    "q_guarantee": "minimum",
    "measurement": "L and Q: Keysight E4991A with 16197A fixture; SRF: Keysight N5230"
+  },
+  "1008CS": {
+   "kind": "chip",
+   "manufacturer": "Coilcraft",
+   "package": "1008 (2520)",
+   "source": "CC-1008CS",
+   "tolerance_codes": {
+    "F": {
+     "value": 1,
+     "unit": "pct"
+    },
+    "G": {
+     "value": 2,
+     "unit": "pct"
+    },
+    "J": {
+     "value": 5,
+     "unit": "pct"
+    }
+   },
+   "tolerance_guarantee": "maximum",
+   "srf_guarantee": "minimum",
+   "q_guarantee": "minimum",
+   "measurement": "L: Coilcraft SMD-A fixture; Q: HP 4291A with 16193 fixture; SRF: HP 8753D"
+  },
+  "Micro Spring": {
+   "kind": "air-coil",
+   "manufacturer": "Coilcraft",
+   "source": "CC-MICRO-SPRING",
+   "tolerance_codes": {
+    "F": {
+     "value": 1,
+     "unit": "pct"
+    },
+    "G": {
+     "value": 2,
+     "unit": "pct"
+    },
+    "J": {
+     "value": 5,
+     "unit": "pct"
+    },
+    "K": {
+     "value": 10,
+     "unit": "pct"
+    }
+   },
+   "tolerance_guarantee": "maximum",
+   "srf_guarantee": "minimum",
+   "q_guarantee": "minimum",
+   "measurement": "L and Q at 800 MHz; SRF: HP 8720D or 8753D with a Coilcraft SMD-D or CCF1248 fixture"
+  },
+  "Mini Spring": {
+   "kind": "air-coil",
+   "manufacturer": "Coilcraft",
+   "source": "CC-MINI-SPRING",
+   "tolerance_codes": {
+    "F": {
+     "value": 1,
+     "unit": "pct"
+    },
+    "G": {
+     "value": 2,
+     "unit": "pct"
+    },
+    "J": {
+     "value": 5,
+     "unit": "pct"
+    },
+    "K": {
+     "value": 10,
+     "unit": "pct"
+    }
+   },
+   "tolerance_guarantee": "maximum",
+   "srf_guarantee": "minimum",
+   "q_guarantee": "minimum",
+   "measurement": "L and Q at 150 MHz; SRF: HP 8720D or 8753D with a Coilcraft SMD-D or CCF1248 fixture"
+  },
+  "Low Profile Mini Spring": {
+   "kind": "air-coil",
+   "manufacturer": "Coilcraft",
+   "source": "CC-MINI-SPRING-LP",
+   "tolerance_codes": {
+    "G": {
+     "value": 2,
+     "unit": "pct"
+    },
+    "J": {
+     "value": 5,
+     "unit": "pct"
+    }
+   },
+   "tolerance_guarantee": "maximum",
+   "srf_guarantee": "minimum",
+   "q_guarantee": "minimum",
+   "measurement": "L and Q at 250 MHz; SRF: HP 8720D or 8753D with a Coilcraft SMD-D or CCF1248 fixture"
+  },
+  "Midi Spring": {
+   "kind": "air-coil",
+   "manufacturer": "Coilcraft",
+   "source": "CC-MIDI-SPRING",
+   "tolerance_codes": {
+    "G": {
+     "value": 2,
+     "unit": "pct"
+    },
+    "J": {
+     "value": 5,
+     "unit": "pct"
+    }
+   },
+   "tolerance_guarantee": "maximum",
+   "srf_guarantee": "minimum",
+   "q_guarantee": "minimum",
+   "measurement": "L and Q at 150 MHz; SRF: HP 8720D or 8753D with a Coilcraft SMD-D or CCF1248 fixture"
+  },
+  "Maxi Spring": {
+   "kind": "air-coil",
+   "manufacturer": "Coilcraft",
+   "source": "CC-MAXI-SPRING",
+   "tolerance_codes": {
+    "G": {
+     "value": 2,
+     "unit": "pct"
+    },
+    "J": {
+     "value": 5,
+     "unit": "pct"
+    }
+   },
+   "tolerance_guarantee": "maximum",
+   "srf_guarantee": "minimum",
+   "q_guarantee": "minimum",
+   "measurement": "L and Q at 50 MHz; SRF: HP 8720D or 8753D with a Coilcraft SMD-D or CCF1248 fixture"
   }
  },
  "parts": [
@@ -1776,6 +2012,3507 @@
    "q_min": 25,
    "q_test_frequency_mhz": 200,
    "page": "p. 8"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-1N6X_RW",
+   "inductance_nh": 1.6,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "J"
+   ],
+   "srf_min_mhz": 12500,
+   "q_min": 24,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-1N8X_RW",
+   "inductance_nh": 1.8,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "J"
+   ],
+   "srf_min_mhz": 12500,
+   "q_min": 16,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-2N2X_RW",
+   "inductance_nh": 2.2,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "J"
+   ],
+   "srf_min_mhz": 12500,
+   "q_min": 13,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-3N3X_RW",
+   "inductance_nh": 3.3,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 5900,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-3N6X_RW",
+   "inductance_nh": 3.6,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 5900,
+   "q_min": 22,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-3N9X_RW",
+   "inductance_nh": 3.9,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 6900,
+   "q_min": 22,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-4N3X_RW",
+   "inductance_nh": 4.3,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 5900,
+   "q_min": 22,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-4N7X_RW",
+   "inductance_nh": 4.7,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 5800,
+   "q_min": 20,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-5N1X_RW",
+   "inductance_nh": 5.1,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 5700,
+   "q_min": 20,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-5N6X_RW",
+   "inductance_nh": 5.6,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 4760,
+   "q_min": 26,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-6N8X_RW",
+   "inductance_nh": 6.8,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 5800,
+   "q_min": 27,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-7N5X_RW",
+   "inductance_nh": 7.5,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 4800,
+   "q_min": 28,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-8N2X_RW",
+   "inductance_nh": 8.2,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 4200,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-8N7X_RW",
+   "inductance_nh": 8.7,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 4600,
+   "q_min": 28,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-9N5X_RW",
+   "inductance_nh": 9.5,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 5400,
+   "q_min": 28,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-R11X_RW",
+   "inductance_nh": 110,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 1350,
+   "q_min": 32,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-R12X_RW",
+   "inductance_nh": 120,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 1300,
+   "q_min": 32,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-R15X_RW",
+   "inductance_nh": 150,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 990,
+   "q_min": 28,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-R18X_RW",
+   "inductance_nh": 180,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 990,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-R20X_RW",
+   "inductance_nh": 200,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 900,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-R21X_RW",
+   "inductance_nh": 210,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 895,
+   "q_min": 27,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-R22X_RW",
+   "inductance_nh": 220,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 900,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-R25X_RW",
+   "inductance_nh": 250,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 822,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-R27X_RW",
+   "inductance_nh": 270,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 830,
+   "q_min": 26,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-R33X_RW",
+   "inductance_nh": 330,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 900,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "0603CS",
+   "part_number": "0603CS-R39X_RW",
+   "inductance_nh": 390,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "H",
+    "J"
+   ],
+   "srf_min_mhz": 780,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN2N2_00D",
+   "inductance_nh": 2.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 16,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN3N6_00D",
+   "inductance_nh": 3.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 25,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN3N9_00D",
+   "inductance_nh": 3.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN4N3_00D",
+   "inductance_nh": 4.3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN4N7_00D",
+   "inductance_nh": 4.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN5N6_00D",
+   "inductance_nh": 5.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN6N2_00D",
+   "inductance_nh": 6.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN6N8_00D",
+   "inductance_nh": 6.8,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1, 2"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN7N5_00D",
+   "inductance_nh": 7.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN8N2_00D",
+   "inductance_nh": 8.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN8N7_00D",
+   "inductance_nh": 8.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN9N1_00D",
+   "inductance_nh": 9.1,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18AN9N5_00D",
+   "inductance_nh": 9.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "D"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR11_00D",
+   "inductance_nh": 110,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1700,
+   "q_min": 32,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR12_00D",
+   "inductance_nh": 120,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1600,
+   "q_min": 32,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR13_00D",
+   "inductance_nh": 130,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1450,
+   "q_min": 32,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR15_00D",
+   "inductance_nh": 150,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1400,
+   "q_min": 32,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR16_00D",
+   "inductance_nh": 160,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1350,
+   "q_min": 32,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR18_00D",
+   "inductance_nh": 180,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1300,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR20_00D",
+   "inductance_nh": 200,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1250,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR22_00D",
+   "inductance_nh": 220,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1200,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR27_00D",
+   "inductance_nh": 270,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 960,
+   "q_min": 30,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR33_00D",
+   "inductance_nh": 330,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 800,
+   "q_min": 30,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR39_00D",
+   "inductance_nh": 390,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 800,
+   "q_min": 30,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_00",
+   "part_number": "LQW18ANR47_00D",
+   "inductance_nh": 470,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 700,
+   "q_min": 30,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN2N2_80D",
+   "inductance_nh": 2.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C"
+   ],
+   "srf_min_mhz": 15000,
+   "q_min": 24,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN2N4_80D",
+   "inductance_nh": 2.4,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C"
+   ],
+   "srf_min_mhz": 15000,
+   "q_min": 18,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN3N0_80D",
+   "inductance_nh": 3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C"
+   ],
+   "srf_min_mhz": 15000,
+   "q_min": 13,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN3N9_80D",
+   "inductance_nh": 3.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN4N1_80D",
+   "inductance_nh": 4.1,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN4N2_80D",
+   "inductance_nh": 4.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN4N3_80D",
+   "inductance_nh": 4.3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 11600,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN4N7_80D",
+   "inductance_nh": 4.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 10400,
+   "q_min": 25,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN4N9_80D",
+   "inductance_nh": 4.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 7300,
+   "q_min": 23,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN5N6_80D",
+   "inductance_nh": 5.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 6650,
+   "q_min": 38,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN6N0_80D",
+   "inductance_nh": 6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 6650,
+   "q_min": 40,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN6N5_80D",
+   "inductance_nh": 6.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 6650,
+   "q_min": 40,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN6N8_80D",
+   "inductance_nh": 6.8,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 6650,
+   "q_min": 40,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN7N2_80D",
+   "inductance_nh": 7.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 6650,
+   "q_min": 38,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN7N5_80D",
+   "inductance_nh": 7.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN8N2_80D",
+   "inductance_nh": 8.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 4750,
+   "q_min": 38,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN8N4_80D",
+   "inductance_nh": 8.4,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 4750,
+   "q_min": 38,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN8N7_80D",
+   "inductance_nh": 8.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 4750,
+   "q_min": 38,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN9N1_80D",
+   "inductance_nh": 9.1,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 4750,
+   "q_min": 38,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN9N5_80D",
+   "inductance_nh": 9.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 4750,
+   "q_min": 38,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18AN9N9_80D",
+   "inductance_nh": 9.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "G"
+   ],
+   "srf_min_mhz": 4750,
+   "q_min": 38,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR11_80D",
+   "inductance_nh": 110,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1730,
+   "q_min": 32,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR12_80D",
+   "inductance_nh": 120,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1650,
+   "q_min": 32,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR15_80D",
+   "inductance_nh": 150,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1580,
+   "q_min": 28,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR18_80D",
+   "inductance_nh": 180,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1380,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR20_80D",
+   "inductance_nh": 200,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1350,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR21_80D",
+   "inductance_nh": 210,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1330,
+   "q_min": 27,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR22_80D",
+   "inductance_nh": 220,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1330,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR25_80D",
+   "inductance_nh": 250,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1330,
+   "q_min": 24,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR27_80D",
+   "inductance_nh": 270,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1250,
+   "q_min": 24,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR30_80D",
+   "inductance_nh": 300,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1200,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR33_80D",
+   "inductance_nh": 330,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1100,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 4, 5"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR36_80D",
+   "inductance_nh": 360,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1050,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW18AN_80",
+   "part_number": "LQW18ANR39_80D",
+   "inductance_nh": 390,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1100,
+   "q_min": 25,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN1N3_80D",
+   "inductance_nh": 1.3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 18000,
+   "q_min": 20,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN1N5_80D",
+   "inductance_nh": 1.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 18000,
+   "q_min": 20,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN1N6_80D",
+   "inductance_nh": 1.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 18000,
+   "q_min": 20,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN1N7_80D",
+   "inductance_nh": 1.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "C",
+    "D"
+   ],
+   "srf_min_mhz": 18000,
+   "q_min": 20,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN2N2_80D",
+   "inductance_nh": 2.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 15500,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN2N3_80D",
+   "inductance_nh": 2.3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 15500,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1, 2"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN2N4_80D",
+   "inductance_nh": 2.4,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 15500,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN2N5_80D",
+   "inductance_nh": 2.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 15500,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN2N6_80D",
+   "inductance_nh": 2.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 14500,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN2N7_80D",
+   "inductance_nh": 2.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 14000,
+   "q_min": 28,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN2N8_80D",
+   "inductance_nh": 2.8,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 13500,
+   "q_min": 27,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN2N9_80D",
+   "inductance_nh": 2.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 12500,
+   "q_min": 25,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN3N0_80D",
+   "inductance_nh": 3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 12500,
+   "q_min": 20,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN3N3_80D",
+   "inductance_nh": 3.3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 14000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN3N4_80D",
+   "inductance_nh": 3.4,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN3N5_80D",
+   "inductance_nh": 3.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN3N6_80D",
+   "inductance_nh": 3.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 2, 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN3N7_80D",
+   "inductance_nh": 3.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN3N8_80D",
+   "inductance_nh": 3.8,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN3N9_80D",
+   "inductance_nh": 3.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN4N0_80D",
+   "inductance_nh": 4,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN4N1_80D",
+   "inductance_nh": 4.1,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 9600,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN4N2_80D",
+   "inductance_nh": 4.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 9600,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN4N3_80D",
+   "inductance_nh": 4.3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 9600,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN4N4_80D",
+   "inductance_nh": 4.4,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 9600,
+   "q_min": 34,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN4N5_80D",
+   "inductance_nh": 4.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 9600,
+   "q_min": 34,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN4N6_80D",
+   "inductance_nh": 4.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 9600,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN4N7_80D",
+   "inductance_nh": 4.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 31,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN4N8_80D",
+   "inductance_nh": 4.8,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 3, 4"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN4N9_80D",
+   "inductance_nh": 4.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 27,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN5N0_80D",
+   "inductance_nh": 5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN5N1_80D",
+   "inductance_nh": 5.1,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN5N2_80D",
+   "inductance_nh": 5.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN5N3_80D",
+   "inductance_nh": 5.3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN5N4_80D",
+   "inductance_nh": 5.4,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN5N5_80D",
+   "inductance_nh": 5.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN5N6_80D",
+   "inductance_nh": 5.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN5N7_80D",
+   "inductance_nh": 5.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN5N8_80D",
+   "inductance_nh": 5.8,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 4"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN5N9_80D",
+   "inductance_nh": 5.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 4, 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN6N0_80D",
+   "inductance_nh": 6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN6N1_80D",
+   "inductance_nh": 6.1,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN6N2_80D",
+   "inductance_nh": 6.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "B",
+    "C",
+    "D",
+    "G"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 33,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN6N3_80D",
+   "inductance_nh": 6.3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7800,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN6N4_80D",
+   "inductance_nh": 6.4,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 33,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN6N5_80D",
+   "inductance_nh": 6.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN6N6_80D",
+   "inductance_nh": 6.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN6N7_80D",
+   "inductance_nh": 6.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN6N8_80D",
+   "inductance_nh": 6.8,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN6N9_80D",
+   "inductance_nh": 6.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 8500,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN7N0_80D",
+   "inductance_nh": 7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 8000,
+   "q_min": 33,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN7N1_80D",
+   "inductance_nh": 7.1,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN7N2_80D",
+   "inductance_nh": 7.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN7N3_80D",
+   "inductance_nh": 7.3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN7N4_80D",
+   "inductance_nh": 7.4,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN7N5_80D",
+   "inductance_nh": 7.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 35,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN7N6_80D",
+   "inductance_nh": 7.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN7N7_80D",
+   "inductance_nh": 7.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN7N8_80D",
+   "inductance_nh": 7.8,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN7N9_80D",
+   "inductance_nh": 7.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 5, 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN8N0_80D",
+   "inductance_nh": 8,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN8N1_80D",
+   "inductance_nh": 8.1,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN8N2_80D",
+   "inductance_nh": 8.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN8N3_80D",
+   "inductance_nh": 8.3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN8N4_80D",
+   "inductance_nh": 8.4,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN8N5_80D",
+   "inductance_nh": 8.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN8N6_80D",
+   "inductance_nh": 8.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 31,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN8N7_80D",
+   "inductance_nh": 8.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 31,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN8N8_80D",
+   "inductance_nh": 8.8,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 31,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN8N9_80D",
+   "inductance_nh": 8.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 31,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN9N0_80D",
+   "inductance_nh": 9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 30,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN9N1_80D",
+   "inductance_nh": 9.1,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN9N2_80D",
+   "inductance_nh": 9.2,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN9N3_80D",
+   "inductance_nh": 9.3,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 34,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN9N4_80D",
+   "inductance_nh": 9.4,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 33,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN9N5_80D",
+   "inductance_nh": 9.5,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN9N6_80D",
+   "inductance_nh": 9.6,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 33,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN9N7_80D",
+   "inductance_nh": 9.7,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 33,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN9N8_80D",
+   "inductance_nh": 9.8,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 34,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "LQW15AN_80",
+   "part_number": "LQW15AN9N9_80D",
+   "inductance_nh": 9.9,
+   "test_frequency_mhz": 100,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 32,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 6"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-121X_RC",
+   "inductance_nh": 120,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 950,
+   "q_min": 60,
+   "q_test_frequency_mhz": 350,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-151X_RC",
+   "inductance_nh": 150,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 850,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-181X_RC",
+   "inductance_nh": 180,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 750,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-221X_RC",
+   "inductance_nh": 220,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 700,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-271X_RC",
+   "inductance_nh": 270,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 600,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-331X_RC",
+   "inductance_nh": 330,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 570,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-391X_RC",
+   "inductance_nh": 390,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 500,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-471X_RC",
+   "inductance_nh": 470,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 450,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-561X_RC",
+   "inductance_nh": 560,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 415,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-621X_RC",
+   "inductance_nh": 620,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 375,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-681X_RC",
+   "inductance_nh": 680,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 375,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-751X_RC",
+   "inductance_nh": 750,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 360,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-821X_RC",
+   "inductance_nh": 820,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 350,
+   "q_min": 45,
+   "q_test_frequency_mhz": 100,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-911X_RC",
+   "inductance_nh": 910,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 320,
+   "q_min": 35,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-102X_RC",
+   "inductance_nh": 1000,
+   "test_frequency_mhz": 25,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 290,
+   "q_min": 35,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-122X_RC",
+   "inductance_nh": 1200,
+   "test_frequency_mhz": 7.9,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 250,
+   "q_min": 35,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-132X_RC",
+   "inductance_nh": 1300,
+   "test_frequency_mhz": 7.9,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 200,
+   "q_min": 25,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-152X_RC",
+   "inductance_nh": 1500,
+   "test_frequency_mhz": 7.9,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 200,
+   "q_min": 28,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-182X_RC",
+   "inductance_nh": 1800,
+   "test_frequency_mhz": 7.9,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 160,
+   "q_min": 28,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-222X_RC",
+   "inductance_nh": 2200,
+   "test_frequency_mhz": 7.9,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 160,
+   "q_min": 28,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-272X_RC",
+   "inductance_nh": 2700,
+   "test_frequency_mhz": 7.9,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 140,
+   "q_min": 22,
+   "q_test_frequency_mhz": 25,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-332X_RC",
+   "inductance_nh": 3300,
+   "test_frequency_mhz": 7.9,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 110,
+   "q_min": 22,
+   "q_test_frequency_mhz": 25,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-392X_RC",
+   "inductance_nh": 3900,
+   "test_frequency_mhz": 7.9,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 100,
+   "q_min": 20,
+   "q_test_frequency_mhz": 25,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-472X_RC",
+   "inductance_nh": 4700,
+   "test_frequency_mhz": 7.9,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 90,
+   "q_min": 20,
+   "q_test_frequency_mhz": 25,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-562X_RC",
+   "inductance_nh": 5600,
+   "test_frequency_mhz": 7.9,
+   "tolerance_codes": [
+    "J"
+   ],
+   "srf_min_mhz": 20,
+   "q_min": 16,
+   "q_test_frequency_mhz": 7.9,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-682X_RC",
+   "inductance_nh": 6800,
+   "test_frequency_mhz": 7.9,
+   "tolerance_codes": [
+    "J"
+   ],
+   "srf_min_mhz": 40,
+   "q_min": 18,
+   "q_test_frequency_mhz": 7.9,
+   "page": "p. 2"
+  },
+  {
+   "family": "1008CS",
+   "part_number": "1008CS-822X_RC",
+   "inductance_nh": 8200,
+   "test_frequency_mhz": 2.5,
+   "tolerance_codes": [
+    "J"
+   ],
+   "srf_min_mhz": 25,
+   "q_min": 18,
+   "q_test_frequency_mhz": 7.9,
+   "page": "p. 2"
+  },
+  {
+   "family": "Micro Spring",
+   "part_number": "0906-2_LC",
+   "inductance_nh": 1.65,
+   "test_frequency_mhz": 800,
+   "tolerance_codes": [
+    "G",
+    "J",
+    "K"
+   ],
+   "srf_min_mhz": 10000,
+   "q_min": 100,
+   "q_test_frequency_mhz": 800,
+   "page": "p. 1"
+  },
+  {
+   "family": "Micro Spring",
+   "part_number": "0906-3_LC",
+   "inductance_nh": 2.55,
+   "test_frequency_mhz": 800,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 8200,
+   "q_min": 100,
+   "q_test_frequency_mhz": 800,
+   "page": "p. 1"
+  },
+  {
+   "family": "Micro Spring",
+   "part_number": "0906-4_LC",
+   "inductance_nh": 3.85,
+   "test_frequency_mhz": 800,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7500,
+   "q_min": 100,
+   "q_test_frequency_mhz": 800,
+   "page": "p. 1"
+  },
+  {
+   "family": "Micro Spring",
+   "part_number": "0906-5_LC",
+   "inductance_nh": 5.4,
+   "test_frequency_mhz": 800,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 7000,
+   "q_min": 100,
+   "q_test_frequency_mhz": 800,
+   "page": "p. 1"
+  },
+  {
+   "family": "Micro Spring",
+   "part_number": "1606-6_LC",
+   "inductance_nh": 5.6,
+   "test_frequency_mhz": 800,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 100,
+   "q_test_frequency_mhz": 800,
+   "page": "p. 1"
+  },
+  {
+   "family": "Micro Spring",
+   "part_number": "1606-7_LC",
+   "inductance_nh": 7.15,
+   "test_frequency_mhz": 800,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 100,
+   "q_test_frequency_mhz": 800,
+   "page": "p. 1"
+  },
+  {
+   "family": "Micro Spring",
+   "part_number": "1606-8_LC",
+   "inductance_nh": 8.8,
+   "test_frequency_mhz": 800,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6000,
+   "q_min": 100,
+   "q_test_frequency_mhz": 800,
+   "page": "p. 1"
+  },
+  {
+   "family": "Micro Spring",
+   "part_number": "1606-9_LC",
+   "inductance_nh": 9.85,
+   "test_frequency_mhz": 800,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 5200,
+   "q_min": 100,
+   "q_test_frequency_mhz": 800,
+   "page": "p. 1"
+  },
+  {
+   "family": "Micro Spring",
+   "part_number": "1606-10_LC",
+   "inductance_nh": 12.55,
+   "test_frequency_mhz": 800,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 4600,
+   "q_min": 100,
+   "q_test_frequency_mhz": 800,
+   "page": "p. 1"
+  },
+  {
+   "family": "Mini Spring",
+   "part_number": "A01T_LC",
+   "inductance_nh": 2.5,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "K"
+   ],
+   "srf_min_mhz": 12500,
+   "q_min": 145,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Mini Spring",
+   "part_number": "A02T_LC",
+   "inductance_nh": 5,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 6500,
+   "q_min": 140,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Mini Spring",
+   "part_number": "A03T_LC",
+   "inductance_nh": 8,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 5000,
+   "q_min": 140,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Mini Spring",
+   "part_number": "A04T_LC",
+   "inductance_nh": 12.5,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 3300,
+   "q_min": 137,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Mini Spring",
+   "part_number": "B06T_LC",
+   "inductance_nh": 17.5,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 2200,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Mini Spring",
+   "part_number": "A05T_LC",
+   "inductance_nh": 18.5,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 2500,
+   "q_min": 132,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Mini Spring",
+   "part_number": "B07T_LC",
+   "inductance_nh": 22,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 2100,
+   "q_min": 102,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Mini Spring",
+   "part_number": "B08T_LC",
+   "inductance_nh": 28,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1800,
+   "q_min": 105,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Mini Spring",
+   "part_number": "B09T_LC",
+   "inductance_nh": 35.5,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1500,
+   "q_min": 112,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Mini Spring",
+   "part_number": "B10T_LC",
+   "inductance_nh": 43,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "F",
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1200,
+   "q_min": 106,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Low Profile Mini Spring",
+   "part_number": "1508-5N5_LC",
+   "inductance_nh": 5.5,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 5000,
+   "q_min": 115,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "Low Profile Mini Spring",
+   "part_number": "1508-9N0_LC",
+   "inductance_nh": 9,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 4000,
+   "q_min": 120,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "Low Profile Mini Spring",
+   "part_number": "1508-13N_LC",
+   "inductance_nh": 13,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 3000,
+   "q_min": 100,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "Low Profile Mini Spring",
+   "part_number": "2508-16N_LC",
+   "inductance_nh": 16,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 3000,
+   "q_min": 110,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "Low Profile Mini Spring",
+   "part_number": "2508-18N_LC",
+   "inductance_nh": 18,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 2900,
+   "q_min": 110,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "Low Profile Mini Spring",
+   "part_number": "2508-23N_LC",
+   "inductance_nh": 23,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 2600,
+   "q_min": 110,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "Low Profile Mini Spring",
+   "part_number": "2508-27N_LC",
+   "inductance_nh": 27,
+   "test_frequency_mhz": 250,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 2300,
+   "q_min": 110,
+   "q_test_frequency_mhz": 250,
+   "page": "p. 1"
+  },
+  {
+   "family": "Midi Spring",
+   "part_number": "1812SMS-22N_LC",
+   "inductance_nh": 22,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 3200,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Midi Spring",
+   "part_number": "1812SMS-27N_LC",
+   "inductance_nh": 27,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 2700,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Midi Spring",
+   "part_number": "1812SMS-33N_LC",
+   "inductance_nh": 33,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 2500,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Midi Spring",
+   "part_number": "1812SMS-39N_LC",
+   "inductance_nh": 39,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 2100,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Midi Spring",
+   "part_number": "1812SMS-47N_LC",
+   "inductance_nh": 47,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 2100,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Midi Spring",
+   "part_number": "1812SMS-56N_LC",
+   "inductance_nh": 56,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1500,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Midi Spring",
+   "part_number": "1812SMS-68N_LC",
+   "inductance_nh": 68,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1500,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Midi Spring",
+   "part_number": "1812SMS-82N_LC",
+   "inductance_nh": 82,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1300,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Midi Spring",
+   "part_number": "1812SMS-R10_LC",
+   "inductance_nh": 100,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1200,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Midi Spring",
+   "part_number": "1812SMS-R12_LC",
+   "inductance_nh": 120,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1100,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Midi Spring",
+   "part_number": "1812SMS-R15_LC",
+   "inductance_nh": 150,
+   "test_frequency_mhz": 150,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 750,
+   "q_min": 100,
+   "q_test_frequency_mhz": 150,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-09SM_LD",
+   "inductance_nh": 90,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1140,
+   "q_min": 95,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-10SM_LD",
+   "inductance_nh": 111,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 1020,
+   "q_min": 87,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-11SM_LD",
+   "inductance_nh": 130,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 900,
+   "q_min": 87,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-12SM_LD",
+   "inductance_nh": 169,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 875,
+   "q_min": 95,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-13SM_LD",
+   "inductance_nh": 206,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 800,
+   "q_min": 95,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-14SM_LD",
+   "inductance_nh": 222,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 730,
+   "q_min": 92,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-15SM_LD",
+   "inductance_nh": 246,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 685,
+   "q_min": 95,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-16SM_LD",
+   "inductance_nh": 307,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 660,
+   "q_min": 95,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-17SM_LD",
+   "inductance_nh": 380,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 590,
+   "q_min": 95,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-18SM_LD",
+   "inductance_nh": 422,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 540,
+   "q_min": 95,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-19SM_LD",
+   "inductance_nh": 491,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 535,
+   "q_min": 95,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
+  },
+  {
+   "family": "Maxi Spring",
+   "part_number": "132-20SM_LD",
+   "inductance_nh": 538,
+   "test_frequency_mhz": 50,
+   "tolerance_codes": [
+    "G",
+    "J"
+   ],
+   "srf_min_mhz": 490,
+   "q_min": 87,
+   "q_test_frequency_mhz": 50,
+   "page": "p. 1"
   }
  ]
 }

@@ -258,10 +258,11 @@ class TestNominalSpiceDecks:
     def test_a_tank_with_a_trimmer_is_its_fixed_part_stray_and_trimmer_in_series(self):
         from filter_lib.design import DesignRequest, design, export_spice
 
-        # A 50 MHz, 5% band-pass: Cp1 is 39 pF plus a Vishay trimmer with an SRF bound.
+        # A 48 MHz, 5% band-pass with T25-6 tanks: Cp1 is 39 pF plus a Vishay trimmer with an
+        # SRF bound.
         outcome = design(
             DesignRequest(
-                "bandpass", "chebyshev", "top", 50e6, 50.0, 3, ripple_db=0.5, bandwidth_hz=2.5e6
+                "bandpass", "chebyshev", "top", 48e6, 50.0, 3, ripple_db=0.5, bandwidth_hz=2.4e6
             )
         )
         deck = export_spice(outcome, "nominal_build")

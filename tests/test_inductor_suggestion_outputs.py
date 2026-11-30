@@ -18,6 +18,7 @@ import pytest
 
 from filter_lib.cli import main
 from filter_lib.design import DesignRequest, RenderOptions, design, render_lines
+from filter_lib.shared.chip_selection import CATALOG_NOT_ASSESSED_WARNING
 from filter_lib.shared.inductor_suggestion import FORCED_KIND_NEEDS_SUGGESTIONS_MESSAGE
 
 SECTION_TITLE = "Inductor Suggestions"
@@ -84,8 +85,12 @@ def test_lp_table_shows_ranked_suggestions_per_inductor(detail, expected):
         assert COMPACT_Q_LIMIT in out
     else:
         assert "Q limit from wire DCR alone (ωL/DCR):" in out
-    # The not-checked caveat is stated once, in the toroid preamble, not per suggestion.
-    assert out.count("Not checked:") == 1
+    # Each kind's not-checked caveat is stated once, in its preamble, not per suggestion:
+    # the toroid one always, the chip one when full also lists the 1008CS chip inductors.
+    flat = " ".join(out.split())
+    assert flat.count(NOT_ASSESSED_WARNING) == 1
+    assert flat.count(CATALOG_NOT_ASSESSED_WARNING) == (1 if detail == "full" else 0)
+    assert out.count("Not checked:") == (2 if detail == "full" else 1)
     assert "not assessed" not in out
     assert INDUCTOR_NOTE_WITH_POINTER in out
 
@@ -140,7 +145,8 @@ def test_out_of_range_frequency_explains_why_no_kind_qualifies():
     out = _render(_lp_request(3e9, eseries=None))
 
     assert "No inductor suggestion qualifies:" in out
-    assert "No built-in toroid core is rated for 3 GHz." in out
+    assert "No built-in toroid core is rated for 3 GHz:" in out
+    assert "No catalog air-core coil qualifies:" in out
     assert "No chip inductor qualifies:" in out
     # The note does not point at a section that holds no suggestion.
     assert INDUCTOR_NOTE in out
@@ -302,10 +308,11 @@ def test_cli_json_and_csv_keep_the_not_assessed_warning_per_suggestion(monkeypat
 
 
 def test_bp_inductor_note_drops_the_pointer_when_no_core_suits():
-    """At 3 GHz no part of any kind qualifies, so the note must not point at an empty section."""
-    out = _render(_bp_request(3e9, 150e6, eseries=None))
+    """At 5 GHz no part of any kind qualifies, so the note must not point at an empty section."""
+    out = _render(_bp_request(5e9, 250e6, eseries=None))
 
-    assert "No built-in toroid core is rated for 3 GHz." in out
+    assert "No built-in toroid core is rated for 5 GHz:" in out
+    assert "No catalog air-core coil qualifies:" in out
     assert "No chip inductor qualifies:" in out
     assert INDUCTOR_NOTE in out
     assert INDUCTOR_NOTE_WITH_POINTER not in out

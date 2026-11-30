@@ -9,22 +9,22 @@ can cover the acceptance designs, and why the others are not offered.
 `filter_lib/shared/capacitor_grade_data.json` and choose every standard capacitor (the
 worst-case rule in [code-standards.md](code-standards.md#e-series-policy)); each packaged row
 cites the reference sheet that states its tolerance, with the URL and SHA-256 listed here. The
-chip-inductor [recommended catalog](#recommended-catalog) is packaged as
-`filter_lib/shared/chip_inductor_data.json` (one row per family and value, with its offered
-tolerance codes, test frequency, minimum SRF, minimum Q and source page, and each source's URL
-and SHA-256) and is screened as in [Coverage](#coverage-of-the-acceptance-designs) for every
+chip-inductor [recommended catalog](#recommended-catalog) and the catalog rows of
+[Inductor Family Data](component-data-sources-inductor-families.md) (chips below 10 nH and
+above 100 nH, catalog air-core coils) are packaged as `filter_lib/shared/chip_inductor_data.json`
+(one row per family and value, with its family's kind, its offered tolerance codes in percent
+or nH, test frequency, minimum SRF, minimum Q and source page, and each source's URL and
+SHA-256) and are screened as in [Coverage](#coverage-of-the-acceptance-designs) for every
 inductor; `tests/test_chip_inductor_data.py` checks every packaged row against the catalog
-table on this page. The trimmer [per-part data](#trimmer-capacitors) (Vishay, Exxelia and
+tables of both pages. The trimmer [per-part data](#trimmer-capacitors) (Vishay, Exxelia and
 Suntan TSC3S) is packaged as `filter_lib/shared/trimmer_data.json` and sizes every band-pass
 tank as a fixed part plus a trimmer; `tests/test_trimmer_data.py` checks every packaged row
-against the per-part table and the source index. The toroid and air-coil data are evidence
-only: no calculator output uses their values. The output does quote the exclusion reasons for VHF toroids and
-air-core coils below, word for word, as the reason those kinds offer no part. When a feature packages part of this page as a data file, the packaged rows must
+against the per-part table and the source index. The toroid and hand-wound air-coil data are
+evidence only: no calculator output uses their values. The output does quote the exclusion
+reasons for VHF toroids and hand-wound air-core coils below, word for word. When a feature packages part of this page as a data file, the packaged rows must
 match this page and cite the same sources; a data change updates this page in the same change.
-Two appendices hold evidence that no output uses yet:
-[Inductor Family Data](component-data-sources-inductor-families.md) (wirewound chips below 10 nH
-and above 100 nH, catalog air-core coils) and
-[Band Edges, Policy References and Design Citations](component-data-sources-band-edges.md).
+The appendix [Band Edges, Policy References and Design Citations](component-data-sources-band-edges.md)
+holds evidence that no output uses yet.
 
 ## How to read this page
 
@@ -256,7 +256,7 @@ sheets above.
 **Catalog rows, 10–100 nH.** Every value the four families make in that range. L is the
 nominal value at the stated test frequency; the tolerance code replaces the `_` in the part
 number (Coilcraft also needs termination R and packaging W, as shown); SRF and Q are
-minimums. Values outside 10–100 nH were not collected.
+minimums. Values outside 10–100 nH are in [Inductor Family Data](component-data-sources-inductor-families.md#catalog-rows).
 
 | Part (tolerance code at _) | L at test | Tolerances | SRF min | Q min at | Source |
 |---|---|---|---|---|---|
@@ -445,9 +445,9 @@ model is validated there, and none gives an upper bound, so the SRF screen canno
   (for example Midi Spring 1812SMS, 22–150 nH, SRF min 0.75–3.2 GHz, Q min 100 at 150 MHz
   [CC-MIDI-SPRING]) state a guaranteed tolerance, SRF minimum and Q minimum, so they pass the
   chip rule. They are recorded part by part in
-  [Inductor Family Data](component-data-sources-inductor-families.md). They are not packaged
-  yet, so the output still gives the reason below for every air coil.
-- **Exclusion reason (for output):** "Air-core coils are not offered: no published
+  [Inductor Family Data](component-data-sources-inductor-families.md) and packaged as the air
+  coil kind; the reason below is given only if no catalog air coil is packaged.
+- **Exclusion reason (for output):** "Hand-wound air-core coils are not offered: no published
   self-capacitance model is validated for coils of a few spaced turns, so their self-resonance
   cannot be checked."
 
@@ -617,16 +617,18 @@ The counts are tolerance variants in the catalog rows above that pass the screen
 screen is the ratio to the catalog value (the 5 % check); the error budget gives each
 contribution in percent of the target, terms rounded, so the total is the worst-case error.
 
-| Design and inductor | Chip inductor (recommended catalog) | Drift screen (of catalog L) | Worst ends, % of target: mismatch + tolerance + drift = total | Achieved L | VHF toroid | Air coil |
+| Design and inductor | Chip inductor (recommended catalog) | Drift screen (of catalog L) | Worst ends, % of target: mismatch + tolerance + drift = total | Achieved L | VHF toroid | Catalog air coil (count), worst case |
 |---|---|---|---|---|---|---|
-| LP 146 MHz, 74.7381 nH | **LQW15AN75NG80D** (18 qualify) | −0.17 to +0.20 % | upper +0.35 + 2.01 + 0.20 = +2.56; lower +0.35 − 2.01 − 0.17 = −1.83 | 75.148 nH; C_self 0.0587 pF | no SRF basis | no validated model for 2–6 turns |
-| LP 222 MHz, 49.1521 nH | **LQW18AN48NG80D** (19) | −0.14 to +0.54 % | upper −2.34 + 1.95 + 0.54 = +0.15; lower −2.34 − 1.95 − 0.13 = −4.43 | 48.260 nH; C_self 0.0725 pF | no SRF basis | no validated model |
-| LP 440 MHz, 24.7995 nH | **LQW15AN25NG80D** (17) | −0.06 to +1.10 % | upper +0.81 + 2.02 + 1.14 = +3.96; lower +0.81 − 2.02 − 0.06 = −1.27 | 25.276 nH; C_self 0.0603 pF | no SRF basis | no validated model; C_self limit 0.251 pF below the validated range |
-| BP 146 MHz, 54.5148 nH (as designed) | **0603CS-56NXGRW** (18) | −1.11 to 0 % | upper +2.72 + 2.05 + 0 = +4.78; lower +2.72 − 2.05 − 1.12 = −0.45 | 55.718 nH; C_self 0.1267 pF | no SRF basis | no validated model |
-| BP 146 MHz with `--tank-inductance 21nH` | **LQW15AN21NG80D** (12) | −0.05 to +0.06 % | upper 0 + 2.00 + 0.06 = +2.06; lower 0 − 2.00 − 0.05 = −2.05 | 21.012 nH; C_self 0.0596 pF | no SRF basis | no validated model |
-| BP 146 MHz with `--tank-inductance 20nH` | **LQW18AN20NG00D** (9) | −0.04 to +0.05 % | upper 0 + 2.00 + 0.05 = +2.05; lower 0 − 2.00 − 0.04 = −2.04 | 20.010 nH; C_self 0.0528 pF | no SRF basis | no validated model |
+| LP 146 MHz, 74.7381 nH | **LQW15AN75NG80D** (18 qualify) | −0.17 to +0.20 % | upper +0.35 + 2.01 + 0.20 = +2.56; lower +0.35 − 2.01 − 0.17 = −1.83 | 75.148 nH; C_self 0.0587 pF | no SRF basis | none: every catalog coil misses a limit |
+| LP 222 MHz, 49.1521 nH | **LQW18AN48NG80D** (19) | −0.14 to +0.54 % | upper −2.34 + 1.95 + 0.54 = +0.15; lower −2.34 − 1.95 − 0.13 = −4.43 | 48.260 nH; C_self 0.0725 pF | no SRF basis | **1812SMS-47NGLC** (2), −6.77 to −1.87 % |
+| LP 440 MHz, 24.7995 nH | **LQW15AN25NG80D** (17) | −0.06 to +1.10 % | upper +0.81 + 2.02 + 1.14 = +3.96; lower +0.81 − 2.02 − 0.06 = −1.27 | 25.276 nH; C_self 0.0603 pF | no SRF basis | **2508-23NGLC** (1), −9.95 to −3.51 % |
+| BP 146 MHz, 54.5148 nH (as designed) | **0603CS-56NXGRW** (18) | −1.11 to 0 % | upper +2.72 + 2.05 + 0 = +4.78; lower +2.72 − 2.05 − 1.12 = −0.45 | 55.718 nH; C_self 0.1267 pF | no SRF basis | **1812SMS-56NGLC** (2), −0.34 to +4.78 % |
+| BP 146 MHz with `--tank-inductance 21nH` | **LQW15AN21NG80D** (12) | −0.05 to +0.06 % | upper 0 + 2.00 + 0.06 = +2.06; lower 0 − 2.00 − 0.05 = −2.05 | 21.012 nH; C_self 0.0596 pF | no SRF basis | **B07TFLC** (5), +3.19 to +5.81 % |
+| BP 146 MHz with `--tank-inductance 20nH` | **LQW18AN20NG00D** (9) | −0.04 to +0.05 % | upper 0 + 2.00 + 0.05 = +2.05; lower 0 − 2.00 − 0.04 = −2.04 | 20.010 nH; C_self 0.0528 pF | no SRF basis | **A05TFLC** (2), −8.75 to −6.58 % |
 
-- Every inductor of every acceptance design has a qualifying chip inductor. The band-pass
+- Every inductor of every acceptance design has a qualifying chip inductor. Where a catalog
+  air coil also qualifies it comes first in kind order and is the default pick (the build's
+  and the tank sizing's); the chip results above are unchanged. The band-pass
   coupling advice can reach 1 pF with 21 nH (in the catalog only LQW15AN21N_80D supplies that
   value) or with 20 nH (LQW18AN20N_00D or LQW15AN20N_80D); 22 nH gives 0.957 pF and fails.
 - Close misses show the budget at work: 0603CS-47NXJRW fails 49.15 nH at −10.07 %, and
@@ -649,15 +651,16 @@ contribution in percent of the target, terms rounded, so the total is the worst-
 | Coilcraft square air core (0806SQ to 2929SQ) and 1010VS, 1212VS, 2014VS | **No-go** | none | Q typical only (and SRF typical except 1515SQ to 2929SQ) |
 | Coilcraft 1512SP, 2712SP, GA309x, WA309x | **No-go** | none | SRF typical (and Q typical for GA309x, WA309x) |
 
-Chip inductors are the only inductor kind added for VHF/UHF so far. Legacy HF toroids (mixes
-2 and 6) are unaffected and keep their "SRF not checked" status.
+Chip inductors and catalog air-core coils are the inductor kinds offered for VHF/UHF. Legacy HF
+toroids (mixes 2 and 6) are unaffected and keep their "SRF not checked" status.
 
 **Open questions from the design brief, answered:**
 
 1. *Is any air-coil model validated for 2–6 spaced turns, so that air coils can serve 222 and
    440 MHz?* No. The inductance formula has one measured comparison for 2–9 turns (one coil
    radius, 2–3 % high), but no self-capacitance model is validated for so few turns, and none
-   gives an upper bound (Air-core coils above). Air coils are not offered on any band.
+   gives an upper bound (Air-core coils above). Hand-wound coils are not offered on any band;
+   catalog air-core coils, orderable parts with guaranteed limits, are.
 2. *Does any VHF toroid have a sourced SRF basis?* No (VHF iron-powder toroids above), so VHF
    toroids are excluded.
 3. *Is there a source for the per-part layout stray?* No (Layout stray above); 0.2 pF stays a

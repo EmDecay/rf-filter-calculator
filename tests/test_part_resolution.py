@@ -21,7 +21,7 @@ from filter_lib.design.part_resolution import (
     resolve_parts_for,
 )
 from filter_lib.shared.build_types import BuildAnalysisCancelled
-from filter_lib.shared.chip_selection import no_qualifying_chip_reason
+from filter_lib.shared.chip_selection import no_qualifying_part_reason
 from filter_lib.shared.eseries import MatchPolicy, match_component
 from filter_lib.shared.inductor_suggestion import (
     AIR_COIL_EXCLUSION,
@@ -36,7 +36,7 @@ from filter_lib.shared.inductor_suggestion import (
     InductorSuggestion,
     KindSuggestions,
 )
-from filter_lib.shared.srf_screen import LIMIT_ALLOWANCE, CheckWindow, PartModel
+from filter_lib.shared.srf_screen import LIMIT_ALLOWANCE, LIMIT_DRIFT, CheckWindow, PartModel
 from filter_lib.shared.toroid_selection import find_core_candidates, no_suitable_core_reason
 
 PACKAGE = Path(__file__).resolve().parents[1] / "filter_lib"
@@ -60,8 +60,17 @@ def _vhf(**overrides) -> DesignRequest:
     return _ladder(filter_type="chebyshev", frequency_hz=146e6, ripple_db=0.1, **overrides)
 
 
-# The 10 MHz ladder's inductors (about 1 µH) are far above the chip catalog.
-HF_CHIP_REASON = no_qualifying_chip_reason(frozenset({LIMIT_ALLOWANCE}), CheckWindow(0.0, 10e6))
+# The 10 MHz ladder's inductors (about 1.3 µH) are far above the air-coil catalog; toroids
+# and 1008CS chip inductors qualify.
+HF_AIR_COIL_REASON = no_qualifying_part_reason(
+    "air-coil", frozenset({LIMIT_ALLOWANCE}), CheckWindow(0.0, 10e6)
+)
+# At 500 ohm they are about 12.9 µH, above the chip catalog too, whose largest parts also
+# drift more than 5 % at 10 MHz; the toroids still qualify.
+FAR_IMPEDANCE = 500.0
+HF_CHIP_REASON = no_qualifying_part_reason(
+    "chip", frozenset({LIMIT_ALLOWANCE, LIMIT_DRIFT}), CheckWindow(0.0, 10e6)
+)
 
 
 def _bandpass(**overrides) -> DesignRequest:
@@ -138,34 +147,82 @@ def test_the_budget_s_terms_add_up_to_the_winding_s_true_worst_case():
     )
 
 
-def test_kinds_never_offered_state_their_sourced_reasons():
+def test_a_catalog_air_coil_far_from_the_target_names_the_allowance_that_failed():
+    inductor = design(_ladder()).parts.inductor("L1")
+
+    assert inductor.kind("air-coil") == KindSuggestions("air-coil", reason_none=HF_AIR_COIL_REASON)
+    assert HF_AIR_COIL_REASON == (
+        "No catalog air-core coil qualifies: every part in the built-in air-core coil catalog "
+        "(1.65 nH to 538.00 nH) misses this inductance by more than ±10% once its tolerance "
+        "and SRF drift are counted (checked from DC to 10 MHz)."
+    )
+
+
+def test_hand_wound_air_coils_are_named_only_when_no_catalog_coil_is_packaged(monkeypatch):
+    from filter_lib.shared import chip_selection
+
+    packaged = chip_selection.catalog_parts
+    monkeypatch.setattr(
+        chip_selection,
+        "catalog_parts",
+        lambda kind=None: () if kind == "air-coil" else packaged(kind),
+    )
     inductor = design(_ladder()).parts.inductor("L1")
 
     assert inductor.kind("air-coil") == KindSuggestions("air-coil", reason_none=AIR_COIL_EXCLUSION)
+    assert AIR_COIL_EXCLUSION.startswith("Hand-wound air-core coils are not offered: ")
+    assert inductor.kind("chip").suggestions
 
 
-def test_a_chip_inductor_far_from_the_catalog_names_the_allowance_that_failed():
+def test_a_catalog_with_no_chip_inductor_says_so(monkeypatch):
+    from filter_lib.shared import chip_selection
+
+    packaged = chip_selection.catalog_parts
+    monkeypatch.setattr(
+        chip_selection,
+        "catalog_parts",
+        lambda kind=None: () if kind == "chip" else packaged(kind),
+    )
     inductor = design(_ladder()).parts.inductor("L1")
+
+    assert inductor.kind("chip") == KindSuggestions(
+        "chip", reason_none=chip_selection.EMPTY_CHIP_CATALOG_REASON
+    )
+    assert inductor.kind("toroid").suggestions
+
+
+def test_a_chip_inductor_far_from_the_catalog_names_the_limits_that_failed():
+    inductor = design(_ladder(impedance=FAR_IMPEDANCE)).parts.inductor("L1")
 
     assert inductor.kind("chip") == KindSuggestions("chip", reason_none=HF_CHIP_REASON)
     assert HF_CHIP_REASON == (
-        "No chip inductor qualifies: every part in the built-in chip catalog (10.00 nH to "
-        "100.00 nH) misses this inductance by more than ±10% once its tolerance and SRF "
-        "drift are counted (checked from DC to 10 MHz)."
+        "No chip inductor qualifies: each part in the built-in chip catalog (1.30 nH to "
+        "8.20 µH) either drifts more than ±5% from its catalog value from DC to 10 MHz "
+        "because of its self-resonance or misses this inductance by more than ±10% once its "
+        "tolerance and SRF drift are counted."
     )
+    assert inductor.kind("toroid").suggestions
 
 
 def test_suggestions_are_listed_by_kind_then_rank():
     inductor = design(_ladder()).parts.inductor("L1")
 
-    assert inductor.suggestions == inductor.kind("toroid").suggestions
+    assert inductor.suggestions == (
+        *inductor.kind("toroid").suggestions,
+        *inductor.kind("air-coil").suggestions,
+        *inductor.kind("chip").suggestions,
+    )
+    assert [item.kind for item in inductor.suggestions] == ["toroid"] * 3 + ["chip"] * 3
 
 
 def test_no_rated_core_names_the_frequency_and_the_vhf_exclusion():
     inductor = design(_vhf()).parts.inductor("L1")
     reason = inductor.kind("toroid").reason_none
 
-    assert reason == f"No built-in toroid core is rated for 146 MHz. {VHF_TOROID_EXCLUSION}"
+    assert reason == (
+        "No built-in toroid core is rated for 146 MHz: mix 2 cores are rated from 2 MHz to "
+        f"30 MHz and mix 6 cores from 10 MHz to 50 MHz. {VHF_TOROID_EXCLUSION}"
+    )
     # The chip inductors are then the only suggestions, and "best" is the first of them.
     assert inductor.suggestions == inductor.kind("chip").suggestions
     assert inductor.best == inductor.kind("chip").suggestions[0]
@@ -383,10 +440,13 @@ def test_a_forced_kind_with_a_part_builds_that_part():
 
 
 @pytest.mark.parametrize(
-    "kind, reason", [("air-coil", AIR_COIL_EXCLUSION), ("chip", HF_CHIP_REASON)]
+    "kind, reason, impedance",
+    [("air-coil", HF_AIR_COIL_REASON, 50.0), ("chip", HF_CHIP_REASON, FAR_IMPEDANCE)],
 )
-def test_a_forced_kind_without_a_part_builds_the_calculated_value_and_says_why(kind, reason):
-    inductor = design(_ladder(build_inductors=kind)).parts.inductor("L1")
+def test_a_forced_kind_without_a_part_builds_the_calculated_value_and_says_why(
+    kind, reason, impedance
+):
+    inductor = design(_ladder(build_inductors=kind, impedance=impedance)).parts.inductor("L1")
 
     assert inductor.build_pick is None
     assert inductor.build_status == NO_QUALIFYING_SUGGESTION
@@ -663,7 +723,7 @@ SELECTORS = {
     "find_core_candidates": {"shared/toroid_selection.py"},
     "recommend_cores": set(),
     "suggest_toroids": set(),
-    "suggest_chips": set(),
+    "suggest_catalog_parts": set(),
     "size_tanks": set(),
 }
 

@@ -21,7 +21,7 @@ import pytest
 from filter_lib.shared.srf_screen import DESIGN_ALLOWANCE_PCT, DRIFT_ALLOWANCE_PCT
 from tests.cli_parity_helpers import cli_stdout
 
-IMPLEMENTED_THROUGH_PHASE = 2
+IMPLEMENTED_THROUGH_PHASE = 3
 LAST_PHASE = 11
 FIXTURE = Path(__file__).parent / "fixtures" / "buildable_matrix_expectations.json"
 INDUCTOR_KINDS = ("toroid", "air-coil", "chip")
@@ -290,9 +290,18 @@ def test_no_outcome_due_by_this_phase_is_still_waiting_to_be_fixed():
     assert waiting == []
 
 
+def _part_level(argv: list[str]) -> list[str]:
+    """The cell's command without its build: parts are resolved from the design alone."""
+    return [arg for arg in argv if arg != "--sim-build"]
+
+
 def _check_inductors(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
-    """Each inductor's value, its shown pick, and each kind's first part or the limits it failed."""
-    data = json.loads(cli_stdout(monkeypatch, capsys, *argv, "--format", "json"))
+    """Each inductor's value, its shown pick, and each kind's first part or the limits it failed.
+
+    Like the capacitors, the inductors are resolved from the design alone, so the check runs
+    the cell without its build.
+    """
+    data = json.loads(cli_stdout(monkeypatch, capsys, *_part_level(argv), "--format", "json"))
     inductors = {item["name"]: item for item in data["components"]["inductors"]}
     assert set(inductors) == set(expected)
     for name, want in expected.items():
@@ -326,8 +335,7 @@ def _check_capacitors(monkeypatch, capsys, argv: list[str], expected: dict) -> N
     ``every_capacitor`` lists every capacitor of the design; ``couplers_and_ends`` only those.
     A band-pass tank also names the neighbours its need holds at their calculated values.
     """
-    part_level = [arg for arg in argv if arg != "--sim-build"]
-    data = json.loads(cli_stdout(monkeypatch, capsys, *part_level, "--format", "json"))
+    data = json.loads(cli_stdout(monkeypatch, capsys, *_part_level(argv), "--format", "json"))
     rows = {
         row["name"]: row
         for group in data["components"].values()

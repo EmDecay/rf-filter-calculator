@@ -423,9 +423,9 @@ class TestNominalRealization:
         )
 
     def test_poor_integer_turn_match_is_an_exact_fallback(self):
-        # 3 nH: no whole-turn winding on a rated core, and below the chip catalog.
+        # 0.5 nH: no whole-turn winding on a rated core, and below every catalog part.
         result = _lp_result()
-        result["inductors"] = [3e-9]
+        result["inductors"] = [0.5e-9]
         realization = realize_nominal_build(
             result, "lowpass", BuildConfig(), parts=parts_for(result, "lowpass")
         )
@@ -433,7 +433,7 @@ class TestNominalRealization:
         substitution = next(item for item in realization.substitutions if item.kind == "L")
         assert substitution.method == "exact_fallback"
         assert substitution.status == "no_verified_candidate"
-        assert substitution.nominal_value == 3e-9
+        assert substitution.nominal_value == 0.5e-9
 
     def test_loss_reference_override_does_not_change_toroid_screen_frequency(self):
         result = _lp_result(frequency_hz=30e6)
