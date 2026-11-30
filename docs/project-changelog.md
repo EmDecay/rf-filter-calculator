@@ -436,10 +436,10 @@ only labels changed.
   its own header line (**Edge Headroom**, **Internal Ripple**). The Response Check line becomes
   two results: **Mask Check** (`Mask met`, `Mask missed (by X dB at F)` with the closest trial
   kept, or `Not checked: the calculation limit (40 calibrations per design) was reached first`)
-  and **Shape Check** (`Shape confirmed` or `Shape not confirmed; see warnings below`, the
-  response check with its limits unchanged). With 3 resonators `80m` and `160m` are wider than
-  the 10% fractional bandwidth the shape check was tested to, so they show `Mask met` with
-  `Shape not confirmed`; with 9 resonators at 0.1 dB both miss the mask.
+  and **Shape Check** (`Shape confirmed`, or each failed check of the response check on its own
+  line, with its limits unchanged; see *Band-pass response check up to 25% fractional
+  bandwidth* below). With 3 resonators at 0.1 dB `80m` and `160m` show `Mask met` with their
+  passband shape and ripple not confirmed; with 9 resonators at 0.1 dB both miss the mask.
   The printed −3 dB edges, center and bandwidth are the calculated design's half-power points.
   A starting estimate the input checks refuse gets a plain message that suggests a larger ripple
   or more resonators (`bp ch top --band 80m -n 3 -r 0.000001`: an estimated −3 dB bandwidth of
@@ -484,6 +484,64 @@ only labels changed.
   expected outcomes; `tests/test_design_runtime_budget.py` (`runtime_budget`) holds the costliest
   preset, a nine-resonator `70cm` band-pass at 0.1 dB that misses its mask after both remedies
   and spends the whole budget in its advice, inside the web's time limit.
+
+### Band-pass response check up to 25% fractional bandwidth
+
+- **Changed (breaking): the response check's range and statuses.** The fixed 10% ceiling is
+  replaced by the tested range, up to 25% fractional bandwidth (`BANDPASS_TESTED_FBW_MAX`, which
+  replaces `BANDPASS_EDGE_CALIBRATION_FBW_MAX`). Within it each design's own checks decide:
+  `response_validation_status` is `validated` when every check passes, otherwise
+  `not_confirmed`, with the failed checks in `synthesis_validation.failed_checks`
+  (`single_passband`, `outer_edges`, `passband_shape`, `ripple`, `near_stopband`). Above 25% it
+  is `outside_tested_range`: the passband shape is not checked, while a response above −3 dB in
+  separate ranges is still reported. `outside_validated_envelope` is removed, with no alias.
+  `synthesis_validation` gains `within_tested_range`; `validation_limits` is unchanged, and no
+  limit is loosened.
+- Designs from 10% to 25% that pass every check are now `validated`: for example a 20%
+  four-resonator Bessel band-pass (shape error 0.167 dB) and the `6m` (13.1%) and `70cm`
+  (11.7%) band-pass presets at 0.1 dB. The 17 not-confirmed cells of the 1–10% study keep their
+  outcome, now named `not_confirmed`.
+- **Fixed: the Chebyshev ripple check read low.** It measured only the sweep points inside the
+  ripple band, so the band's edges (its lowest points) and its peaks fell between points: a 12%
+  three-resonator design at 0.25 dB read 0.4457 dB, under its 0.45 dB limit, though the circuit
+  is 0.4602 dB down at the upper edge. Both edges are now measured and every peak and trough is
+  refined by golden section (the cancellation check is polled before each solve). Three 10%
+  cells of the study (three and five resonators at 1 dB, seven at 0.5 dB) now miss the ripple
+  limit by 0.006 to 0.021 dB, so the 1–10% study reads 103 validated, 20 not confirmed and 5
+  rejected. `shared/response_refinement.py` makes `refine_extremum` public.
+- Above the tested range JSON `shape_validated` and `stopband_samples_validated` are `null`
+  (not checked; the measurements stay recorded), and the scope line under the table says which
+  checks ran. Every band-pass `synthesis_validation` now carries `failed_checks` (empty when
+  every check passed) and `within_tested_range`. A percentage just above a limit keeps the
+  digits that put it there (`Fractional bandwidth 25.001% is above the 25%`), and a check's
+  limit is printed in full when two decimals would round it.
+- **The Response Check line explains itself.** Instead of `Not confirmed; see warnings below`,
+  it lists each failed check on its own line with its measured figure and limit, for example
+  `Passband shape not confirmed: shape error 0.51 dB (limit 0.30 dB)`, `Passband ripple not
+  confirmed: ripple 0.46 dB (limit 0.30 dB, the requested 0.1 dB plus 0.2 dB)`, `Response just
+  outside the passband not confirmed: 11.47 dB from the ideal response (limit 8.00 dB)` and
+  `Single passband not confirmed: the response is above -3 dB in 2 separate ranges`. A check
+  that passed is never named. Above the tested range the line reads `Not checked: passband
+  shape. The bandwidth is wider than the range the calculator has validated (25%).`, on a line
+  of its own. A preset's **Shape Check** uses the same lines (`Shape confirmed` when every check
+  passes), so `--band 80m` band-pass reads `Mask met` with its shape and ripple lines.
+- **Warnings.** One warning per failed check replaces the shared shape warning, which named the
+  passband shape, ripple and near-stopband points together whichever had failed; the
+  split-response warning starts with its check's text. The above-range warning starts at 25%
+  and says the passband shape is not checked; the wizard's live hint names the 25% range. The
+  coupling advice says when its rerun's passband shape is not checked.
+- **Python API.** `bandpass/response_verification.py` gains the statuses (`VALIDATED`,
+  `NOT_CONFIRMED`, `OUTSIDE_TESTED_RANGE`), the check names and `response_check_status`; the
+  new module `bandpass/response_check_text.py` words each check; `bandpass/display.py` gains
+  `response_check_lines`; `shared/band_presets.py` makes `header_line` public and drops
+  `SHAPE_NOT_CONFIRMED_TEXT`; `input_validation` gains `fbw_tested_hint`.
+- **Tests.** The band-pass matrix gains 96 cells at 15%, 20% and 25% (224 in all), each asserted
+  check by check against `tests/bandpass_response_oracle.py`, which reproduces the column
+  counts (15%: 9 pass, 19 miss a check, 4 rejected; 20%: 1, 26, 5; 25%: 0, 26, 6).
+  `TestBandpassPresetAcceptance` covers every band-pass preset at 0.1 dB and 0.5 dB and with
+  Butterworth and Bessel, plus the nine-resonator `70cm` cell whose remedies run out, asserting
+  the edge gate, containment and the response check separately. The buildable acceptance
+  matrix fixes its `response_check` outcomes.
 
 ### Changed
 

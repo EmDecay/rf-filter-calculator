@@ -234,12 +234,23 @@ uv run filter-calc bp bw top -f 14.2MHz -b 500kHz \
 ```
 
 The calculator places each top-coupled design's −3 dB edges where requested and prints a
-**Response Check** line (`response_validation_status` in JSON): `Passed (simulated circuit
-matches the requested response)` or `Not confirmed; see warnings below`. The verified range
-goes up to 10% fractional bandwidth, but some designs within it are not confirmed and some
-cannot be built; check each result. The check covers the −3 dB edges, the passband shape, and
-points just outside the passband; farther out, top-coupled rejection can differ from the ideal
-response and is not checked. The `Attenuation at 2×f₀ … at 3×f₀` line (`harmonic_response` in
+**Response Check** line (`response_validation_status` in JSON). The check covers the −3 dB
+edges, a single passband, the passband shape, Chebyshev ripple, and points just outside the
+passband; farther out, top-coupled rejection can differ from the ideal response and is not
+checked. Up to 25% fractional bandwidth (the tested range) each design's own checks decide:
+
+- `Passed (simulated circuit matches the requested response)` (`validated`) when every check
+  passes.
+- Otherwise one line per failed check, naming its measured figure and its limit (`not_confirmed`,
+  with the checks in `synthesis_validation.failed_checks`), for example
+  `Passband shape not confirmed: shape error 0.42 dB (limit 0.30 dB)` or
+  `Single passband not confirmed: the response is above -3 dB in 2 separate ranges`.
+- Above 25%: `Not checked: passband shape. The bandwidth is wider than the range the calculator
+  has validated (25%).` (`outside_tested_range`). A response above −3 dB in separate ranges is
+  still reported, on its own line.
+
+Wide designs often miss the shape check even inside the tested range, and some cannot be built;
+check each result. The `Attenuation at 2×f₀ … at 3×f₀` line (`harmonic_response` in
 JSON) reports the lossless circuit there, without an acceptance limit.
 
 The **Insertion loss at f₀** block gives, for each resonator Qu, the Cohn estimate (a small-loss
@@ -432,11 +443,20 @@ The header then gives two separate results in place of the Response Check line:
 - **Mask Check**: `Mask met`; `Mask missed (by X dB at F)` when the remedies run out (the
   closest trial is kept); or `Not checked: the calculation limit (40 calibrations per design)
   was reached first`.
-- **Shape Check**: `Shape confirmed` or `Shape not confirmed; see warnings below`, from the
-  [response check](#bandpass-command) with its usual limits. With 3 resonators `80m` and
-  `160m` are wider than the 10% fractional bandwidth that check was tested to, so they show
-  `Mask met` with `Shape not confirmed`. The outcome depends on the design: the same bands
-  with 9 resonators at 0.1 dB report `Mask missed`.
+- **Shape Check**: `Shape confirmed`, or one line per failed check, from the
+  [response check](#bandpass-command) with its usual limits (or `Not checked: passband shape`
+  above 25% fractional bandwidth). With 3 resonators at 0.1 dB, `80m` and `160m` (about 24%
+  fractional bandwidth) show `Mask met` with `Passband shape not confirmed` and `Passband ripple
+  not confirmed`. The outcome depends on the design: the same bands with 9 resonators at 0.1 dB
+  report `Mask missed`.
+
+**Mask met, shape not confirmed** means the calculated circuit keeps the whole mask within the
+passband limit, but its response differs from the ideal shape by more than the check allows
+(the numbers are on the Shape Check lines). The band is passed; the response differs from the
+ideal in the ways those lines name. Before building, look at the response plot
+(`--plot`) to see whether the difference matters for your use, or try more resonators. Above
+40% fractional bandwidth a coupled-resonator design becomes impractical; use a high-pass filter
+followed by a low-pass filter instead.
 
 The −3 dB edges, center and bandwidth printed for a preset are the calculated design's
 half-power points. A starting estimate that the input checks refuse gets a plain message: `80m`

@@ -323,6 +323,12 @@ class TestValidationRecordMatchesIndependentMeasurement:
         in_ripple_band = [
             value for delta, value in normalized.items() if abs(delta) <= ripple_limit
         ]
+        if family == "chebyshev":
+            # The ripple band's own edges, where an equal-ripple response is lowest.
+            in_ripple_band += [
+                _gain_db(result, _frequency_at_deviation(side * ripple_limit, f0, bw)) - peak_db
+                for side in (-1.0, 1.0)
+            ]
         variation = max(in_ripple_band) - min(in_ripple_band)
         assert validation["measured_passband_variation_db"] == pytest.approx(variation, abs=1e-4)
 
@@ -346,14 +352,17 @@ class TestValidationRecordMatchesIndependentMeasurement:
         shape_ok = shape_error <= 0.30 and max(errors) <= 8.0
         if family == "chebyshev":
             shape_ok = shape_ok and variation <= ripple_db + 0.20
-        in_envelope = bw / f0 <= 0.10
+        # Inside the 25% tested range the measured shape decides (15% passes here).
+        in_tested_range = bw / f0 <= 0.25
         assert validation["edge_validated"] is True
         assert validation["shape_validated"] is shape_ok
-        assert validation["validated"] is (shape_ok and in_envelope)
-        assert result["response_validation_status"] == (
-            "validated" if shape_ok and in_envelope else "outside_validated_envelope"
-        )
-        if shape_ok and in_envelope:
+        assert validation["validated"] is (shape_ok and in_tested_range)
+        if not in_tested_range:
+            expected_status = "outside_tested_range"
+        else:
+            expected_status = "validated" if shape_ok else "not_confirmed"
+        assert result["response_validation_status"] == expected_status
+        if expected_status == "validated":
             assert result["warnings"] == []
 
 

@@ -9,7 +9,7 @@ from ..shared.lp_hp_base_transfer_functions import (
 from ..shared.transfer_functions import chebyshev_polynomial as chebyshev_polynomial
 from ..shared.transfer_functions import magnitude_to_db as magnitude_to_db
 from .design_constants import (
-    BANDPASS_EDGE_CALIBRATION_FBW_MAX as BANDPASS_EDGE_CALIBRATION_FBW_MAX,
+    BANDPASS_TESTED_FBW_MAX as BANDPASS_TESTED_FBW_MAX,
 )
 from .design_constants import (
     CHEBYSHEV_RIPPLE_ALLOWANCE_DB as CHEBYSHEV_RIPPLE_ALLOWANCE_DB,

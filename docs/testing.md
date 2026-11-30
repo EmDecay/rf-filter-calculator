@@ -86,14 +86,19 @@ The bandpass tests do not rely only on synthesis internals. They build the produ
 passive circuit, run a dense nodal sweep, locate the center-connected −3 dB region and
 outer skirts, and compare measured center, bandwidth, shape, ripple, and stopband points.
 
-An exhaustive 128-cell study spans:
+An exhaustive 224-cell study spans:
 
 - Butterworth and Bessel orders 2–9;
 - Chebyshev odd orders 3, 5, 7, and 9;
-- multiple fractional bandwidths and Chebyshev ripple values.
+- fractional bandwidths of 1%, 2%, 5%, 10%, 15%, 20% and 25% (the tested range) and Chebyshev
+  ripples of 0.1, 0.5, 1 and 3 dB.
 
-The matrix locks the documented validated/outside/unsupported classifications and checks
-that each individual result reports its own status.
+Each cell is judged check by check by `tests/bandpass_response_oracle.py`, an independent
+sweep of the circuit: `validated`, `not_confirmed` with the checks that failed, or rejected with
+its plain message; the column counts are asserted too. `TestBandpassPresetAcceptance` runs
+every band-pass preset (Chebyshev 0.1 and 0.5 dB, Butterworth, Bessel) and asserts its edge
+gate, its containment over the mask and its response check separately. Each result must report
+its own status.
 
 The matrix verifier shares the production netlist builder and solver, and the calibration
 loop can absorb a first-order synthesis error. For both reasons, it is not the only check

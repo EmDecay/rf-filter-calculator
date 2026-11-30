@@ -25,7 +25,7 @@ from tests.cli_parity_helpers import cli_stdout
 # oracle's within this relative tolerance (both calibrations converge far tighter).
 CALIBRATED_REL = 1e-6
 
-IMPLEMENTED_THROUGH_PHASE = 4
+IMPLEMENTED_THROUGH_PHASE = 5
 LAST_PHASE = 11
 FIXTURE = Path(__file__).parent / "fixtures" / "buildable_matrix_expectations.json"
 INDUCTOR_KINDS = ("toroid", "air-coil", "chip")
@@ -137,7 +137,7 @@ NAMED_CELLS = {
     "F2": ("range-hp-450mhz-n9-pi", None),
     "F3": ("range-hp-450mhz-n9-t-z200", None),
     "F4": ("range-hp-450mhz-n9-t", None),
-    "F5": (None, None),
+    "F5": (["preset-160m-bp", "preset-80m-bp"], None),
 }
 # Outcomes the evidence gate decided (phase 1): each must stay a value from its phase.
 HAND_ENTERED_GROUPS = (
@@ -422,10 +422,21 @@ def _check_design(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
     assert preset["containment"]["min_gain_db"] == pytest.approx(expected["min_gain_db"], abs=2e-4)
 
 
+def _check_response_check(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
+    """A band-pass design's response check status and the checks it failed, in order.
+
+    The check judges the calculated design, so it runs the cell without its build.
+    """
+    data = _part_level_json(monkeypatch, capsys, argv)
+    assert data["response_validation_status"] == expected["status"]
+    assert data["synthesis_validation"]["failed_checks"] == expected["failed_checks"]
+
+
 CHECKERS = {
     "inductors": _check_inductors,
     "capacitors": _check_capacitors,
     "design": _check_design,
+    "response_check": _check_response_check,
 }
 
 
@@ -470,10 +481,22 @@ def _mask_met(item: dict) -> None:
         assert field["value"]["containment"] == "mask_met", name
 
 
+def _mask_met_shape_not_confirmed(item: dict) -> None:
+    """Each named wide preset meets its mask, and its measured shape misses a limit."""
+    _mask_met(item)
+    for name in item["cell"]:
+        cell = next(cell for cell in _cells() if cell["id"] == name)
+        field = cell["expected"]["response_check"]
+        assert field["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
+        assert field["value"]["status"] == "not_confirmed", name
+        assert "passband_shape" in field["value"]["failed_checks"], name
+
+
 # Named outcomes that hold through a cell's own fields; the rest get checkers in their phases.
 NAMED_CHECKERS = {
     "F2": _every_inductor_has_a_part,
     "F3": _sub_pf_series_capacitors,
+    "F5": _mask_met_shape_not_confirmed,
     "S5": _mask_met,
     "S6": _mask_met,
 }

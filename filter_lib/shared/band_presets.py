@@ -72,7 +72,6 @@ NOT_CHECKED = "not_checked"
 CONTAINMENT_STATUSES = (MASK_MET, MASK_MISSED, NOT_CHECKED)
 MASK_MET_TEXT = "Mask met"
 SHAPE_CONFIRMED_TEXT = "Shape confirmed"
-SHAPE_NOT_CONFIRMED_TEXT = "Shape not confirmed; see warnings below"
 # Header rows wrap at the width the build-simulation bullets use.
 HEADER_WRAP_WIDTH = 96
 
@@ -387,12 +386,15 @@ def _allocation_text(allocation: dict[str, Any]) -> str:
     )
 
 
-def _header_line(label: str, text: str) -> list[str]:
-    """One header row, wrapped under its value column (the build bullets' width)."""
+def header_line(label: str, text: str) -> list[str]:
+    """One header row, wrapped under its value column (the build bullets' width).
+
+    An empty ``label`` starts a further line of the row above, under its value column.
+    """
     return textwrap.wrap(
         text,
         width=HEADER_WRAP_WIDTH,
-        initial_indent=f"{label + ':':<21}",
+        initial_indent=f"{label + ':':<21}" if label else " " * 21,
         subsequent_indent=" " * 21,
         break_on_hyphens=False,
     )
@@ -402,19 +404,19 @@ def preset_header_lines(record: dict[str, Any]) -> list[str]:
     """The header lines naming a band preset: its band, mask and passband limit."""
     band = _span_text(*record["band_hz"])
     lines = [
-        *_header_line("Band Preset", f"{record['name']}, {band} ({record['label']})"),
-        *_header_line(
+        *header_line("Band Preset", f"{record['name']}, {band} ({record['label']})"),
+        *header_line(
             "Mask",
             f"{_span_text(*record['mask_hz'])}, the band plus "
             f"{MASK_MARGIN_FRACTION * 100:g}% of its width on each side",
         ),
-        *_header_line(
+        *header_line(
             "Passband Limit",
             f"{record['passband_limit_db']:g} dB loss at most over the whole mask",
         ),
     ]
     if record.get("allocation") is not None:
-        lines.extend(_header_line("Allocation", _allocation_text(record["allocation"])))
+        lines.extend(header_line("Allocation", _allocation_text(record["allocation"])))
     return lines
 
 
@@ -423,13 +425,13 @@ def preset_remedy_lines(record: dict[str, Any]) -> list[str]:
     remedy = record.get("remedy") or {}
     if remedy.get("kind") == "edge_headroom":
         targets = _span_text(*remedy["targets_hz"])
-        return _header_line(
+        return header_line(
             "Edge Headroom",
             f"passband limit placed at {targets}, {remedy['widening'] * 100:g}% wider than "
             "the mask, to keep the mask inside",
         )
     if record.get("internal_ripple_db") is not None:
-        return _header_line(
+        return header_line(
             "Internal Ripple",
             f"{record['internal_ripple_db']:.6g} dB, designed below the requested ripple to "
             "keep the mask inside",

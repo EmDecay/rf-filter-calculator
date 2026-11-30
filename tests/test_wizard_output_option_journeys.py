@@ -203,7 +203,7 @@ def test_band_edges_and_resonator_q_journey() -> None:
             f_high.value = "7.3MHz"
             await pilot.pause()
             fbw = str(screen.query_one("#fbw-display", Static).render())
-            assert fbw.startswith("Fractional bandwidth 4.2% is within the 10%")
+            assert fbw.startswith("Fractional bandwidth 4.2% is within the 25%")
             await pilot.press("enter")
             assert screen.query_one("#resonators", Input).has_focus
 

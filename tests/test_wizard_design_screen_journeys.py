@@ -262,13 +262,13 @@ def test_bandpass_journey_updates_fbw_feedback_and_stores_tank_inductance() -> N
             bandwidth.value = "5MHz"
             await pilot.pause()
             assert str(fbw.render()).startswith(
-                "Fractional bandwidth 35.2% is above the 10% this design method was tested up to."
+                "Fractional bandwidth 35.2% is above the 25% this design method was tested up to."
             )
             assert fbw.has_class("fbw-warning")
             bandwidth.value = "500kHz"
             await pilot.pause()
             assert str(fbw.render()).startswith(
-                "Fractional bandwidth 3.5% is within the 10% this design method was tested up to."
+                "Fractional bandwidth 3.5% is within the 25% this design method was tested up to."
             )
             assert fbw.has_class("fbw-display")
             assert not fbw.has_class("fbw-warning")

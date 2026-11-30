@@ -78,8 +78,11 @@ def refine_crossing(
     return low + (high - low) / 2
 
 
-def _extremum(fn: Callable[[float], float], low: float, high: float, sign: int, tol: float):
-    """Golden-section search within one sampled local-extremum bracket."""
+def refine_extremum(
+    fn: Callable[[float], float], low: float, high: float, sign: int, tol: float
+) -> float:
+    """Golden-section search within one sampled local-extremum bracket: the frequency of the
+    maximum (``sign`` 1) or minimum (``sign`` -1) of ``fn`` between ``low`` and ``high``."""
     ratio = (math.sqrt(5) - 1) / 2
     left, right = high - ratio * (high - low), low + ratio * (high - low)
     yl, yr = sign * fn(left), sign * fn(right)
@@ -107,7 +110,7 @@ def _landmarks(fn, grid, passband, reference, scale, drop_db, peak_range=None):
             if sign * value >= max(sign * left, sign * right) and (
                 sign * value - min(sign * left, sign * right) > 1e-7
             ):
-                extra.append(_extremum(fn, grid[i - 1], grid[i + 1], sign, scale * 1e-7))
+                extra.append(refine_extremum(fn, grid[i - 1], grid[i + 1], sign, scale * 1e-7))
     grid = sorted(set(grid + extra))
     values = [fn(f) for f in grid]
     # The peak (and so the half-power threshold) is taken only inside ``peak_range``.

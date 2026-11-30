@@ -5,13 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from filter_lib.bandpass.calculations import (
-    BANDPASS_EDGE_CALIBRATION_FBW_MAX,
     BANDPASS_LUMPED_MODEL_CAUTION_FBW,
+    BANDPASS_TESTED_FBW_MAX,
 )
 from filter_lib.bandpass.input_validation import (
     BANDWIDTH_NOT_BELOW_CENTER,
     RESONATOR_COUNT_MESSAGE,
     fbw_impractical_warning,
+    fbw_tested_hint,
     fbw_untested_warning,
 )
 from filter_lib.bandpass.resonator_math import TANK_SETTING_CONFLICT_MESSAGE, combine_resonator_q
@@ -283,11 +284,6 @@ def _band_feedback(frequency_hz: float, bandwidth_hz: float) -> tuple[str, str]:
     fractional_bw = bandwidth_hz / frequency_hz
     if fractional_bw > BANDPASS_LUMPED_MODEL_CAUTION_FBW:
         return (fbw_impractical_warning(fractional_bw), "fbw-danger")
-    if fractional_bw > BANDPASS_EDGE_CALIBRATION_FBW_MAX:
+    if fractional_bw > BANDPASS_TESTED_FBW_MAX:
         return (fbw_untested_warning(fractional_bw), "fbw-warning")
-    return (
-        f"Fractional bandwidth {fractional_bw * 100:.1f}% is within the "
-        f"{BANDPASS_EDGE_CALIBRATION_FBW_MAX * 100:g}% this design method was tested up to. "
-        "The Response check line in the result confirms the design.",
-        "fbw-display",
-    )
+    return (fbw_tested_hint(fractional_bw), "fbw-display")

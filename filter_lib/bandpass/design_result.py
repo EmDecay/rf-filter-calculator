@@ -11,6 +11,8 @@ from .design_constants import (
 )
 from .input_validation import _get_fbw_warnings
 from .resonator_math import STANDARD_QU_VALUES, calculate_min_q, estimate_insertion_loss
+from .response_check_text import capitalized, failed_check_text
+from .response_verification import SINGLE_PASSBAND
 from .top_c_calibration import TopCCalibrationError
 
 
@@ -48,40 +50,31 @@ def _finalize_validation(
 
 
 def _validation_warnings(
-    fbw: float, validation: dict[str, Any], filter_type: str, *, preset: bool = False
+    fbw: float, validation: dict[str, Any], ripple_db: float | None, *, preset: bool = False
 ) -> list[str]:
-    """Return design-range and independently measured response warnings.
+    """Return design-range warnings and one warning per failed response check.
 
-    A band preset places the crossings of its passband limit on the mask, so its texts say
-    that instead of "the -3 dB edges match your request".
+    Each failed check's warning starts with that check's own text, so a check that passed is
+    never given as the reason. A band preset places the crossings of its passband limit on
+    the mask, so its texts say that instead of "the -3 dB edges match your request".
     """
     warnings = _get_fbw_warnings(fbw, preset=preset)
-    placed = (
-        "The passband edges are placed to keep the band's mask inside"
-        if preset
-        else "The -3 dB edges match your request"
-    )
-    if not validation["shape_validated"]:
-        # The shape check covers the passband, Chebyshev ripple, and the near-stopband
-        # samples, so the text must not blame the passband alone.
-        checked = (
-            "passband shape, ripple, or the points just outside the passband differ"
-            if filter_type == "chebyshev"
-            else "passband shape or the points just outside the passband differ"
-        )
-        warnings.append(
-            f"{placed}, but the simulated {checked} from the ideal "
-            f"{filter_type.title()} response shape by more than this tool's limits. Check the "
-            "response plot before building."
-        )
-    if validation["connected_region_count"] != 1:
-        matched = "placed for the band's mask" if preset else "matched to your request"
-        warnings.append(
-            "The simulated response crosses -3 dB more than twice, so it is above -3 dB in "
-            "separate ranges (for example, a ripple dip inside the band). Only the edges of "
-            f"the range around the center were {matched}. Check the response "
-            "plot before building."
-        )
+    if preset:
+        placed = "The passband edges are placed to keep the band's mask inside"
+        matched = "placed for the band's mask"
+    else:
+        placed = "The -3 dB edges match your request"
+        matched = "matched to your request"
+    for check in validation["failed_checks"]:
+        finding = capitalized(failed_check_text(check, validation, ripple_db))
+        if check == SINGLE_PASSBAND:
+            warnings.append(
+                f"{finding} (for example, a ripple dip inside the band). Only the edges of the "
+                f"range around the center were {matched}. Check the response plot before "
+                "building."
+            )
+        else:
+            warnings.append(f"{finding}. {placed}; check the response plot before building.")
     return warnings
 
 

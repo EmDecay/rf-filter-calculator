@@ -196,7 +196,7 @@ Only Top-C series coupling is supported. Each result distinguishes the requested
 frequency specification from internal calibrated parameters and carries per-design
 synthesis-validation metadata. Validation checks the connected −3 dB region, both outer
 skirts, center/bandwidth, response shape, ripple where applicable, and representative
-near-stopband points. Far-stopband diagnostics do not change these gates. The published support matrix contains 128 studied combinations; the
+near-stopband points. Far-stopband diagnostics do not change these gates. The published support matrix contains 224 studied combinations, from 1% to 25% fractional bandwidth (the tested range; above it the passband shape is not checked); the
 individual result, not a blanket family claim, determines whether a design passes the
 response check (`Response Check:` in the table; `response_validation_status` in JSON).
 Solver failures in `top_c_calibration.py` raise `TopCCalibrationError`; `bandpass_design.py`

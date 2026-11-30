@@ -455,22 +455,22 @@ class TestBandpassInputs:
             _run("bandpass", filter_type="chebyshev", resonators=4)
 
     def test_wide_fractional_bandwidth_warns_on_stderr(self, capsys):
-        _run("bandpass", bandwidth="2MHz")
+        _run("bandpass", bandwidth="4MHz")
         captured = capsys.readouterr()
 
         assert captured.out.startswith("Cp1: ")
         assert captured.err.startswith(
-            "Warning: Fractional bandwidth 14.1% is above the 10% this design method was "
+            "Warning: Fractional bandwidth 28.2% is above the 25% this design method was "
             "tested up to."
         )
 
     def test_table_prints_design_warnings_once_inside_the_table(self, capsys):
-        _run("bandpass", bandwidth="2MHz", quiet=False)
+        _run("bandpass", bandwidth="4MHz", quiet=False)
         captured = capsys.readouterr()
 
         assert captured.err == ""
-        assert captured.out.count("Fractional bandwidth 14.1% is above the 10%") == 1
-        assert "\nWarnings:\n  ⚠ Fractional bandwidth 14.1%" in captured.out
+        assert captured.out.count("Fractional bandwidth 28.2% is above the 25%") == 1
+        assert "\nWarnings:\n  ⚠ Fractional bandwidth 28.2%" in captured.out
 
     @pytest.mark.parametrize(
         "overrides",
@@ -483,10 +483,10 @@ class TestBandpassInputs:
         ids=["json", "csv", "spice", "plot-data"],
     )
     def test_other_outputs_keep_design_warnings_on_stderr(self, overrides, capsys):
-        _run("bandpass", bandwidth="2MHz", quiet=False, **overrides)
+        _run("bandpass", bandwidth="4MHz", quiet=False, **overrides)
         err = capsys.readouterr().err
 
-        assert err.count("Warning: Fractional bandwidth 14.1% is above the 10%") == 1
+        assert err.count("Warning: Fractional bandwidth 28.2% is above the 25%") == 1
 
     def test_table_reports_cohn_insertion_loss_at_standard_qu(self, capsys):
         _run("bandpass", quiet=False)

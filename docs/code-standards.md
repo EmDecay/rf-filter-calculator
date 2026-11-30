@@ -143,8 +143,10 @@ The maintained boundaries are:
 
 Keep calibrated synthesis separate from validation. The bandpass calibration sweep may place
 the skirts; `response_verification.py` independently checks skirts, connected regions, shape,
-and near-stopband samples. Do not replace `response_validation_status` with a
-blanket support claim.
+and near-stopband samples. Up to `BANDPASS_TESTED_FBW_MAX` (25% FBW) each design's own checks
+decide `validated` or `not_confirmed` (with `failed_checks`); above it the status is
+`outside_tested_range`. Do not replace `response_validation_status` with a blanket support
+claim.
 
 Preserve the separation between synthesis acceptance and reporting accuracy. Harmonic samples
 and approximation comparisons are informational. Measurement changes need independent circuit
@@ -345,7 +347,12 @@ grade, tolerance and stray, and `SUB_PF_HELP`), `shared/display_helpers.py`
 (`tolerance_unavailable_reason`, `not_sourced_parts_text`), `shared/cli_aliases.py`
 (`RIPPLE_RANGE_MESSAGE`, `COMPONENT_COUNT_MESSAGE`, `chebyshev_odd_count_message`),
 `bandpass/input_validation.py` (`RESONATOR_COUNT_MESSAGE`, `BANDWIDTH_NOT_BELOW_CENTER`,
-`fbw_untested_warning`, `fbw_impractical_warning`), `bandpass/resonator_math.py`
+`fbw_untested_warning`, `fbw_tested_hint`, `fbw_impractical_warning`),
+`bandpass/response_check_text.py` (one text per response check, `SINGLE_PASSBAND_TEXT`,
+`OUTER_EDGES_TEXT`, `PASSBAND_SHAPE_TEXT`, `RIPPLE_TEXT`, `NEAR_STOPBAND_TEXT`, each built from
+its own measurement by `failed_check_text`, and `SHAPE_NOT_CHECKED_TEXT` above the tested
+range), `bandpass/display.py` (`RESPONSE_CHECK_PASSED_TEXT`, `response_check_lines`),
+`design/coupling_advice.py` (`RERUN_STATUS_TEXT`), `bandpass/resonator_math.py`
 (`TANK_SETTING_CONFLICT_MESSAGE`), `shared/build_types.py`
 (`RESONATOR_AND_COMPONENT_Q_MESSAGE`), `shared/cli_bandpass_output_validation.py`
 (`RESONATOR_Q_LABELS`, `RESONATOR_Q_CONFLICT_MESSAGE`, `RESONATOR_Q_FORMULA`),
@@ -365,8 +372,8 @@ grade, tolerance and stray, and `SUB_PF_HELP`), `shared/display_helpers.py`
 `no_value_works_reason`, `FIELD_LABEL`, `CLI_FLAG`, `advice_stopped_at_limit`),
 `shared/band_presets.py` (`BAND_PRESET_LABEL`, `BAND_OPTION_HELP`, `band_cli_help`,
 `BANDWIDTH_IS_NOT_BAND_NOTE`, `BAND_EXCLUSIVE_MESSAGE`, `unknown_band_message`, `CUSTOM_BAND`,
-`band_choice_label`, `MASK_MET_TEXT`, `SHAPE_CONFIRMED_TEXT`, `SHAPE_NOT_CONFIRMED_TEXT`,
-`mask_check_text`, `preset_header_lines`, `preset_remedy_lines`),
+`band_choice_label`, `MASK_MET_TEXT`, `SHAPE_CONFIRMED_TEXT`, `mask_check_text`,
+`preset_header_lines`, `preset_remedy_lines`, `header_line`),
 `shared/calibration_budget.py` (`calculation_limit_message`), `bandpass/bandpass_design.py`
 (`preset_initialization_message`, `preset_calibration_failure_message`,
 `preset_bandwidth_message`), `shared/build_analysis.py`
@@ -500,7 +507,7 @@ uv build
 Important regression layers include:
 
 - hand/reference calculation fixtures and topology duality;
-- the 128-cell independent bandpass acceptance matrix;
+- the 224-cell independent bandpass acceptance matrix (1% to 25% FBW) and the band-pass preset cells;
 - analytic and Decimal-fallback nodal-solver cases;
 - strict JSON, rectangular CSV, build, and generic SPICE contracts;
 - toroid provenance and winding math;

@@ -29,7 +29,7 @@ Provide RF engineers and amateur radio operators with a fast, accurate tool to c
 - Automated CI with GitHub Actions
 - Code quality enforced via ruff linting
 - Bandpass external Q set by series end-coupling capacitors; shunt-C coupling removed
-- Bandpass top-coupled design calibrated to the requested −3 dB edges, with a per-design response check; 128-cell maintained acceptance matrix
+- Bandpass top-coupled design calibrated to the requested −3 dB edges, with a per-design response check; 224-cell maintained acceptance matrix up to 25% fractional bandwidth
 - Chebyshev g-values computed by formula for arbitrary ripple; capacitors-only E-series matching
 - Graph enhancements (GH-7): dB threshold tables + zoomed plots
 - Inductor suggestions in one record for every kind (toroid winding, air-core coil, chip inductor) with an error budget and the reason a kind has no part; toroid windings on primary-sourced T25-6, T50-2, and T68-2 (RF Q, SRF, core loss, heating, saturation, and power explicitly not checked) and chip inductors from a sourced Coilcraft and Murata catalog, checked for SRF drift and a henry-based worst case from their guaranteed tolerance and minimum SRF, with their self-capacitance in the build simulation and SPICE
@@ -78,7 +78,7 @@ Provide RF engineers and amateur radio operators with a fast, accurate tool to c
   - ✓ Normalized g-values per Matthaei/Young/Jones standard
   - ✓ Coupling capacitor values calculated correctly
   - ✓ Per-design response check of the requested and outer −3 dB edges, separate −3 dB ranges, center, bandwidth, ripple, passband shape, and points just outside the passband; attenuation farther out is informational
-  - ✓ Maintained 128-cell matrix: 106 pass (`validated`), 17 not confirmed (`outside_validated_envelope`), 5 rejected as known-unrealizable
+  - ✓ Maintained 224-cell matrix (1% to 25% FBW, the tested range): from 1% to 10%, 103 pass (`validated`), 20 not confirmed (`not_confirmed`), 5 rejected as known-unrealizable; at 15%, 20% and 25%, 9, 1 and 0 pass, 19, 26 and 26 are not confirmed, and 4, 5 and 6 are rejected. Above 25% the shape is not checked (`outside_tested_range`)
 
 #### 1.2 Response Type Support
 
