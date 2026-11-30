@@ -717,17 +717,25 @@ def classify(
     return [], "not a permitted change"
 
 
+# The tank-sizing entries of part resolution: the sizing itself and the tank fits the coupler
+# search judges chains by. Switching tank sizing off replaces both.
+TANK_SIZING_ENTRIES = ("size_tanks", "tank_fit_model")
+
+
 @contextlib.contextmanager
 def _without_trimmers():
-    """Resolve parts with no tank sizing, so every tank is its standard-value choice."""
+    """Resolve parts with no tank sizing, so every tank is its standard-value choice (and the
+    coupler search, with no tank fits to judge, keeps every coupler as asked)."""
     from filter_lib.design import part_resolution
 
-    saved = part_resolution.size_tanks
+    saved = {name: getattr(part_resolution, name) for name in TANK_SIZING_ENTRIES}
     part_resolution.size_tanks = lambda *_args, **_kwargs: {}
+    part_resolution.tank_fit_model = lambda *_args, **_kwargs: None
     try:
         yield
     finally:
-        part_resolution.size_tanks = saved
+        for name, entry in saved.items():
+            setattr(part_resolution, name, entry)
 
 
 def record_without_trimmers(design: Design) -> dict[str, object]:

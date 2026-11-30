@@ -35,6 +35,7 @@ from ..shared.capacitor_choice import part_pf
 from ..shared.capacitor_grades import grade_floor_pf, is_made
 from ..shared.chip_selection import CATALOG_STATUS
 from ..shared.circuit_display_names import display_component_name, format_name_list
+from ..shared.coupler_tee import COUPLER_ERROR_LIMIT
 from ..shared.eseries import (
     BELOW_FLOOR_STATUS,
     BELOW_SMALLEST_SOURCED_STATUS,
@@ -208,6 +209,27 @@ def _capacitor_findings(
         name = display_component_name(circuit_name)
         match = parts.capacitor(circuit_name)
         tank = parts.tank(circuit_name)
+        coupler = parts.coupler(circuit_name)
+        if coupler is not None and coupler.tee is not None:
+            # A capacitor T: catalogued parts; its worst case is judged by the coupler limit.
+            continue
+        if coupler is not None and coupler.substituted:
+            tanks = (
+                None
+                if coupler.no_tee_possible
+                else format_name_list(
+                    display_component_name(tank_name) for tank_name in coupler.fallback_tanks
+                )
+            )
+            found.add(
+                ASSUMES,
+                "coupler_fallback",
+                name,
+                CAPACITOR,
+                text.coupler_fallback_line,
+                tanks,
+                coupler.forced,
+            )
         if tank is not None and tank.split is not None:
             # A tank that fits is built as its fixed part plus a trimmer, not its plain choice.
             _tank_findings(tank, name, found, conditions)
@@ -218,6 +240,12 @@ def _capacitor_findings(
                 found.add(BECAUSE, "no_trimmer_fit", name, CAPACITOR, text.no_trimmer_fit_line)
             elif match.status != BELOW_SMALLEST_SOURCED_STATUS:
                 raise ValueError(f"{name}: unclassified tank reason {tank.reason_none!r}")
+            plain = parts.tank_plain_choice(circuit_name)
+            if plain is not None:
+                # Beside a capacitor T the plain part is the one for the net value.
+                if plain.match is None:
+                    continue
+                match = plain.match
         selected = match.selected_components
         if selected is None:
             if match.status not in _NO_PART_STATUSES:
@@ -256,6 +284,31 @@ def _capacitor_findings(
                 values,
             )
     return _assumed_tolerances(conditions)
+
+
+def _coupler_findings(parts: ResolvedParts) -> list[Finding]:
+    """Couplers between resonators whose worst case is above the coupler limit (PD23).
+
+    Every coupler with parts is judged, a capacitor T or a direct part; one with no part has
+    its own cause. Couplers whose worst case prints the same share a line.
+    """
+    groups: dict[str, list[str]] = {}
+    limit = float(COUPLER_ERROR_LIMIT * 100)
+    for circuit_name, coupler in parts.couplers.items():
+        if coupler.worst_case is None or coupler.worst_case <= COUPLER_ERROR_LIMIT:
+            continue
+        worst = text.over_limit_pct(coupler.worst_case * 100, limit)
+        groups.setdefault(worst, []).append(display_component_name(circuit_name))
+    return [
+        Finding(
+            MISSED_LIMIT,
+            "coupler_error",
+            text.coupler_error_line(tuple(names), worst_case, limit),
+            tuple(names),
+            CAPACITOR,
+        )
+        for worst_case, names in groups.items()
+    ]
 
 
 def _inductor_findings(
@@ -453,6 +506,8 @@ def collect_findings(
     toroid_pct = DEFAULT_INDUCTOR_TOLERANCE_PCT if entered is None else entered
     selection_off.extend(_inductor_findings(parts, toroid_pct, found))
     missed, not_checked = _design_findings(result)
+    if parts.eseries is not None:
+        missed = _coupler_findings(parts) + missed
     if analysis is not None:
         build_missed, build_not_checked = _build_findings(analysis, request.band)
         missed += build_missed

@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from filter_lib.design import buildability_text as text
+from filter_lib.design.coupler_option_inputs import COUPLER_PARTS_LABEL
 from filter_lib.design.inductor_option_inputs import BUILD_INDUCTORS_LABEL, INDUCTOR_DETAIL_LABEL
 from filter_lib.design.render_options import (
     BUILD_OPTION_LABEL,
@@ -49,6 +50,8 @@ BUILDERS = {
         (("L1", "L2"), "air-coil", True),
         (("L1",), "chip", False),
     ],
+    "coupler_error_line": [(ONE, "16.3%", 10.0), (MANY, "14.5%", 10.0), (ONE, "10.04%", 10.0)],
+    "coupler_fallback_line": [(ONE, "Cp2", False), (MANY, "Cp1, Cp2", True), (ONE, None, True)],
     "missed_check_line": [("passband shape not confirmed: shape error 0.51 dB (limit 0.30 dB)",)],
     "mask_missed_line": [(MASK, 0.1)],
     "split_passband_line": [(18, 21, True), (2, 21, False)],
@@ -98,6 +101,7 @@ CONTROLS = (
     SUB_PF_OPTION_LABEL,
     INDUCTOR_DETAIL_LABEL,
     BUILD_INDUCTORS_LABEL,
+    COUPLER_PARTS_LABEL,
 )
 BANNED = ("realized", "nominal build", "screened", "expert override", "tolerance corners")
 SNAKE_CASE = re.compile(r"\b[a-z]+_[a-z_]+\b")
@@ -185,3 +189,17 @@ def test_a_single_part_and_several_are_worded_for_their_number():
     assert "is a toroid winding" in text.toroid_line(("L1",), 10.0)
     assert "the nominal case among them" in text.split_passband_line(18, 21, True)
     assert "among them" not in text.split_passband_line(2, 21, False)
+
+
+def test_a_worst_case_just_over_its_limit_never_prints_as_the_limit():
+    assert text.over_limit_pct(14.517, 10.0) == "14.5%"
+    assert text.over_limit_pct(10.0372, 10.0) == "10.04%"
+    assert float(text.over_limit_pct(10.0000004, 10.0).rstrip("%")) > 10.0
+
+
+def test_an_exact_worst_case_a_float_rounds_to_the_limit_still_prints_above_it():
+    from fractions import Fraction
+
+    assert text.over_limit_pct(Fraction(10) + Fraction(1, 10**14), 10.0).startswith("10.0000")
+    assert float(text.over_limit_pct(Fraction(10) + Fraction(1, 10**14), 10.0)[:-1]) >= 10.0
+    assert text.over_limit_pct(Fraction(10) + Fraction(1, 10**14), 10.0) != "10.0%"

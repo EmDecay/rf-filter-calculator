@@ -34,8 +34,17 @@ def _lowpass(frequency_hz: float) -> DesignRequest:
 
 
 def _bandpass(**overrides) -> DesignRequest:
+    # Its couplers stay direct parts (below 1 pF, no part), as these tests were written for.
     return DesignRequest(
-        "bandpass", "chebyshev", "top", 146e6, 50.0, 3, ripple_db=0.5, bandwidth_hz=4e6, **overrides
+        "bandpass",
+        "chebyshev",
+        "top",
+        146e6,
+        50.0,
+        3,
+        ripple_db=0.5,
+        bandwidth_hz=4e6,
+        **{"coupler_parts": "direct", **overrides},
     )
 
 

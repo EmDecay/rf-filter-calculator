@@ -412,6 +412,7 @@ def test_a_detuned_band_pass_case_is_measured_from_its_true_peak():
         resonator_inductance=91e-9,
         realization=FAST,
         run_build_analysis=True,
+        coupler_parts="direct",
     )
     _outcome, analysis = _untrimmed_build(request)
     case = next(case for case in analysis.cases if case.case_id == "one:CT2:low")
@@ -440,6 +441,7 @@ def test_a_narrow_band_pass_finds_its_peak_and_both_edges():
         build_inductors="chip",
         realization=FAST,
         run_build_analysis=True,
+        coupler_parts="direct",
     )
     measurement = _untrimmed_build(request)[1].nominal_build
 
@@ -527,6 +529,7 @@ def test_a_dip_the_grid_missed_splits_the_range_and_is_not_converged():
         resonator_inductance=91e-9,
         realization=BuildConfig(source_resistance_ohm=0.5, load_resistance_ohm=0.5),
         run_build_analysis=True,
+        coupler_parts="direct",
     )
     case = next(c for c in _untrimmed_build(request)[1].cases if c.case_id == "one:CT2:low")
     regions = case.measurement.threshold_regions

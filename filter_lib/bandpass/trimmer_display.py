@@ -297,6 +297,13 @@ def _split_payload(split: TankSplit, tank: TankParts) -> dict[str, Any]:
     }
 
 
+def _plain_payload(plain) -> dict[str, Any] | None:
+    if plain is None:
+        return None
+    selected = None if plain.match is None else plain.match.selected_components
+    return {"net_farads": plain.net_f, "parts_f": None if selected is None else list(selected)}
+
+
 def tank_trimmers_payload(parts: ResolvedParts) -> dict[str, Any] | None:
     """The JSON ``tank_trimmers`` object; ``None`` when no tank was sized."""
     tanks = list(parts.tanks.values())
@@ -335,6 +342,9 @@ def tank_trimmers_payload(parts: ResolvedParts) -> dict[str, Any] | None:
                 "fits": tank.split is not None and tank.need.demonstrated,
                 "reason_none": tank.reason_none,
                 "splits": [_split_payload(split, tank) for split in tank.splits],
+                # Beside a capacitor T: the plain part (without a trimmer) for the tank's value
+                # net of what the T adds; null for a tank with no T beside it.
+                "plain_part_beside_tees": _plain_payload(parts.tank_plain_choice(tank.name)),
             }
             for tank in tanks
         ],
@@ -416,15 +426,17 @@ def coupling_advice_payload(advice) -> dict[str, Any] | None:
             # conflicts with it): drop whichever the command used, with its value.
             "remove_options": list(IMPEDANCE_CLI_FLAGS) if advice.clears_impedance else [],
             # Left out when the run hides inductor suggestions.
-            "inductor_kind": part.kind if advice.names_part else None,
-            "inductor_part": part.part_name if advice.names_part else None,
+            "inductor_kind": part.kind if advice.names_part and part is not None else None,
+            "inductor_part": part.part_name if advice.names_part and part is not None else None,
             "coupling_capacitors": [
                 {
                     "name": display_component_name(name),
                     "circuit_name": name,
-                    "parts_f": list(match.selected_components or ()),
+                    "built_as": coupler.kind,
+                    "parts_f": list(coupler.parts_f),
+                    "worst_case_pct": coupler.worst_case_pct,
                 }
-                for name, match in advice.couplers.items()
+                for name, coupler in advice.couplers.items()
             ],
             "response_validation_status": advice.response_validation_status,
         }
@@ -441,7 +453,14 @@ def coupling_advice_payload(advice) -> dict[str, Any] | None:
                 "tank_inductance_h": trial.inductance_h,
                 "setting": trial.setting,
                 "every_coupling_capacitor_has_part": trial.couplers_ok,
-                "suggestion_supplies_value": trial.supplied,
+                "parts_not_in_sourced_data": [
+                    display_component_name(name) for name in trial.unsourced
+                ],
+                "inductor_suggestion_qualifies": trial.supplied,
+                "coupler_worst_case_pct": {
+                    display_component_name(name): pct for name, pct in trial.worst_cases
+                },
+                "response_validation_status": trial.response_validation_status,
                 "failure": trial.reason,
             }
             for trial in advice.trials

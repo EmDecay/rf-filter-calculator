@@ -37,7 +37,7 @@ then fewer parts, then part number.
 from __future__ import annotations
 
 import math
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
@@ -621,6 +621,287 @@ def _split_rank(split: TankSplit) -> tuple[float, float, int, str]:
     return (high - low, split.centring_f, len(split.fixed_parts_f), split.trimmer.part_name)
 
 
+def _sizing_conditions(result: Mapping) -> tuple[LossModel, float, float]:
+    """The design's own losses, the tank frequency and its angular frequency."""
+    losses = loss_model(result, "bandpass", BuildConfig())
+    frequency = tuning_frequency(result)
+    return losses, frequency, TWO_PI * frequency
+
+
+def tank_sizing_conditions(result: Mapping) -> tuple[float, float | None, float]:
+    """``(omega, capacitor Q, Q reference frequency)`` that tank sizing uses for couplers."""
+    losses, _frequency, omega = _sizing_conditions(result)
+    return omega, losses.capacitor_q_for("CK1"), losses.reference_frequency_hz
+
+
+@dataclass(frozen=True)
+class _TankBase:
+    """A tank's calculated target and the branches beside it other than its couplers."""
+
+    name: str
+    node: int
+    target_s: float
+    rest_low_s: float
+    rest_high_s: float
+    assumptions: tuple[tuple[str, str], ...]
+    held_fixed: tuple[tuple[str, str], ...]
+    reason_none: str | None
+
+
+def _tank_base(
+    node: int,
+    circuit: NamedCircuit,
+    capacitors: Mapping[str, ESeriesMatch],
+    inductors: Mapping[str, InductorParts],
+    policy: MatchPolicy,
+    losses: LossModel,
+    frequency: float,
+    nodes: tuple[int, ...],
+    ports: Mapping[int, float],
+    tees: Mapping[str, tuple[float, float]],
+) -> _TankBase:
+    """Tank ``node``'s target and the range of every branch beside it but its couplers.
+
+    The couplers between resonators are left out of the sums (``coupler_loadings`` gives
+    theirs), so ``size_tanks`` and ``TankFitModel`` add them the same way. Assumptions and
+    held parts are listed in circuit order, a direct coupler's among them; a coupler in
+    ``tees`` is a capacitor T of catalogued parts, with neither.
+    """
+    omega = TWO_PI * frequency
+    name = f"CT{node}"
+    target = node_susceptance(circuit, node, frequency, nodes, ports)
+    rest_low = rest_high = 0.0
+    assumptions: list[tuple[str, str]] = []
+    held_fixed: list[tuple[str, str]] = []
+    for element in circuit.elements:
+        if element.name == name or node not in (element.node1, element.node2):
+            continue
+        coupler = element.name.startswith("CK")
+        if coupler and element.name in tees:
+            continue
+        if element.kind == "L":
+            low, high, assumption = _inductor_range(element, inductors[element.name], omega, losses)
+        else:
+            other = element.node2 if element.node1 == node else element.node1
+            values = _capacitor_values(element, capacitors[element.name], policy)
+            low, high = _capacitor_range(element, values, ports.get(other), omega, losses)
+            assumption = values.assumption
+            if values.held_fixed is not None:
+                held_fixed.append((display_component_name(element.name), values.held_fixed))
+        if not coupler:
+            rest_low += low
+            rest_high += high
+        if assumption is not None:
+            assumptions.append((display_component_name(element.name), assumption))
+    # A tank below the smallest sourced value gets no part at all, a trimmer included.
+    reason_none = (
+        BELOW_SMALLEST_SOURCED_REASON
+        if capacitors[name].status == BELOW_SMALLEST_SOURCED_STATUS
+        else None
+    )
+    return _TankBase(
+        name, node, target, rest_low, rest_high, tuple(assumptions), tuple(held_fixed), reason_none
+    )
+
+
+def _need(base: _TankBase, omega: float, low_f: float, high_f: float) -> tuple[float, float]:
+    """A tank's need with its couplers loading it by ``low_f`` to ``high_f`` (farads).
+
+    The one formula ``size_tanks`` and ``TankFitModel`` share, so both see the same need.
+    """
+    return (
+        (base.target_s - base.rest_high_s - omega * high_f) / omega,
+        (base.target_s - base.rest_low_s - omega * low_f) / omega,
+    )
+
+
+def coupler_loadings(
+    node: int,
+    circuit: NamedCircuit,
+    capacitors: Mapping[str, ESeriesMatch],
+    policy: MatchPolicy,
+    losses: LossModel,
+    omega: float,
+    tees: Mapping[str, tuple[float, float]],
+) -> list[tuple[float, float]]:
+    """The loading (farads) of tank ``node``'s couplers between resonators, left then right.
+
+    A T's is its diagonal term's range (``tees``); a direct part's its range through
+    ``_capacitor_range``, as ``direct_coupler_loading`` gives it to the chain search.
+    """
+    loadings = []
+    for index in (node - 1, node):
+        name = f"CK{index}"
+        if name in tees:
+            loadings.append(tees[name])
+            continue
+        element = next((item for item in circuit.elements if item.name == name), None)
+        if element is None:
+            continue
+        values = _capacitor_values(element, capacitors[name], policy)
+        low, high = _capacitor_range(element, values, None, omega, losses)
+        loadings.append((low / omega, high / omega))
+    return loadings
+
+
+class _FitIndex:
+    """Whether any split fits a need: the existence test behind ``_best_split_for``.
+
+    ``_best_split_for`` tries, for each trimmer, the trimmer alone and the fixed single part
+    and pair best centred in the window the trimmer leaves. A part fits a window exactly when
+    its largest distance from the window's middle is at most half the window, which is the
+    score that choice minimizes, so the best-centred part fits whenever any part does. So a
+    need has a fit exactly when, for some trimmer, the trimmer alone or some single part or
+    ratio-limited pair lies inside its window. Only trimmer ranges that no other range
+    contains matter (a wider range leaves a wider window), and the parts' intervals are held
+    sorted, so each test is one search per trimmer range. The intervals are computed as
+    ``_best_split_for`` computes them.
+    """
+
+    def __init__(
+        self,
+        frequency: float,
+        q: float | None,
+        reference_hz: float,
+        policy: MatchPolicy,
+        candidates: list[tuple[Fraction, Fraction]],
+    ) -> None:
+        omega = TWO_PI * frequency
+        ranges = set()
+        for trimmer in trimmer_parts():
+            inductance, _assumed = series_inductance(trimmer)
+            found = trimmer_range_f(trimmer, inductance, frequency, q, reference_hz)
+            if found is not None:
+                ranges.add(found)
+        self.ranges = [
+            (low, high)
+            for low, high in ranges
+            if not any(
+                other != (low, high) and other[0] <= low and high <= other[1] for other in ranges
+            )
+        ]
+        scale = _capacitor_admittance(1e-12, omega, q, reference_hz).imag / (omega * 1e-12)
+        stray = policy.stray_capacitance_f
+        parts = [
+            (_farads(value), _farads(tolerance), tolerance_fraction(tolerance, value), value)
+            for value, tolerance in candidates
+        ]
+        intervals = []
+        for value, tolerance, fraction, _exact in parts:
+            low, high = _tolerance_ends((value,), (tolerance,), (fraction,))
+            intervals.append((scale * low, scale * high + stray))
+        ratio = _exact_ratio(PAIR_RATIO_LIMIT)
+        for index, (v1, t1, f1, exact_low) in enumerate(parts):
+            for v2, t2, f2, exact_high in parts[index:]:
+                if exact_high > exact_low * ratio:
+                    break
+                low, high = _tolerance_ends((v1, v2), (t1, t2), (f1, f2))
+                intervals.append((scale * low, scale * high + 2 * stray))
+        intervals.sort()
+        self._lows = [low for low, _high in intervals]
+        self._smallest_high = [0.0] * len(intervals)
+        smallest = math.inf
+        for index in range(len(intervals) - 1, -1, -1):
+            smallest = min(smallest, intervals[index][1])
+            self._smallest_high[index] = smallest
+
+    def fits(self, need_low: float, need_high: float) -> bool:
+        for range_low, range_high in self.ranges:
+            window_low, window_high = need_high - range_high, need_low - range_low
+            if window_low > window_high:
+                continue
+            if window_low <= 0.0 <= window_high:
+                return True
+            index = bisect_left(self._lows, window_low)
+            if index < len(self._lows) and self._smallest_high[index] <= window_high:
+                return True
+        return False
+
+
+def _exact_ratio(limit: float) -> Fraction:
+    return Fraction(repr(float(limit)))
+
+
+def direct_coupler_loading(
+    result: dict, element: CircuitElement, match: ESeriesMatch, policy: MatchPolicy
+) -> tuple[float, float, str | None]:
+    """A direct coupler's loading of each tank beside it (farads) and why it is held, if so.
+
+    As ``size_tanks`` counts it: its parts at both ends of their tolerance and the stray
+    across a pair, or its calculated value at the assumed tolerance.
+    """
+    losses, _frequency, omega = _sizing_conditions(result)
+    values = _capacitor_values(element, match, policy)
+    low, high = _capacitor_range(element, values, None, omega, losses)
+    return low / omega, high / omega, values.held_fixed
+
+
+class TankFitModel:
+    """Whether each tank keeps a fit when its couplers add a given loading.
+
+    The joint coupler search (``coupler_chain``) asks it for every pair of options beside a
+    tank. Every coupler between resonators is the search's to choose: each tank's need leaves
+    them out, and ``fits`` adds their loading by the formula ``size_tanks`` uses
+    (``_need``), so a fit here is a split there.
+    """
+
+    def __init__(
+        self,
+        result: dict,
+        circuit: NamedCircuit,
+        capacitors: Mapping[str, ESeriesMatch],
+        inductors: Mapping[str, InductorParts],
+        policy: MatchPolicy,
+        eseries: str,
+    ) -> None:
+        losses, frequency, omega = _sizing_conditions(result)
+        z0 = float(result["z0"])
+        ports = tank_ports(circuit, z0, z0)
+        nodes = tank_nodes(result)
+        self.omega = omega
+        self.bases = [
+            _tank_base(
+                node,
+                circuit,
+                capacitors,
+                inductors,
+                policy,
+                losses,
+                frequency,
+                nodes,
+                ports,
+                # Every coupler between resonators is the search's to choose: none is in the
+                # base (its loading, held part or assumption); ``fits`` adds their loading.
+                {
+                    element.name: (0.0, 0.0)
+                    for element in circuit.elements
+                    if element.name.startswith("CK")
+                },
+            )
+            for node in nodes
+        ]
+        self._index = _FitIndex(
+            frequency,
+            losses.capacitor_q_for("CT1"),
+            losses.reference_frequency_hz,
+            policy,
+            eligible_parts_pf(policy, eseries),
+        )
+
+    def room_f(self, tank: int) -> float:
+        """The most loading tank ``tank`` (0-based) can take and still need a positive part:
+        the low end of its need with no variable coupler beside it (farads)."""
+        base = self.bases[tank]
+        return (base.target_s - base.rest_high_s) / self.omega
+
+    def fits(self, tank: int, loading_low_f: float, loading_high_f: float) -> bool:
+        """Whether tank ``tank`` (0-based) fits with ``(low, high)`` farads more beside it."""
+        base = self.bases[tank]
+        if base.reason_none is not None or base.held_fixed:
+            return False
+        return self._index.fits(*_need(base, self.omega, loading_low_f, loading_high_f))
+
+
 def size_tanks(
     result: dict,
     circuit: NamedCircuit,
@@ -629,6 +910,8 @@ def size_tanks(
     policy: MatchPolicy,
     eseries: str,
     should_cancel: CancellationCheck | None = None,
+    *,
+    tees: Mapping[str, tuple[float, float]] | None = None,
 ) -> dict[str, TankParts]:
     """Size every tank of a band-pass design (see the module docstring).
 
@@ -636,13 +919,13 @@ def size_tanks(
     split: its equal terminations, the losses of its resonator Q (``loss_model`` with no
     build settings), each inductor's first suggestion and the parts' own or assumed
     tolerances. A build's own ports, Q and inductor choice change only the settings it
-    simulates. ``should_cancel`` is polled before each tank and each trimmer tried for it.
+    simulates. ``tees`` maps each coupler built as a capacitor T to its diagonal term's
+    range (farads); every other coupler is its direct part. ``should_cancel`` is polled
+    before each tank and each trimmer tried for it.
     """
-    losses = loss_model(result, "bandpass", BuildConfig())
+    losses, frequency, _omega = _sizing_conditions(result)
     z0 = float(result["z0"])
     ports = tank_ports(circuit, z0, z0)
-    frequency = tuning_frequency(result)
-    omega = TWO_PI * frequency
     reference = losses.reference_frequency_hz
     nodes = tank_nodes(result)
     ports_ohm = (ports[circuit.in_node], ports[circuit.out_node])
@@ -652,57 +935,49 @@ def size_tanks(
     tanks: dict[str, TankParts] = {}
     for node in nodes:
         raise_if_cancelled(should_cancel)
-        name = f"CT{node}"
-        target = node_susceptance(circuit, node, frequency, nodes, ports)
-        rest_low = rest_high = 0.0
-        assumptions: list[tuple[str, str]] = []
-        held_fixed: list[tuple[str, str]] = []
-        for element in circuit.elements:
-            if element.name == name or node not in (element.node1, element.node2):
-                continue
-            if element.kind == "L":
-                low, high, assumption = _inductor_range(
-                    element, inductors[element.name], omega, losses
-                )
-            else:
-                other = element.node2 if element.node1 == node else element.node1
-                values = _capacitor_values(element, capacitors[element.name], policy)
-                low, high = _capacitor_range(element, values, ports.get(other), omega, losses)
-                assumption = values.assumption
-                if values.held_fixed is not None:
-                    held_fixed.append((display_component_name(element.name), values.held_fixed))
-            rest_low += low
-            rest_high += high
-            if assumption is not None:
-                assumptions.append((display_component_name(element.name), assumption))
+        base = _tank_base(
+            node,
+            circuit,
+            capacitors,
+            inductors,
+            policy,
+            losses,
+            frequency,
+            nodes,
+            ports,
+            tees or {},
+        )
+        omega = TWO_PI * frequency
+        # The couplers' loadings, summed left then right, as the chain search sums them.
+        loadings = coupler_loadings(node, circuit, capacitors, policy, losses, omega, tees or {})
+        need_low, need_high = _need(
+            base,
+            omega,
+            sum(low for low, _high in loadings),
+            sum(high for _low, high in loadings),
+        )
         need = TankNeed(
-            low_f=(target - rest_high) / omega,
-            high_f=(target - rest_low) / omega,
-            assumptions=tuple(assumptions),
-            held_fixed=tuple(held_fixed),
+            low_f=need_low,
+            high_f=need_high,
+            assumptions=base.assumptions,
+            held_fixed=base.held_fixed,
         )
-        q = losses.capacitor_q_for(name)
+        q = losses.capacitor_q_for(base.name)
         fits = []
-        # A tank below the smallest sourced value gets no part at all, a trimmer included.
-        reason_none = (
-            BELOW_SMALLEST_SOURCED_REASON
-            if capacitors[name].status == BELOW_SMALLEST_SOURCED_STATUS
-            else None
-        )
-        for trimmer in () if reason_none else trimmer_parts():
+        for trimmer in () if base.reason_none else trimmer_parts():
             raise_if_cancelled(should_cancel)
             fits.append(
                 _best_split_for(trimmer, need, frequency, q, reference, policy, candidates, found)
             )
         splits = sorted((split for split in fits if split is not None), key=_split_rank)
-        tanks[name] = TankParts(
-            name=name,
+        tanks[base.name] = TankParts(
+            name=base.name,
             node=node,
             tuning_frequency_hz=frequency,
-            target_susceptance_s=target,
+            target_susceptance_s=base.target_s,
             need=need,
             ports_ohm=ports_ohm,
             splits=tuple(splits[:MAX_TANK_SPLITS]),
-            reason_none=reason_none,
+            reason_none=base.reason_none,
         )
     return tanks

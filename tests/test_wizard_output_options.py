@@ -19,6 +19,7 @@ from filter_lib.design.option_applicability import (
     BUILD,
     BUILD_INDUCTORS,
     BUILD_INDUCTORS_NEEDS_SUGGESTIONS_MESSAGE,
+    COUPLER_PARTS,
     ESERIES,
     ESERIES_VALUES_ONLY_MESSAGE,
     INDUCTOR_DETAIL,
@@ -26,6 +27,7 @@ from filter_lib.design.option_applicability import (
     LOSS_Q_DISABLED_MESSAGE,
     OutputChoices,
     inapplicable_options,
+    option_reason,
 )
 from filter_lib.design.render_options import (
     BUILD_NEEDS_ESERIES_MESSAGE,
@@ -96,6 +98,7 @@ def _screen(
     capacitor_grade: str = "standard",
     capacitor_tolerance: str = "",
     stray_capacitance: str = "",
+    coupler_parts: str = "auto",
     build_inputs: dict[str, str] | None = None,
     state: FilterState | None = None,
 ) -> SimpleNamespace:
@@ -112,6 +115,9 @@ def _screen(
         "#export": _radio_set(export, focus == "export"),
         "#allow-sub-pf": _checkbox("allow-sub-pf", allow_sub_pf, focus),
         "#capacitor-grade": _radio_set(f"grade-{capacitor_grade}", focus == "capacitor-grade"),
+        # Composed for every design; shown only for band-pass.
+        "#coupler-parts": _radio_set(f"coupler-{coupler_parts}", focus == "coupler-parts"),
+        "#coupler-parts-section": Mock(display=app.filter_state.category == "bandpass"),
         "#plot": _checkbox("plot", plot, focus),
         "#raw": _checkbox("raw", raw, focus),
         "#build-analysis-enabled": _checkbox("build-analysis-enabled", build_enabled, focus),
@@ -277,12 +283,13 @@ FORMATS = ("table", "quiet", "json", "csv")
 class TestLiveApplicability:
     """Controls are disabled, with the shared rule's reason, exactly when it says so (D7)."""
 
+    @pytest.mark.parametrize("category", ["lowpass", "bandpass"])
     @pytest.mark.parametrize(
         "output_format, eseries, raw, build, detail",
         list(product(FORMATS, ("E24", "none"), (False, True), (False, True), ("best", "none"))),
     )
     def test_disabled_controls_and_reasons_follow_the_shared_rule(
-        self, monkeypatch, output_format, eseries, raw, build, detail
+        self, monkeypatch, category, output_format, eseries, raw, build, detail
     ):
         form = _screen(
             monkeypatch,
@@ -291,6 +298,7 @@ class TestLiveApplicability:
             raw=raw,
             build_enabled=build,
             inductor_detail=f"inductor-{detail}",
+            state=FilterState(category=category),
         )
 
         form.screen._refresh_options()
@@ -757,6 +765,81 @@ class TestCapacitorPolicyFields:
         request = form.state.to_design_request()
         assert (request.capacitor_grade, request.capacitor_tolerance_pct) == ("standard", None)
         assert request.stray_capacitance_f == DEFAULT_STRAY_CAPACITANCE_F
+
+
+def _bandpass_state() -> FilterState:
+    return FilterState(category="bandpass", topology="top", frequency_hz=144e6, bandwidth_hz=5e6)
+
+
+class TestCouplerPartsOption:
+    """ "Coupler parts" follows the stray field for band-pass designs and the shared rule."""
+
+    @pytest.mark.parametrize(
+        "choice, expected",
+        [("auto", "auto"), ("direct", "direct"), ("tee", "tee"), ("unknown", "auto")],
+    )
+    def test_choice_is_stored_and_reaches_the_request(self, monkeypatch, choice, expected):
+        form = _screen(monkeypatch, coupler_parts=choice, state=_bandpass_state())
+        # A stale value from an earlier pass must be overwritten.
+        form.state.coupler_parts = "direct" if expected == "tee" else "tee"
+
+        form.screen._show_results()
+
+        assert form.pushed
+        assert form.state.coupler_parts == expected
+        assert form.state.to_design_request().coupler_parts == expected
+
+    @pytest.mark.parametrize(
+        "category, after_stray", [("bandpass", "#coupler-parts"), ("lowpass", "#inductor-detail")]
+    )
+    def test_enter_after_the_stray_field_reaches_it_only_for_bandpass(
+        self, monkeypatch, category, after_stray
+    ):
+        form = _screen(monkeypatch, state=FilterState(category=category))
+        form.screen._refresh_options()
+
+        form.screen._on_build_input_submitted(Mock(input=Mock(id="stray-capacitance")))
+
+        form.w[after_stray].focus.assert_called_once_with()
+
+    def test_enter_on_it_advances_to_the_inductor_detail(self, monkeypatch):
+        form = _screen(monkeypatch, focus="coupler-parts", state=_bandpass_state())
+        form.screen._refresh_options()
+        event = Mock(key="enter")
+
+        form.screen.on_key(event)
+
+        form.w["#inductor-detail"].focus.assert_called_once_with()
+        event.prevent_default.assert_called_once_with()
+
+    def test_values_only_disables_it_and_the_saved_json_still_uses_it(self, monkeypatch):
+        form = _screen(
+            monkeypatch, output_format="quiet", coupler_parts="tee", state=_bandpass_state()
+        )
+        form.screen._refresh_options()
+
+        form.screen._show_results()
+
+        assert form.pushed
+        assert form.w["#coupler-parts"].disabled is True
+        reason = option_reason(OutputChoices(output_format="quiet"), COUPLER_PARTS)
+        assert reason is not None
+        assert _shown_reason(form, reason_id(COUPLER_PARTS)) == reason
+        assert form.state.coupler_parts == "tee"
+        assert form.state.to_design_request().coupler_parts == "auto"
+        assert form.state.document_request(JSON_DOCUMENT).coupler_parts == "tee"
+
+    def test_a_ladder_design_never_uses_it(self, monkeypatch):
+        """Only band-pass has the control; a stale choice never reaches a ladder request."""
+        state = FilterState(category="lowpass", frequency_hz=10e6)
+        form = _screen(monkeypatch, coupler_parts="tee", state=state)
+
+        form.screen._show_results()
+
+        assert form.pushed
+        assert COUPLER_PARTS not in form.state.set_options()
+        assert form.state.to_design_request().coupler_parts == "auto"
+        assert form.state.document_request(JSON_DOCUMENT).coupler_parts == "auto"
 
 
 class TestShowResultsRejections:

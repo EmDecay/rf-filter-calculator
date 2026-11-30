@@ -708,7 +708,21 @@ def test_the_tank_trimmers_and_coupling_advice_are_the_same_everywhere(monkeypat
     from filter_lib.wizard.calculation_handler import calculate_and_format
     from tests.web_helpers import HTMX, output_text
 
-    argv = ("bp", "ch", "top", "-f", "146MHz", "-b", "4MHz", "-n", "3", "-r", "0.5")
+    argv = (
+        "bp",
+        "ch",
+        "top",
+        "-f",
+        "146MHz",
+        "-b",
+        "4MHz",
+        "-n",
+        "3",
+        "-r",
+        "0.5",
+        "--coupler-parts",
+        "direct",
+    )
     table = cli_stdout(monkeypatch, capsys, *argv, *BUILD_FLAGS)
     document = cli_stdout(monkeypatch, capsys, *argv, "--format", "json", *BUILD_FLAGS)
     form = {
@@ -724,6 +738,7 @@ def test_the_tank_trimmers_and_coupling_advice_are_the_same_everywhere(monkeypat
         "inductor_suggestions": "best",
         "sim_build": "on",
         "build_grid_points": "51",
+        "coupler_parts": "direct",
     }
     page = output_text(client.post("/design/bandpass", data=form, headers=HTMX).text) + "\n"
     api = client.post("/api/design/bandpass", data={**form, "output_format": "json"}).text
@@ -738,6 +753,7 @@ def test_the_tank_trimmers_and_coupling_advice_are_the_same_everywhere(monkeypat
         show_plot=False,
         build_analysis_enabled=True,
         build_grid_points=51,
+        coupler_parts="direct",
     )
     wizard = calculate_and_format(state).output_text
 

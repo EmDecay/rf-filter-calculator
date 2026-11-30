@@ -725,6 +725,11 @@ SELECTORS = {
     "suggest_toroids": set(),
     "suggest_catalog_parts": set(),
     "size_tanks": set(),
+    # The capacitor-T couplers: candidates, the kept list and the joint chain search.
+    "tee_options": {"shared/coupler_tee.py"},
+    "keep_candidates": {"shared/coupler_tee.py"},
+    "tee_candidates": set(),
+    "select_chain": set(),
 }
 
 
@@ -743,3 +748,49 @@ def _callers(name: str) -> set[str]:
 @pytest.mark.parametrize("name", sorted(SELECTORS))
 def test_only_part_resolution_selects_parts(name):
     assert _callers(name) <= {"design/part_resolution.py", *SELECTORS[name]}
+
+
+def test_a_tee_that_no_tank_can_take_falls_back_to_the_direct_part(monkeypatch):
+    """With tanks that take at most 0.7 pF from each coupler beside them, no capacitor T fits
+    (the lightest, 1 pF arms and 1 pF to ground, loads up to 0.85 pF) but the 0.5 pF direct
+    part does: the direct part is used, the tanks the T would leave unfitted are named, and
+    the verdict and the table say so."""
+    from filter_lib.design import DesignRequest, design, part_resolution
+    from filter_lib.design.render import render_lines
+    from filter_lib.design.render_options import RenderOptions
+
+    class _Tanks:
+        def __init__(self, *_args):
+            pass
+
+        def room_f(self, tank):
+            return 20e-12
+
+        def fits(self, tank, low, high):
+            beside = 1 if tank in (0, 2) else 2
+            return high <= 0.7e-12 * beside
+
+    monkeypatch.setattr(part_resolution, "tank_fit_model", lambda *args: _Tanks())
+    outcome = design(
+        DesignRequest(
+            "bandpass",
+            "chebyshev",
+            "top",
+            144e6,
+            50.0,
+            3,
+            0.1,
+            bandwidth_hz=5e6,
+            allow_sub_pf=True,
+        )
+    )
+    first = outcome.parts.coupler("CK1")
+    assert (first.asked, first.kind) == ("tee", "direct")
+    assert first.fallback_tanks and set(first.fallback_tanks) <= {"CT1", "CT2"}
+    assert outcome.parts.capacitor("CK1").selected_components == (5e-13,)
+    codes = {line.code for line in outcome.findings}
+    assert "coupler_fallback" in codes
+    table = "\n".join(render_lines(outcome, RenderOptions()))
+    assert "A capacitor T is not used: the T that scores best would leave" in " ".join(
+        table.split()
+    )

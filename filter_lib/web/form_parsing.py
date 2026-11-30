@@ -4,9 +4,9 @@ Field names mirror the CLI flags (``frequency``, ``impedance``, ``components`` o
 ``resonators``, ``ripple``, ``bandwidth``, ``f_low``, ``f_high``, ``qu``, ``ql``,
 ``qc``, ``resonator_impedance``, ``resonator_inductance``, ``eseries``,
 ``allow_sub_pf``, ``capacitor_grade``, ``capacitor_tolerance_pct``, ``stray_capacitance``,
-``inductor_suggestions``, ``raw``, ``plot``, ``sim_build``, ``build_*``,
-``build_inductors``). Units are parsed with the CLI's parsers and
-labels (so a value the CLI would reject gets the CLI's message), defaults come from the
+``coupler_parts`` (band-pass only), ``inductor_suggestions``, ``raw``, ``plot``,
+``sim_build``, ``build_*``, ``build_inductors``). Units are parsed with the CLI's parsers
+and labels (so a value the CLI would reject gets the CLI's message), defaults come from the
 CLI's constants, and all cross-field rules are left to ``DesignRequest`` and
 ``RenderOptions`` so the web reports the CLI's messages. Messages only the form can
 produce (a blank required field, a non-number) name the field's visible label.
@@ -23,6 +23,7 @@ from ..design.capacitor_policy_inputs import (
     parse_stray_field,
     parse_tolerance_field,
 )
+from ..design.coupler_option_inputs import COUPLER_PARTS_BANDPASS_ONLY_MESSAGE, COUPLER_PARTS_LABEL
 from ..design.design_request import CATEGORIES
 from ..design.inductor_option_inputs import BUILD_INDUCTORS_LABEL, INDUCTOR_DETAIL_LABEL
 from ..design.option_applicability import (
@@ -31,6 +32,7 @@ from ..design.option_applicability import (
     BUILD_INDUCTORS,
     CAPACITOR_GRADE,
     CAPACITOR_TOLERANCE,
+    COUPLER_PARTS,
     INDUCTOR_DETAIL,
     LOSS_Q,
     RAW_UNITS,
@@ -61,6 +63,7 @@ from ..shared.cli_bandpass_output_validation import (
     QU_LABEL,
 )
 from ..shared.cli_helpers import FILTER_TYPE_CHOICES, validate_filter_args
+from ..shared.coupler_tee import COUPLER_PARTS_CHOICES, DEFAULT_COUPLER_PARTS
 from ..shared.inductor_suggestion import (
     BUILD_INDUCTOR_CHOICES,
     DEFAULT_BUILD_INDUCTORS,
@@ -125,6 +128,8 @@ class DesignForm:
             (CAPACITOR_GRADE, request.capacitor_grade != DEFAULT_GRADE),
             (CAPACITOR_TOLERANCE, request.capacitor_tolerance_pct is not None),
             (STRAY_CAPACITANCE, self.stray_entered),
+            # Auto is what leaving the CLI flag out means; only another choice counts.
+            (COUPLER_PARTS, request.coupler_parts != DEFAULT_COUPLER_PARTS),
             (BUILD, request.run_build_analysis),
             # "Calculated values" is what None means anyway; only a forced kind counts.
             (BUILD_INDUCTORS, request.build_inductors in FORCED_KINDS),
@@ -157,10 +162,11 @@ def form_defaults(category: str) -> dict[str, str]:
 
     Checkbox names map to ``"on"`` when checked by default; the web shows the
     response plot by default, a deliberate choice of this surface. The build fields
-    are filled with the CLI's defaults, "Inductors in the build" included.
+    are filled with the CLI's defaults, "Inductors in the build" included. Only the
+    band-pass form has "Coupler parts".
     """
-    order_field = (
-        {"resonators": str(DEFAULT_RESONATORS)}
+    category_fields = (
+        {"resonators": str(DEFAULT_RESONATORS), "coupler_parts": DEFAULT_COUPLER_PARTS}
         if category == "bandpass"
         else {"components": str(DEFAULT_COMPONENTS)}
     )
@@ -175,7 +181,7 @@ def form_defaults(category: str) -> dict[str, str]:
         "output_format": "table",
         "svg_plot": "on",
         **BUILD_FIELD_DEFAULTS,
-        **order_field,
+        **category_fields,
         **EXAMPLE_FIELDS[require_category(category)],
     }
 
@@ -310,6 +316,10 @@ def parse_design_form(category: str, form: FormData) -> DesignForm:
         request = _bandpass_request(form, filter_type)
     else:
         request = _ladder_request(category, form, filter_type)
+    if category != "bandpass" and "coupler_parts" in form:
+        # Only the band-pass form offers "Coupler parts", as only the band-pass command has
+        # --coupler-parts: a ladder request that carries it is refused, Auto included.
+        raise ValueError(COUPLER_PARTS_BANDPASS_ONLY_MESSAGE)
     options = _render_options(form)
     # The request checks the standard values that sub-pF parts, the capacitor policy and
     # the build need, so every download gives the same answer.
@@ -322,6 +332,9 @@ def parse_design_form(category: str, form: FormData) -> DesignForm:
         ),
         capacitor_tolerance_pct=parse_tolerance_field(text(form, "capacitor_tolerance_pct")),
         stray_capacitance_f=parse_stray_field(stray_text),
+        coupler_parts=choice(
+            form, "coupler_parts", COUPLER_PARTS_CHOICES, DEFAULT_COUPLER_PARTS, COUPLER_PARTS_LABEL
+        ),
     )
     detail = choice(
         form,

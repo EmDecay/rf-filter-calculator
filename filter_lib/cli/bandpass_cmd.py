@@ -12,6 +12,7 @@ from ..design import (
     export_spice,
     render_lines,
 )
+from ..design.coupler_option_inputs import COUPLER_PARTS_CLI_HELP, COUPLER_PARTS_FLAG
 from ..design.design_request import check_q_safety
 from ..design.render_options import shows_design_warnings
 from ..shared.band_presets import (
@@ -59,6 +60,7 @@ from ..shared.cli_helpers import (
     usage_error,
     validate_output_mode_args,
 )
+from ..shared.coupler_tee import COUPLER_PARTS_CHOICES
 from ..shared.parsing import parse_frequency, parse_impedance, parse_inductance
 from .design_output_args import (
     part_policy_args,
@@ -204,6 +206,13 @@ def setup_parser(parser: ArgumentParser) -> None:
     add_build_analysis_args(parser)
     add_plot_args(parser)
     add_inductor_suggestions_arg(parser)
+    parser.add_argument(
+        COUPLER_PARTS_FLAG,
+        dest="coupler_parts",
+        choices=COUPLER_PARTS_CHOICES,
+        default=None,
+        help=COUPLER_PARTS_CLI_HELP,
+    )
     parser.epilog = "Note: the bandwidth must be less than the center frequency (bw < f0)."
     # Make the subparser reachable from run() so missing-argument problems
     # exit with a usage line (argparse error) instead of a raw traceback.

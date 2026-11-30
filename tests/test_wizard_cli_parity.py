@@ -711,3 +711,60 @@ def test_a_raw_table_gives_the_cli_raw_verdict(monkeypatch, capsys, build):
     assert _verdict_block(wizard) == _verdict_block(expected)
     headline = SOME_CHECKS_NOT_RUN if build else SELECTION_OFF
     assert _verdict_line(expected) == f"Verdict: {HEADLINES[headline]}"
+
+
+# --- "Coupler parts" (--coupler-parts), band-pass only ----------------------------------
+# A 2 m band-pass whose couplers between resonators fall below 1 pF: Direct part chooses no
+# part for them, Capacitor T (here the same as the default, Auto) builds each as a T.
+_COUPLER_ARGV = ("bp", "ch", "top", "-f", "144MHz", "-b", "5MHz", "-n", "3", "-r", "0.1")
+
+
+def _coupler_state(coupler_parts: str, **overrides) -> FilterState:
+    values = dict(
+        category="bandpass",
+        filter_type="chebyshev",
+        topology="top",
+        frequency_hz=144e6,
+        bandwidth_hz=5e6,
+        order=3,
+        ripple_db=0.1,
+        show_plot=False,
+        coupler_parts=coupler_parts,
+    )
+    values.update(overrides)
+    return FilterState(**values)
+
+
+@pytest.mark.parametrize(
+    "output_format, flags", [("table", ()), ("json", ("--format", "json"))], ids=["table", "json"]
+)
+@pytest.mark.parametrize("mode", ["direct", "tee"])
+def test_coupler_parts_is_the_cli_coupler_parts_output(
+    monkeypatch, capsys, mode, output_format, flags
+):
+    expected = _cli_stdout(monkeypatch, capsys, *_COUPLER_ARGV, "--coupler-parts", mode, *flags)
+
+    wizard = _wizard_output(_coupler_state(mode, output_format=output_format))
+
+    assert _document(wizard) == _document(expected)
+
+
+def test_direct_coupler_parts_change_the_design(monkeypatch, capsys):
+    """So the comparison above notices a dropped choice (Auto gives the T here)."""
+    direct = _cli_stdout(monkeypatch, capsys, *_COUPLER_ARGV, "--coupler-parts", "direct")
+
+    assert _document(_wizard_output(_coupler_state("auto"))) != _document(direct)
+
+
+def test_a_disabled_coupler_parts_choice_reaches_the_saved_json(monkeypatch, capsys):
+    """Values only disables the choice; the saved JSON still uses it, like the web download."""
+    from filter_lib.wizard.export_formatting import format_component_json
+
+    state = _saved(_coupler_state("direct", output_format="quiet"))
+    quiet = _cli_stdout(monkeypatch, capsys, *_COUPLER_ARGV, "-q")
+    json_doc = _cli_stdout(
+        monkeypatch, capsys, *_COUPLER_ARGV, "--coupler-parts", "direct", "--format", "json"
+    )
+
+    assert _document(state.output_text) == _document(quiet)
+    assert format_component_json(state) == json_doc

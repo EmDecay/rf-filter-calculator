@@ -6,6 +6,7 @@ from typing import Any
 from ..design import RenderOptions
 from ..shared.capacitor_grades import DEFAULT_GRADE
 from ..shared.cli_helpers import make_build_config
+from ..shared.coupler_tee import DEFAULT_COUPLER_PARTS
 from ..shared.eseries import DEFAULT_STRAY_CAPACITANCE_F
 from ..shared.inductor_suggestion import DEFAULT_BUILD_INDUCTORS, DEFAULT_INDUCTOR_DETAIL
 from ..shared.parsing import parse_stray_capacitance
@@ -32,6 +33,7 @@ def part_policy_args(args: Namespace) -> dict[str, Any]:
         "build_inductors": getattr(args, "build_inductors", None) or DEFAULT_BUILD_INDUCTORS,
         "realization": make_build_config(args),
         "run_build_analysis": bool(getattr(args, "sim_build", False)),
+        "coupler_parts": getattr(args, "coupler_parts", None) or DEFAULT_COUPLER_PARTS,
     }
 
 

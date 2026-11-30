@@ -17,6 +17,7 @@ from filter_lib.design.option_applicability import (
     BUILD_INDUCTORS,
     CAPACITOR_GRADE,
     CAPACITOR_TOLERANCE,
+    COUPLER_PARTS,
     ESERIES,
     INDUCTOR_DETAIL,
     LOSS_Q,
@@ -34,6 +35,7 @@ from filter_lib.design.option_applicability import (
 from filter_lib.shared.build_types import BuildConfig
 from filter_lib.shared.capacitor_grades import DEFAULT_GRADE
 from filter_lib.shared.cli_aliases import DEFAULT_ESERIES
+from filter_lib.shared.coupler_tee import DEFAULT_COUPLER_PARTS
 from filter_lib.shared.eseries import DEFAULT_STRAY_CAPACITANCE_F
 from filter_lib.shared.inductor_suggestion import (
     DEFAULT_BUILD_INDUCTORS,
@@ -94,6 +96,10 @@ class DesignInputsMixin:
             CAPACITOR_GRADE: self.capacitor_grade != DEFAULT_GRADE,
             CAPACITOR_TOLERANCE: bool(self.capacitor_tolerance_text.strip()),
             STRAY_CAPACITANCE: bool(self.stray_capacitance_text.strip()),
+            # Auto is what leaving the CLI flag out means; only band-pass has the control.
+            COUPLER_PARTS: (
+                self.category == "bandpass" and self.coupler_parts != DEFAULT_COUPLER_PARTS
+            ),
             INDUCTOR_DETAIL: self.inductor_detail in NON_DEFAULT_TABLE_DETAILS,
             TEXT_PLOT: self.show_plot,
             RAW_UNITS: self.raw_units,
@@ -219,6 +225,9 @@ class DesignInputsMixin:
                 self.stray_capacitance_f
                 if STRAY_CAPACITANCE in options
                 else DEFAULT_STRAY_CAPACITANCE_F
+            ),
+            coupler_parts=(
+                self.coupler_parts if COUPLER_PARTS in options else DEFAULT_COUPLER_PARTS
             ),
             inductor_suggestions=self._inductor_detail_for(options),
             # The wizard has no SPICE output, so the build settings matter only to a build.

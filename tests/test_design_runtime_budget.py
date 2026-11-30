@@ -1,9 +1,14 @@
 """The whole ``design()`` of the costliest preset fits the web's time limit (plan rule 10).
 
 A nine-resonator ``70cm`` band-pass at 0.1 dB runs both remedies out (19 calibrations,
-"mask missed"), and its coupling advice reruns the preset until the design's calibration
-budget, ``CALIBRATION_CEILING`` calibrations, is spent. Later phases add the tapped-end
-reference and their advice trials to the same budget and extend this test.
+"mask missed"), and with direct couplers its coupling advice reruns the preset until the
+design's calibration budget, ``CALIBRATION_CEILING`` calibrations, is spent (with capacitor
+Ts, which fit its tanks, it needs no advice). A nine-resonator UHF design whose Ts cannot fit
+its tanks triggers the advice, and every trial reruns the coupler search. Later phases add the
+tapped-end reference and their advice trials to the same budget and extend this test.
+
+The coupler search polls the cancellation check once per arm value and once per tank fit; the
+latency tests set the flag inside it and time how soon the design stops.
 """
 
 from __future__ import annotations
@@ -12,7 +17,13 @@ import time
 
 import pytest
 
-from filter_lib.design import DesignRequest, design, design_service
+from filter_lib.design import (
+    DesignCancelled,
+    DesignRequest,
+    design,
+    design_service,
+    part_resolution,
+)
 from filter_lib.shared.band_presets import MASK_MISSED
 from filter_lib.shared.calibration_budget import CALIBRATION_CEILING, CalibrationBudget
 from tests.test_build_simulation import WEB_TIMEOUT_S, _machine_speed_factor
@@ -30,7 +41,9 @@ def test_nine_resonators_with_remedies_exhausted_and_the_advice_fit_the_budget(m
         return budgets[-1]
 
     monkeypatch.setattr(design_service, "CalibrationBudget", tracked)
-    request = DesignRequest("bandpass", "chebyshev", "top", None, 50.0, 9, 0.1, band="70cm")
+    request = DesignRequest(
+        "bandpass", "chebyshev", "top", None, 50.0, 9, 0.1, band="70cm", coupler_parts="direct"
+    )
 
     speed = _machine_speed_factor()
     started = time.perf_counter()
@@ -52,3 +65,62 @@ def test_nine_resonators_with_remedies_exhausted_and_the_advice_fit_the_budget(m
     assert outcome.coupling_advice.stopped_at_limit
     limit = min(WEB_TIMEOUT_S, 4 * REFERENCE_DESIGN_S) * speed
     assert elapsed < limit, f"{elapsed:.1f} s, over the {limit:.1f} s this machine is allowed"
+
+
+# 435 MHz, 4 MHz wide, nine 200 ohm tanks: the interior tanks get no trimmer fit whatever the
+# couplers are, so the Ts beside them count as failed and the advice runs.
+FAILED_TEES = DesignRequest(
+    "bandpass",
+    "chebyshev",
+    "top",
+    435e6,
+    50.0,
+    9,
+    0.1,
+    bandwidth_hz=4e6,
+    resonator_impedance=200.0,
+)
+# On the reference machine that design, with its eight advice trials, takes about 10 s.
+REFERENCE_FAILED_TEES_S = 10.0
+
+
+@pytest.mark.runtime_budget
+def test_nine_resonators_with_failed_tees_and_the_advice_fit_the_budget():
+    speed = _machine_speed_factor()
+    started = time.perf_counter()
+    outcome = design(FAILED_TEES)
+    elapsed = time.perf_counter() - started
+
+    assert all(coupler.kind == "tee" for coupler in outcome.parts.couplers.values())
+    assert any(tank.split is None for tank in outcome.parts.tanks.values())
+    advice = outcome.coupling_advice
+    assert advice is not None and {"CK1", "CK8"} <= set(advice.short_couplers)
+    assert advice.trials
+    limit = min(WEB_TIMEOUT_S, 4 * REFERENCE_FAILED_TEES_S) * speed
+    assert elapsed < limit, f"{elapsed:.1f} s, over the {limit:.1f} s this machine is allowed"
+
+
+def _cancel_inside(monkeypatch, name: str):
+    """A cancellation flag set when part resolution enters ``name``; the time it was set."""
+    state = {"set_at": None}
+    inner = getattr(part_resolution, name)
+
+    def entering(*args, **kwargs):
+        if state["set_at"] is None:
+            state["set_at"] = time.perf_counter()
+        return inner(*args, **kwargs)
+
+    monkeypatch.setattr(part_resolution, name, entering)
+    return state, lambda: state["set_at"] is not None
+
+
+@pytest.mark.runtime_budget
+@pytest.mark.parametrize("entry", ["tee_options", "select_chain"])
+def test_a_cancel_inside_the_coupler_search_stops_the_design_quickly(monkeypatch, entry):
+    """The flag is set as the candidates or the chain search start; the design stops within
+    a fraction of a second, not after the search."""
+    state, should_cancel = _cancel_inside(monkeypatch, entry)
+    with pytest.raises(DesignCancelled):
+        design(FAILED_TEES, should_cancel=should_cancel)
+    assert state["set_at"] is not None
+    assert time.perf_counter() - state["set_at"] < 0.25 * _machine_speed_factor()

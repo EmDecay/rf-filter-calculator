@@ -24,6 +24,7 @@ from ..shared.inductor_suggestion import (
     INDUCTOR_SUGGESTIONS_FLAG,
     KIND_LABELS,
 )
+from .coupler_option_inputs import COUPLER_PARTS_FLAG, COUPLER_PARTS_LABEL
 from .inductor_option_inputs import (
     BUILD_INDUCTORS_CHOICES,
     BUILD_INDUCTORS_LABEL,
@@ -89,6 +90,7 @@ def _plural(parts: tuple[str, ...], one: str, many: str) -> str:
 
 
 SUB_PF_HINT = control_hint(SUB_PF_OPTION_LABEL, SUB_PF_CLI_FLAG)
+COUPLER_PARTS_HINT = control_hint(COUPLER_PARTS_LABEL, f"{COUPLER_PARTS_FLAG} tee")
 BUILD_HINT = control_hint(BUILD_OPTION_LABEL, SIM_BUILD_FLAG)
 
 
@@ -209,6 +211,31 @@ CALCULATED_INDUCTORS_LINE = _line(
 
 
 # Headline 3: each missed limit, with its value and limit or its count of cases.
+def over_limit_pct(pct, limit_pct: float) -> str:
+    """``14.5%``: a worst case above its limit, with as many decimals as it takes to show it
+    above (``10.0%`` against a 10 % limit would read as a pass). ``pct`` may be an exact
+    ``Fraction``, so a worst case a float would round to the limit still prints above it."""
+    from fractions import Fraction
+
+    exact = Fraction(pct)
+    limit = Fraction(repr(float(limit_pct)))
+    for digits in range(1, 16):
+        rounded = round(exact, digits)
+        if rounded > limit:
+            return f"{float(rounded):.{digits}f}%"
+    return f"{float(exact):.15f}%"
+
+
+def coupler_error_line(parts: tuple[str, ...], worst_case: str, limit_pct: float) -> str:
+    """Couplers between resonators whose worst case is above the coupler limit (X_CK)."""
+    subject = _plural(parts, f"coupler {_names(parts)} may", f"couplers {_names(parts)} may each")
+    return _line(
+        MISSED_LIMIT,
+        f"{subject} be off by up to {worst_case} (limit {limit_pct:g}%), with every part at "
+        "either end of its tolerance; the bandwidth follows the coupling.",
+    )
+
+
 def missed_check_line(check_text: str) -> str:
     """A failed response check, in the response check's own words (``failed_check_text``)."""
     return _line(MISSED_LIMIT, f"{check_text}.")
@@ -321,6 +348,23 @@ def build_limits_line(category: str, band: str | None) -> str:
 
 
 # Assumptions: listed, never used to set the headline.
+def coupler_fallback_line(parts: tuple[str, ...], tanks: str | None, forced: bool) -> str:
+    """Couplers built as their direct part because a capacitor T would leave a tank unfitted,
+    or (``tanks`` is ``None``) because no catalogued part can make one."""
+    built = _plural(parts, "is built as its direct part", "are built as their direct parts")
+    asked = (
+        f" although {COUPLER_PARTS_HINT} asked for a capacitor T"
+        if forced
+        else ", not as a capacitor T"
+    )
+    reason = (
+        "no catalogued arm is more than twice the coupler's value"
+        if tanks is None
+        else f"the T that scores best would leave {tanks} without a trimmer fit"
+    )
+    return _line(ASSUMES, f"{_names(parts)} {built}{asked}: {reason}.")
+
+
 def toroid_line(parts: tuple[str, ...], tolerance_pct: float) -> str:
     """Toroid windings: an assumed tolerance, and no RF Q or self-resonance check."""
     are = _plural(parts, "is a toroid winding", "are toroid windings")

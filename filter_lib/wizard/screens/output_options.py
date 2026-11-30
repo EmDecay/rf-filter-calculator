@@ -5,7 +5,9 @@ Fields, labels, defaults, and order follow the web form. A control the shared ru
 disabled live, with the rule's one-line reason under it; the result then leaves it out,
 as the CLI does without the flag. Its visible value is kept for the saved files that can
 use it (see ``FilterState``). Build fields the result does not use (the build unticked or
-disabled) are not checked here; a saved JSON that uses them reports any problem.
+disabled) are not checked here; a saved JSON that uses them reports any problem. "Coupler
+parts" shows only for a band-pass design, as on the web: only band-pass filters have
+couplers between resonators.
 """
 
 from __future__ import annotations
@@ -28,6 +30,11 @@ from ...design.capacitor_policy_inputs import (
     parse_stray_field,
     parse_tolerance_field,
 )
+from ...design.coupler_option_inputs import (
+    COUPLER_PARTS_HELP,
+    COUPLER_PARTS_LABEL,
+    COUPLER_PARTS_OPTION_CHOICES,
+)
 from ...design.inductor_option_inputs import (
     BUILD_INDUCTORS_CHOICES,
     BUILD_INDUCTORS_HELP,
@@ -41,6 +48,7 @@ from ...design.option_applicability import (
     BUILD_INDUCTORS,
     CAPACITOR_GRADE,
     CAPACITOR_TOLERANCE,
+    COUPLER_PARTS,
     ESERIES,
     INDUCTOR_DETAIL,
     LOSS_Q,
@@ -55,6 +63,8 @@ from ...design.render_options import (
     RAW_UNITS_LABEL,
 )
 from ...shared.cli_aliases import DEFAULT_ESERIES
+from ...shared.coupler_tee import COUPLER_PARTS_CHOICES as COUPLER_PARTS_VALUES
+from ...shared.coupler_tee import DEFAULT_COUPLER_PARTS
 from ...shared.eseries import DEFAULT_STRAY_CAPACITANCE_F, SUB_PF_OPTION_LABEL
 from ...shared.inductor_suggestion import BUILD_INDUCTOR_CHOICES as BUILD_INDUCTOR_VALUES
 from ...shared.inductor_suggestion import (
@@ -96,11 +106,20 @@ INDUCTOR_CHOICES = (
     ("compact", "Best, one line"),
     ("none", "None - no inductor suggestions in any output"),
 )
-# The web's labels; Auto is the default, as in the CLI.
-BUILD_INDUCTOR_CHOICES = tuple(
-    (value, f"{label} (default)" if value == DEFAULT_BUILD_INDUCTORS else label)
-    for value, label in BUILD_INDUCTORS_CHOICES
-)
+
+
+def _default_marked(
+    choices: tuple[tuple[str, str], ...], default: str
+) -> tuple[tuple[str, str], ...]:
+    """The web's ``(value, label)`` choices with the CLI default marked "(default)"."""
+    return tuple(
+        (value, f"{label} (default)" if value == default else label) for value, label in choices
+    )
+
+
+# The web's labels; Auto is the default of both, as in the CLI.
+BUILD_INDUCTOR_CHOICES = _default_marked(BUILD_INDUCTORS_CHOICES, DEFAULT_BUILD_INDUCTORS)
+COUPLER_CHOICES = _default_marked(COUPLER_PARTS_OPTION_CHOICES, DEFAULT_COUPLER_PARTS)
 RESPONSE_CHOICES = (
     ("no-export", None, "None"),
     ("export-json", "json", "JSON - also saved when you export the results"),
@@ -124,6 +143,7 @@ OPTION_WIDGETS = {
     CAPACITOR_GRADE: ("#capacitor-grade",),
     CAPACITOR_TOLERANCE: ("#capacitor-tolerance",),
     STRAY_CAPACITANCE: ("#stray-capacitance",),
+    COUPLER_PARTS: ("#coupler-parts",),
     INDUCTOR_DETAIL: ("#inductor-full", "#inductor-compact"),
     TEXT_PLOT: ("#plot",),
     RAW_UNITS: ("#raw",),
@@ -140,6 +160,7 @@ FOCUS_FLOW = (
     "#capacitor-grade",
     "#capacitor-tolerance",
     "#stray-capacitance",
+    "#coupler-parts",
     "#inductor-detail",
     "#plot",
     "#raw",
@@ -150,6 +171,8 @@ FOCUS_FLOW = (
     "#results-btn",
 )
 BUILD_SECTION = frozenset({*(f"#{input_id}" for input_id in BUILD_INPUT_FLOW), "#build-inductors"})
+# Controls of the band-pass section, hidden for other designs (only band-pass has couplers).
+BANDPASS_SECTION = frozenset({"#coupler-parts"})
 # The capacitor text fields advance on Enter like the build fields (Input.Submitted).
 POLICY_INPUTS = ("#capacitor-tolerance", "#stray-capacitance")
 ENTER_ADVANCES = frozenset(FOCUS_FLOW) - BUILD_SECTION - set(POLICY_INPUTS) - {"#results-btn"} | {
@@ -221,6 +244,14 @@ class OutputOptionsScreen(Screen):
                 yield Input(state.stray_capacitance_text, id="stray-capacitance")
                 yield Static(STRAY_FIELD_HELP, classes="field-help")
                 yield _reason(STRAY_CAPACITANCE)
+                with Vertical(id="coupler-parts-section") as coupler_section:
+                    coupler_section.display = state.category == "bandpass"
+                    yield Static(COUPLER_PARTS_LABEL, classes="field-label")
+                    yield _radio_set(
+                        "coupler-parts", COUPLER_CHOICES, state.coupler_parts, "coupler-"
+                    )
+                    yield Static(COUPLER_PARTS_HELP, classes="field-help")
+                    yield _reason(COUPLER_PARTS)
 
                 yield Static(INDUCTOR_DETAIL_LABEL, classes="field-label")
                 yield _radio_set(
@@ -297,6 +328,10 @@ class OutputOptionsScreen(Screen):
         state.capacitor_grade = grade if grade == "tight" else "standard"
         state.capacitor_tolerance_text = self.query_one("#capacitor-tolerance", Input).value
         state.stray_capacitance_text = self.query_one("#stray-capacitance", Input).value
+        coupler_parts = _selected_value(self, "coupler-parts", "coupler-")
+        state.coupler_parts = (
+            coupler_parts if coupler_parts in COUPLER_PARTS_VALUES else DEFAULT_COUPLER_PARTS
+        )
         detail = _selected_value(self, "inductor-detail", "inductor-")
         state.inductor_detail = detail if detail in INDUCTOR_DETAILS else DEFAULT_INDUCTOR_DETAIL
         state.show_plot = self.query_one("#plot", Checkbox).value
@@ -348,6 +383,8 @@ class OutputOptionsScreen(Screen):
             return False
         if selector in BUILD_SECTION:
             return bool(self.query_one("#build-analysis-options").display)
+        if selector in BANDPASS_SECTION:
+            return bool(self.query_one("#coupler-parts-section").display)
         return True
 
     def _focus_after(self, selector: str) -> None:

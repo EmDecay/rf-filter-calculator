@@ -318,7 +318,17 @@ def test_the_advice_stops_at_the_calculation_limit(monkeypatch):
 
     monkeypatch.setattr(design_service, "CalibrationBudget", lambda: CalibrationBudget(12))
     outcome = design(
-        DesignRequest("bandpass", "chebyshev", "top", None, 50.0, 3, ripple_db=0.1, band="2m")
+        DesignRequest(
+            "bandpass",
+            "chebyshev",
+            "top",
+            None,
+            50.0,
+            3,
+            ripple_db=0.1,
+            band="2m",
+            coupler_parts="direct",
+        )
     )
 
     advice = outcome.coupling_advice
@@ -515,7 +525,11 @@ def test_a_crossing_whose_slope_does_not_fall_outward_is_refused(monkeypatch):
 def test_the_advice_keeps_no_rerun_the_limit_cut_short(monkeypatch):
     """A rerun whose remedies the budget cut is not the design a standalone rerun gives, so
     it is never advised (Codex: ``--band 70cm -n 9`` advised a value that then failed)."""
-    outcome = design(DesignRequest("bandpass", "chebyshev", "top", None, 50.0, 9, 0.1, band="70cm"))
+    outcome = design(
+        DesignRequest(
+            "bandpass", "chebyshev", "top", None, 50.0, 9, 0.1, band="70cm", coupler_parts="direct"
+        )
+    )
     advice = outcome.coupling_advice
 
     assert advice.stopped_at_limit
@@ -570,7 +584,17 @@ def test_the_advice_names_its_own_ceiling_and_says_no_rerun_completed(monkeypatc
 
     monkeypatch.setattr(design_service, "CalibrationBudget", lambda: CalibrationBudget(12))
     outcome = design(
-        DesignRequest("bandpass", "chebyshev", "top", None, 50.0, 3, ripple_db=0.1, band="2m")
+        DesignRequest(
+            "bandpass",
+            "chebyshev",
+            "top",
+            None,
+            50.0,
+            3,
+            ripple_db=0.1,
+            band="2m",
+            coupler_parts="direct",
+        )
     )
     text = " ".join("\n".join(render_lines(outcome, RenderOptions())).split())
 

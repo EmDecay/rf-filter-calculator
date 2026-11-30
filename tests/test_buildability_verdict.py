@@ -59,11 +59,22 @@ def _headline(outcome, options=TABLE) -> str:
     return _verdict(outcome, options).headline
 
 
-# The HF stress design: every coupler and end below 0.5 pF, two of them without a tolerance.
+# The HF stress design: every coupler and end below 0.5 pF, two of them without a tolerance;
+# its couplers stay direct parts (a capacitor T would replace them).
 @pytest.fixture(scope="module")
 def stress():
     return design(
-        DesignRequest("bandpass", "chebyshev", "top", 28e6, 50.0, 3, 0.1, bandwidth_hz=500)
+        DesignRequest(
+            "bandpass",
+            "chebyshev",
+            "top",
+            28e6,
+            50.0,
+            3,
+            0.1,
+            bandwidth_hz=500,
+            coupler_parts="direct",
+        )
     )
 
 
@@ -378,7 +389,17 @@ def test_tank_fits_that_rest_on_assumed_tolerances_name_them(stress):
 def test_each_tank_is_named_with_its_own_assumed_inputs():
     """Cp1 rests on Cs12 alone and Cp3 on Cs23 alone, as the tank sizing records them."""
     outcome = design(
-        DesignRequest("bandpass", "chebyshev", "top", 146e6, 50.0, 3, 0.5, bandwidth_hz=4e6)
+        DesignRequest(
+            "bandpass",
+            "chebyshev",
+            "top",
+            146e6,
+            50.0,
+            3,
+            0.5,
+            bandwidth_hz=4e6,
+            coupler_parts="direct",
+        )
     )
     [line] = [line for line in _verdict(outcome).lines if line.code == "trimmer_assumed_tolerances"]
     for name, tank in outcome.parts.tanks.items():

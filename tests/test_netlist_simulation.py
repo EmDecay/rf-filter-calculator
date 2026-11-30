@@ -1309,3 +1309,80 @@ class TestCapacitorWithSeriesInductance:
             2, [(1, 2, "C", 20e-12), (2, 0, "L", 10e-9)], 50, 50, 1, 1, [frequency]
         )
         assert folded[0] == pytest.approx(expanded[0], rel=1e-9, abs=1e-9)
+
+
+def _series_and_tee_netlists(result: dict) -> tuple[tuple, tuple]:
+    """The calculated Top-C circuit, and the same with every coupler built as an exact T.
+
+    Spec section 2, C4: per coupler, ``s = min(Cs, C_left/4, C_right/4)`` from the original
+    adjacent tank values; arms ``2Cs + s``; shunt ``(2Cs + s)·s/Cs`` (so ``Cy = Cs`` and the
+    Π shunt at each tank is ``s``); each incident ``s`` deducted once from its tank. Junction
+    nodes come after the port nodes.
+    """
+    n = result["n_resonators"]
+    tanks = list(result["c_tank"])
+    couplers = list(result["c_coupling"])
+    inductance = result["L_resonant"]
+    source, load = n + 1, n + 2
+    ends = [(source, 1, "C", result["c_end_in"]), (n, load, "C", result["c_end_out"])]
+    series = [(i, 0, "L", inductance) for i in range(1, n + 1)]
+    series += [(i, 0, "C", value) for i, value in enumerate(tanks, start=1)]
+    series += [(i, i + 1, "C", value) for i, value in enumerate(couplers, start=1)]
+    series += ends
+    reduced = list(tanks)
+    tee = [(i, 0, "L", inductance) for i in range(1, n + 1)]
+    for index, cs in enumerate(couplers, start=1):
+        s = min(cs, tanks[index - 1] / 4, tanks[index] / 4)
+        arm = 2 * cs + s
+        junction = n + 2 + index
+        tee += [
+            (index, junction, "C", arm),
+            (junction, index + 1, "C", arm),
+            (junction, 0, "C", arm * s / cs),
+        ]
+        reduced[index - 1] -= s
+        reduced[index] -= s
+    tee += [(i, 0, "C", value) for i, value in enumerate(reduced, start=1)]
+    tee += ends
+    return (n + 2, series, source, load, reduced), (n + 2 + len(couplers), tee, source, load)
+
+
+def _deviation_sweep(result: dict, points: int = 2001) -> list[float]:
+    """Frequencies at normalized deviation ``(f² − f0²)/(BW·f)`` from −4 to +4."""
+    f0, bw = result["f0"], result["bw"]
+    sweep = []
+    for index in range(points):
+        x = -4.0 + 8.0 * index / (points - 1)
+        sweep.append((x * bw + math.sqrt((x * bw) ** 2 + 4.0 * f0 * f0)) / 2.0)
+    return sweep
+
+
+_ORIGINAL_MATRIX = tuple(
+    cell for cell in _EXHAUSTIVE_BANDPASS_MATRIX if cell[2] in _ORIGINAL_MATRIX_FBWS
+)
+
+
+class TestCapacitorTeeEquivalence:
+    """C4: an exact capacitor T reproduces each returning cell's series response."""
+
+    def test_every_returning_cell_keeps_positive_tanks_and_its_response(self):
+        returning = rejected = 0
+        worst = 0.0
+        for cell in _ORIGINAL_MATRIX:
+            result, _independent = _matrix_outcome(cell)
+            if isinstance(result, ValueError):
+                rejected += 1
+                continue
+            returning += 1
+            (n_series, series, source, load, reduced), (n_tee, tee, _s, _l) = (
+                _series_and_tee_netlists(result)
+            )
+            assert all(value > 0 for value in reduced), _matrix_case_id(cell)
+            sweep = _deviation_sweep(result)
+            z0 = result["z0"]
+            original = solve_transducer_power_gain(n_series, series, z0, z0, source, load, sweep)
+            with_tees = solve_transducer_power_gain(n_tee, tee, z0, z0, source, load, sweep)
+            for a, b in zip(original, with_tees):
+                worst = max(worst, abs(10 * math.log10(a) - 10 * math.log10(b)))
+        assert (returning, rejected) == (123, 5)
+        assert worst <= 1e-9, worst

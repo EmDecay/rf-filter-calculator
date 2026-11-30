@@ -19,7 +19,7 @@ from filter_lib.design import DesignRequest, design
 from filter_lib.shared import tank_trimmers
 from filter_lib.shared.build_types import BuildConfig
 from filter_lib.shared.capacitor_choice import eligible_parts_pf
-from filter_lib.shared.eseries import DEFAULT_MATCH_POLICY
+from filter_lib.shared.eseries import DEFAULT_MATCH_POLICY, MatchPolicy
 from filter_lib.shared.tank_trimmers import (
     ASSUMED_TRIMMER_SERIES_INDUCTANCE_H,
     TankNeed,
@@ -38,8 +38,17 @@ OMEGA_2M = 2 * math.pi * TANK_FREQUENCY_2M
 
 
 def _two_metre(**overrides) -> DesignRequest:
+    # Its couplers stay direct parts (below 1 pF, no part), as these tests were written for.
     return DesignRequest(
-        "bandpass", "chebyshev", "top", 146e6, 50.0, 3, ripple_db=0.5, bandwidth_hz=4e6, **overrides
+        "bandpass",
+        "chebyshev",
+        "top",
+        146e6,
+        50.0,
+        3,
+        ripple_db=0.5,
+        bandwidth_hz=4e6,
+        **{"coupler_parts": "direct", **overrides},
     )
 
 
@@ -319,7 +328,21 @@ def test_the_json_names_a_conditional_need_and_every_fit_as_conditional(monkeypa
         cli_stdout(
             monkeypatch,
             capsys,
-            *("bp", "ch", "top", "-f", "146MHz", "-b", "4MHz", "-n", "3", "-r", "0.5"),
+            *(
+                "bp",
+                "ch",
+                "top",
+                "-f",
+                "146MHz",
+                "-b",
+                "4MHz",
+                "-n",
+                "3",
+                "-r",
+                "0.5",
+                "--coupler-parts",
+                "direct",
+            ),
             "--format",
             "json",
         )
@@ -396,7 +419,21 @@ def test_a_tank_no_trimmer_can_cover_names_what_it_needs(monkeypatch, capsys):
 
 
 def test_the_csv_lists_each_tank_s_split(monkeypatch, capsys):
-    argv = ("bp", "ch", "top", "-f", "146MHz", "-b", "4MHz", "-n", "3", "-r", "0.5")
+    argv = (
+        "bp",
+        "ch",
+        "top",
+        "-f",
+        "146MHz",
+        "-b",
+        "4MHz",
+        "-n",
+        "3",
+        "-r",
+        "0.5",
+        "--coupler-parts",
+        "direct",
+    )
     text = cli_stdout(monkeypatch, capsys, *argv, "--format", "csv")
     rows = list(csv.DictReader(io.StringIO(text)))
     cp1, l1 = rows[0], rows[3]
@@ -545,3 +582,107 @@ def test_the_standard_values_say_to_use_the_split_and_keep_the_plain_choice(monk
     ) in table
     # A coupling capacitor keeps its own standard value.
     assert "Cs12 calculated 1.00 pF\n  Use:            1.00 pF" in table
+
+
+# -- Tank sizing with capacitor Ts ---------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("frequency", "policy", "series"),
+    [
+        (144e6, MatchPolicy(), "E24"),
+        (435e6, MatchPolicy(grade="tight"), "E12"),
+        (14e6, MatchPolicy(allow_sub_pf=True), "E96"),
+    ],
+)
+def test_the_fit_test_agrees_with_the_split_search(frequency, policy, series):
+    """The joint search's fit test (``_FitIndex``) says a need fits exactly when some trimmer
+    gives a split in ``size_tanks``' own search (best-centred parts fit whenever any fits)."""
+    import random
+
+    from filter_lib.shared.capacitor_choice import eligible_parts_pf
+    from filter_lib.shared.tank_trimmers import TankNeed, _best_split_for, _FitIndex
+
+    candidates = eligible_parts_pf(policy, series)
+    index = _FitIndex(frequency, None, frequency, policy, candidates)
+    rng = random.Random(int(frequency))
+    for _ in range(150):
+        low = rng.uniform(0.5e-12, 40e-12)
+        need = TankNeed(low, low + rng.uniform(0.0, 8e-12))
+        split = any(
+            _best_split_for(trimmer, need, frequency, None, frequency, policy, candidates)
+            is not None
+            for trimmer in trimmer_parts()
+        )
+        assert index.fits(need.low_f, need.high_f) is split, need
+
+
+def test_a_tank_between_two_tees_counts_both_whole_diagonal_terms():
+    """R1's middle tank holds both Ts' diagonal terms (``Ca₁(Ca₂ + Cb)/S`` over their corners):
+    its need drops by about two arms, leaving a trimmer-only fit, which counts."""
+    tee = design(
+        DesignRequest("bandpass", "chebyshev", "top", 144e6, 50.0, 3, 0.1, bandwidth_hz=5e6)
+    )
+    direct = design(
+        DesignRequest(
+            "bandpass",
+            "chebyshev",
+            "top",
+            144e6,
+            50.0,
+            3,
+            0.1,
+            bandwidth_hz=5e6,
+            coupler_parts="direct",
+        )
+    )
+    middle, plain = tee.parts.tank("CT2"), direct.parts.tank("CT2")
+    loading = tee.parts.coupler("CK1").tee.loading_f
+    assert loading == tee.parts.coupler("CK2").tee.loading_f
+    # The direct couplers loaded the tank by their calculated value at ±0.1 pF.
+    direct_low = 2 * (direct.parts.capacitor("CK1").target - 0.1e-12)
+    direct_high = 2 * (direct.parts.capacitor("CK1").target + 0.1e-12)
+    assert middle.need.high_f == pytest.approx(
+        plain.need.high_f + direct_low - 2 * loading[0], rel=1e-9
+    )
+    assert middle.need.low_f == pytest.approx(
+        plain.need.low_f + direct_high - 2 * loading[1], rel=1e-9
+    )
+    assert middle.split is not None and middle.split.fixed_parts_f == ()
+    # A T's parts are catalogued, so its tanks' needs rest on no assumed coupler tolerance.
+    assert not any(part.startswith("Cs") for part, _ in middle.need.assumptions)
+
+
+@pytest.mark.parametrize(
+    ("third_tank_f", "loading_f"),
+    [
+        # R1 with its third tank set where the selected 10 pF / 180 pF T sits on a trimmer's
+        # boundary, and where a 33 pF / 3.3 nF T does (Codex phase 7 review).
+        (1.1124714989916142e-11, None),
+        (3.545952880558847e-11, (3.104264705882353e-11, 3.431031333993493e-11)),
+    ],
+)
+def test_the_chain_search_and_the_sizing_see_the_same_need(third_tank_f, loading_f):
+    """``TankFitModel`` and ``size_tanks`` build a tank's need by one formula, in one order,
+    so a T the search accepts always gets a split, and one it refuses never does."""
+    from filter_lib.design.part_resolution import resolve_parts_for
+    from filter_lib.shared.circuit_builders import build_named_circuit
+    from filter_lib.shared.tank_trimmers import TankFitModel, size_tanks
+
+    base = design(
+        DesignRequest("bandpass", "chebyshev", "top", 144e6, 50.0, 3, 0.1, bandwidth_hz=5e6)
+    ).result
+    result = dict(base, c_tank=[*base["c_tank"][:2], third_tank_f])
+    parts = resolve_parts_for(result, "bandpass")
+    args = (
+        result,
+        build_named_circuit(result, "bandpass"),
+        parts.capacitors,
+        parts.inductors,
+        parts.match_policy,
+        parts.eseries,
+    )
+    loading = loading_f or parts.tee("CK2").loading_f
+    model = TankFitModel(*args)
+    sized = size_tanks(*args, tees={"CK2": loading})["CT3"]
+    assert model.fits(2, *loading) is (sized.split is not None)

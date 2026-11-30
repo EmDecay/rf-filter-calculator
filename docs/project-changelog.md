@@ -598,6 +598,104 @@ only labels changed.
   beyond the qualified range, trimmer clamps and unresolved cases; HP 450 MHz n = 9 T reports
   its split passband (18 of 21 cases).
 
+### Capacitor-T couplers between resonators
+
+- **Added `--coupler-parts auto|direct|tee`** (band-pass only; wizard and web **Coupler
+  parts**: Auto, Direct part, Capacitor T, in the output options after the capacitor choices;
+  web field `coupler_parts`). `auto`, the default, builds a coupler between resonators (Cs12 …)
+  below 1 pF as a capacitor T and a larger one as its direct part; `direct` is the previous
+  behaviour (one capacitor or a parallel pair; below 1 pF only with `--allow-sub-pf`, never
+  below 0.5 pF); `tee` always builds a T. The end couplers are not affected. It follows the
+  capacitor choices' rule: refused with `--no-match`, `-q`, `--raw` without the build,
+  `--plot-data`, `--explain` and the calculated-values SPICE deck (disabled there in the wizard
+  and web). Only band-pass has it: the web refuses the field on a ladder form, and a ladder
+  `DesignRequest` with another choice than Auto is refused.
+- **A capacitor T** is two equal arms (`CK<i>A`, `CK<i>B`) through a junction and a shunt
+  (`CK<i>G`) to ground, each a catalogued single part of 1 pF or more (the shunt up to 10 nF),
+  with the assumed junction stray `CSTRAY_CK<i>G` (the entered `--stray-capacitance`). Its Π
+  equivalent (the Y–Δ transformation, [KENNELLY-1899](component-data-sources-band-edges.md#design-citations))
+  is exact for ideal parts, so the calculated design does not change. Each T is scored by its
+  exact worst case over both arms' and the shunt's tolerance ends and the stray from 0 to the
+  entered value. Arms run from above twice the target to `max(10 pF, 4·Cs, 4·R)`, R the larger
+  room of the two tanks beside it (owner decision PD22). Beside an end tank a candidate that
+  cannot fit it is dropped; no candidate is dropped for being beaten in error and loading, since
+  it can still win on the total shunt and the values. At most 48 are kept, an even spread along
+  loading against error.
+- **Chosen together with the tanks.** A T loads each tank beside it with its whole diagonal
+  term over its corners, and tank sizing counts it. The couplers of a design are chosen
+  jointly: every tank must keep a trimmer fit and no part may be held at its calculated value;
+  then the fewest couplers built other than asked, the lower position, and the smallest worst
+  case (leximin when no choice keeps every coupler within 10%), total shunt and values. A T
+  that would leave a tank without a fit falls back to the direct part (in Auto, a fine-step part
+  with `--allow-sub-pf`), and so does a T asked for a coupler no catalogued arm can exceed twice
+  (above 5 nF). When no choice fits every tank, the search runs again without the end-tank
+  filter (sound only while every tank must fit); if still none fits, every coupler keeps what
+  was asked.
+- **A tank beside a T without its trimmer.** A T adds more to each tank beside it than the
+  calculated coupler (its part to ground), so the tank's plain part is chosen for its net value,
+  the calculated value less that excess (R1: Cp1 and Cp3 9.10 pF, Cp2 3.00 pF). The table's
+  `No trimmer:` line shows it with a note giving the net value; a tank with no trimmer fit is
+  built and judged with it, and when nothing is left the build uses the calculated value's
+  part and warns that the tank is not tuned. JSON `tank_trimmers.tanks[]` gains
+  `plain_part_beside_tees` (`net_farads`, `parts_f`; `null` without a T), and the tank's CSV
+  standard-value columns show the net part too (R1 Cp1 `9.10 pF`); JSON `standard_match` keeps
+  the choice for the calculated value.
+- **Outputs.** The table's diagram draws each T where the table shows chosen parts (not with
+  `--raw`); its standard-values row gives the arms, the shunt, the coupling before and with the
+  junction stray and the worst case, under a note that explains the T, and a fallback adds a
+  note naming the tank. The build lists each T under
+  `Parts used:` and varies each of its parts by its own tolerance (substitution method
+  `capacitor_tee`); the chosen-parts SPICE deck writes it on a junction node numbered after the
+  port nodes (`* names: … CK1A,CK1B,CK1G=Cs12 …`, with `* capacitor T:` and `* stray:`
+  comments). JSON adds `coupler_parts` to each coupler between resonators with standard values
+  (`mode`, `asked`, `used`, `worst_case_pct`, `limit_pct`, `tee` with `arm`, `shunt`,
+  `junction_stray_farads`, `coupling_before_stray_farads`, `coupling_with_stray_farads` and
+  `tank_loading_farads`, `fallback_tanks`, `tee_possible` (false in any mode when no catalogued
+  arm is more than twice the coupler), `tanks_beside_fit` (every tank beside it has a
+  demonstrated fit: no part in its need held at its calculated value),
+  `kept_as_asked_without_fit`, `tee_candidates_considered`, `tee_candidates_cut`); CSV adds
+  `CouplerParts`, `CouplerArmPF`, `CouplerShuntPF`, `CouplerBeforeStrayPF`,
+  `CouplerWithStrayPF`, `CouplerWorstCasePct` and `CouplerFallbackTanks` before the verdict
+  columns, and a T's row gives `RecommendedStdKind` `tee`, the T in `RecommendedStdValues` and
+  `RecommendationReason` `capacitor_tee`.
+- **Verdict.** A new missed limit, `coupler_error`: every coupler between resonators with parts,
+  a T or a direct part (owner decision PD23), whose worst case is above 10% ("Missed limit:
+  couplers Cs12, Cs23 may each be off by up to 14.5% (limit 10%), …"; more decimals when one
+  would print the limit itself). A new assumption, `coupler_fallback`, when a T was asked but
+  the direct part is used. `bp ch top -f 144MHz -b
+  5MHz -n 3 -r 0.1` now reads "Can be built with catalogued parts, but misses a limit" instead
+  of "Cannot be built with catalogued parts". In the buildable acceptance matrix 20 cells build
+  Ts, 16 cells move from "Cannot be built" to "misses a limit", and the 6 m, 30 m, 17 m and
+  2 m Bessel band-pass presets, whose direct couplers miss the limit, move from "some checks
+  did not run" to "misses a limit".
+- **Coupling advice (breaking JSON key).** A T whose tanks keep a demonstrated trimmer fit
+  counts as having parts, so a design whose small couplers are all Ts gets no advice; the opening line is
+  labelled "Part availability". A trial works only when every coupling capacitor gets
+  catalogued parts (an E96 value that is not made does not count) and the rerun's tank inductor
+  has a qualifying suggestion; the advice names the part the rerun's build uses for its tanks,
+  when it uses one (2 m
+  with direct parts: the air coil B07TFLC, where it named the chip LQW15AN21NG80D), and each
+  rerun coupler's worst case (owner decision PD19). In JSON each trial's
+  `suggestion_supplies_value` is now `inductor_suggestion_qualifies`, beside
+  `parts_not_in_sourced_data`, `coupler_worst_case_pct` and the rerun's
+  `response_validation_status`, and each advised coupling capacitor gains `built_as` and
+  `worst_case_pct`.
+- **Python API.** New modules `shared/coupler_tee.py`, `shared/coupler_chain.py`,
+  `bandpass/coupler_display.py` and `design/coupler_option_inputs.py`. `DesignRequest` gains
+  `coupler_parts`; `ResolvedParts` gains `couplers`, `coupler()`, `tee()`, `coupler_parts()`,
+  `tank_plain` and `tank_plain_choice()` (`CouplerRealization`, `CouplerParts`,
+  `TankPlainChoice`); `resolve_parts_for` gains `coupler_parts=`;
+  `shared/tank_trimmers.py` gains `TankFitModel`, `tank_sizing_conditions`,
+  `direct_coupler_loading` and `size_tanks(…, tees=)`; `design/part_resolution.py` gains
+  `tank_fit_model`; `option_applicability` gains `COUPLER_PARTS`; `CouplingAdvice.couplers` holds
+  `AdvisedCoupler`s; `stray_limitation` gains `tees=`.
+- **Tests.** `tests/coupler_tee_oracle.py` (every catalogued T with no arm ceiling and no cut,
+  scored at all 16 corners) fixes each band-pass matrix cell's couplers and checks
+  `tests/test_coupler_tee.py`; `tests/test_coupler_chain.py` checks the joint search against
+  whole-chain enumeration; `tests/test_web_coupler_parts_option.py` checks the web control
+  against the CLI. The HF baseline is unchanged; its tank-sizing counterfactual now also turns
+  off the coupler search's tank fits.
+
 ### Changed
 
 Wording now follows the terms used in the ARRL Handbook (102nd edition, chapter 10) and common

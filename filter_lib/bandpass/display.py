@@ -17,7 +17,11 @@ from ..shared.band_presets import (
 )
 from ..shared.buildability_display import verdict_table_lines
 from ..shared.cli_aliases import DEFAULT_RIPPLE_DB
-from ..shared.display_helpers import eseries_section_lines, format_eseries_match
+from ..shared.display_helpers import (
+    eseries_section_lines,
+    format_eseries_match,
+    wrap_keeping_units,
+)
 from ..shared.formatting import (
     band_edge_digits,
     format_capacitance,
@@ -38,12 +42,23 @@ from ..shared.plotting import (
     render_bandpass_plot_pair,
 )
 from ..shared.resolved_parts import ResolvedParts
+from .coupler_display import (
+    TEE_SECTION_NOTE,
+    coupler_note_lines,
+    coupler_use_lines,
+    tank_plain_note,
+)
 from .diagrams import format_top_c_diagram
 from .formatters import RESONATOR_INDUCTOR, capacitor_parts, coupling_capacitor_rows
 from .response_check_text import response_check_findings
 from .response_verification import OUTSIDE_TESTED_RANGE, VALIDATED
 from .transfer import netlist_frequency_sweep
-from .trimmer_display import coupling_advice_lines, tank_trimmer_lines, tank_use_lines
+from .trimmer_display import (
+    TANK_USE_LABEL,
+    coupling_advice_lines,
+    tank_trimmer_lines,
+    tank_use_lines,
+)
 
 # Type alias for filter result dict
 BandpassResult = dict[str, Any]
@@ -125,7 +140,14 @@ def format_table_lines(
         lines.append(il_text)
     lines.extend(format_validation_scope_lines(result))
 
-    lines.extend(["\nTopology:", format_top_c_diagram(result["n_resonators"])])
+    # The Ts are drawn where the table shows the chosen parts (raw units show the calculated
+    # circuit, with each coupler as its calculated value).
+    tees = frozenset(
+        int(name[2:])
+        for name in parts.couplers
+        if parts.tee(name) is not None and parts.eseries and not raw
+    )
+    lines.extend(["\nTopology:", format_top_c_diagram(result["n_resonators"], tees)])
     resonator = parts.inductor(RESONATOR_INDUCTOR) if parts.shows_suggestions else None
     lines.extend(
         _component_table_lines(
@@ -369,14 +391,39 @@ def format_eseries_lines(result: BandpassResult, parts: ResolvedParts) -> list[s
     """Standard-value choice ``design()`` resolved for every tank and coupling capacitor.
 
     Inductors have no standard values, so they get no standard-value choice. A tank with a
-    fitting trimmer says to use its split (``trimmer_display.tank_use_lines``).
+    fitting trimmer says to use its split (``trimmer_display.tank_use_lines``); a coupler
+    built as a capacitor T shows its T (``coupler_display``).
     """
     lines = eseries_section_lines(parts.eseries, policy=parts.match_policy)
+    if any(parts.tee(name) is not None for name in parts.couplers):
+        lines.extend([*wrap_keeping_units(TEE_SECTION_NOTE, 82), ""])
     for label, circuit_name, value in capacitor_parts(result):
         lines.append(f"{label} calculated {format_capacitance(value)}")
-        choice = format_eseries_match(parts.capacitor(circuit_name), format_capacitance)
+        tee_lines = coupler_use_lines(parts, circuit_name)
+        if tee_lines is not None:
+            # A coupler built as a capacitor T: its parts replace the plain choice.
+            lines.extend(tee_lines)
+            continue
+        plain = parts.tank_plain_choice(circuit_name)
+        if plain is None:
+            choice = format_eseries_match(parts.capacitor(circuit_name), format_capacitance)
+        elif plain.match is None:
+            choice = [f"{TANK_USE_LABEL}none (nothing is left beside the capacitor T)"]
+        else:
+            # Beside a capacitor T the plain part is for the value net of what the T adds.
+            choice = format_eseries_match(plain.match, format_capacitance)
         # A tank with a fitting trimmer is built as its split; the plain choice follows.
         lines.extend(tank_use_lines(parts.tank(circuit_name), choice))
+        if plain is not None:
+            lines.extend(
+                wrap_keeping_units(
+                    f"Note: {tank_plain_note(plain.net_f, value)}",
+                    82,
+                    initial_indent="  ",
+                    subsequent_indent="    ",
+                )
+            )
+        lines.extend(coupler_note_lines(parts, circuit_name))
     return lines
 
 

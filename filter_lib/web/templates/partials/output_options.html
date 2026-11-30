@@ -12,6 +12,11 @@
     {{ text_field("capacitor_tolerance_pct", labels.capacitor_tolerance, help=labels.capacitor_tolerance_help, option="capacitor_tolerance") }}
     {{ text_field("stray_capacitance", labels.stray_capacitance, help=labels.stray_capacitance_help, inputmode="text", option="stray_capacitance") }}
     <div class="field field--wide">{{ reason("capacitor_tolerance") }}{{ reason("stray_capacitance") }}</div>
+    {#- Only band-pass filters have couplers between resonators. #}
+    {% if category == "bandpass" %}
+    {{ segmented("coupler_parts", labels.coupler_parts, labels.coupler_parts_choices, option="coupler_parts") }}
+    <p class="field__help field--wide">{{ labels.coupler_parts_help }}</p>
+    {% endif %}
     {{ segmented("inductor_suggestions", labels.inductor_detail, labels.inductor_detail_choices, option="inductor_detail", option_values=("full", "compact")) }}
     <p class="field__help field--wide">{{ labels.inductor_detail_help }}</p>
     <div class="field field--wide checks">

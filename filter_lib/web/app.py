@@ -27,6 +27,11 @@ from ..design.capacitor_policy_inputs import (
     TOLERANCE_FIELD_HELP,
     TOLERANCE_FIELD_LABEL,
 )
+from ..design.coupler_option_inputs import (
+    COUPLER_PARTS_HELP,
+    COUPLER_PARTS_LABEL,
+    COUPLER_PARTS_OPTION_CHOICES,
+)
 from ..design.inductor_option_inputs import (
     BUILD_INDUCTORS_CHOICES,
     BUILD_INDUCTORS_HELP,
@@ -92,6 +97,9 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
         "capacitor_grade_help": GRADE_HELP,
         "stray_capacitance": STRAY_FIELD_LABEL,
         "stray_capacitance_help": STRAY_FIELD_HELP,
+        "coupler_parts": COUPLER_PARTS_LABEL,
+        "coupler_parts_choices": COUPLER_PARTS_OPTION_CHOICES,
+        "coupler_parts_help": COUPLER_PARTS_HELP,
         "q_frequency": Q_FREQUENCY_LABEL,
         "inductor_q": INDUCTOR_Q_LABEL,
         "capacitor_q": CAPACITOR_Q_LABEL,

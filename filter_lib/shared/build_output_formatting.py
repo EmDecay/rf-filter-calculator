@@ -17,7 +17,12 @@ from .capacitor_grades import (
     require_grade,
 )
 from .circuit_display_names import display_component_name
-from .component_realization import FIXED_PLUS_TRIMMER_METHOD, inductor_case_tolerance_pct
+from .component_realization import (
+    CAPACITOR_TEE_METHOD,
+    FIXED_PLUS_TRIMMER_METHOD,
+    inductor_case_tolerance_pct,
+)
+from .coupler_tee import tee_parts_text
 from .display_helpers import SECTION_RULE, wrap_keeping_units
 from .eseries import BELOW_FLOOR_STATUS, BELOW_SMALLEST_SOURCED_STATUS, TOLERANCE_NOT_SOURCED
 from .formatting import (
@@ -247,6 +252,16 @@ def _format_substitution(substitution: ComponentSubstitution, eseries: str | Non
     name = display_component_name(substitution.logical_name)
     if substitution.method == FIXED_PLUS_TRIMMER_METHOD:
         return f"  {name}: {trimmer_part_text(substitution)}"
+    if substitution.method == CAPACITOR_TEE_METHOD:
+        arm, _arm, shunt = substitution.physical_parts
+        detail = tee_parts_text(arm, shunt)
+        detail += f" ({eseries})" if eseries is not None else ""
+        if substitution.stray_capacitance_f:
+            detail += (
+                f", plus {format_capacitance(substitution.stray_capacitance_f)} junction stray "
+                "(assumed)"
+            )
+        return f"  {name}: {detail}; {format_capacitance(substitution.nominal_value)} coupling"
     if substitution.method == "exact_fallback":
         reason = _FALLBACK_REASONS.get(substitution.status, "no part chosen")
         return (

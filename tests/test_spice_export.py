@@ -431,3 +431,30 @@ class TestSpiceDeckIsAscii:
 
         assert deck.isascii()
         assert "* warning: Cafe part - 5 uH ? 2 ohm ? check" in deck
+
+
+def test_a_capacitor_tee_is_written_as_two_arms_and_a_shunt_on_its_own_junction(
+    monkeypatch, capsys
+):
+    """R1's couplers are Ts: each arm runs from its tank to a junction after the port nodes,
+    the shunt and the junction stray from that junction to ground, every name led by its kind
+    letter, and the names comment joins a T's parts with commas (a pair's with ``+``)."""
+    from tests.cli_parity_helpers import cli_stdout
+
+    deck = cli_stdout(
+        monkeypatch,
+        capsys,
+        *("bp", "ch", "top", "-f", "144MHz", "-b", "5MHz", "-n", "3", "-r", "0.1"),
+        *("--format", "spice", "--spice-realization", "chosen-parts"),
+    )
+    lines = {line.split()[0]: line.split()[1:] for line in deck.splitlines() if line[:1] == "C"}
+    for index, (left, right) in ((1, ("1", "2")), (2, ("2", "3"))):
+        junction = lines[f"CK{index}A"][1]
+        assert int(junction) > 5  # after the tanks (1-3) and the ports (4, 5)
+        assert lines[f"CK{index}A"][:2] == [left, junction]
+        assert lines[f"CK{index}B"][:2] == [junction, right]
+        assert lines[f"CK{index}G"][:2] == [junction, "0"]
+        assert lines[f"CSTRAY_CK{index}G"][:2] == [junction, "0"]
+    assert "CK1" not in lines
+    assert "CK1A,CK1B,CK1G=Cs12" in deck and "CK2A,CK2B,CK2G=Cs23" in deck
+    assert "* part used: CK1 E24 capacitor T calculated=" in deck

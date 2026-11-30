@@ -14,7 +14,13 @@ from .build_types import (
 from .circuit_builders import build_named_circuit
 from .circuit_display_names import display_component_name, format_name_list
 from .circuit_model import CircuitElement, NamedCircuit
-from .component_realization import _realize_capacitor, _realize_inductor, realize_tank_split
+from .component_realization import (
+    CAPACITOR_TEE_METHOD,
+    _realize_capacitor,
+    _realize_inductor,
+    realize_coupler_tee,
+    realize_tank_split,
+)
 from .formatting import format_frequency
 from .resolved_parts import PARTS_FROM_ANOTHER_DESIGN_MESSAGE, ResolvedParts
 from .tank_trimmers import tank_nodes, tank_ports
@@ -25,19 +31,21 @@ NOMINAL_PARTS_LIMITATION = (
 )
 
 
-def stray_limitation(stray_f: float, trimmers: bool = False) -> str:
+def stray_limitation(stray_f: float, trimmers: bool = False, tees: bool = False) -> str:
     """The limitation printed when the build adds the assumed stray across each pair.
 
-    ``trimmers``: a tank's fixed part and trimmer count as extra parts too.
+    ``trimmers``: a tank's fixed part and trimmer count as extra parts too. ``tees``: each
+    capacitor T's junction has the stray to ground.
     """
     across = (
         "Each parallel pair, and each extra part beside a tank's trimmer, has"
         if trimmers
         else "Each parallel pair has"
     )
+    junction = " Each capacitor T has the same stray from its junction to ground." if tees else ""
     return (
         f"{across} an assumed {stray_f * 1e12:g} pF stray across it, the same "
-        "in every tolerance case; it is an assumption, not a measured value."
+        f"in every tolerance case; it is an assumption, not a measured value.{junction}"
     )
 
 
@@ -86,6 +94,15 @@ def trimmer_limitation(every_tank_tuned: bool) -> str:
 TOROID_LIMITATION = (
     "Toroid windings were checked only for frequency range, whole-turn inductance, and wire fit."
 )
+
+
+def tank_nothing_left_warning(name: str) -> str:
+    """A tank with no trimmer fit for which the Ts beside it leave no plain part."""
+    return (
+        f"{display_component_name(name)}: the capacitor T beside it adds more than the tank's "
+        "calculated value, so no part without a trimmer is left; the simulation uses the "
+        "calculated value's part, so this tank is not tuned."
+    )
 
 
 def uses_toroid(substitutions: Iterable[ComponentSubstitution]) -> bool:
@@ -176,9 +193,24 @@ def realize_nominal_build(
     substitutions: list[ComponentSubstitution] = []
     warnings: list[str] = []
     plans = []
+    # Each capacitor T adds a junction node, numbered after the calculated circuit's nodes.
+    n_nodes = exact.n_nodes
     for element in exact.elements:
         tank = parts.tank(element.name) if element.kind == "C" else None
-        if tank is not None and tank.split is not None:
+        coupler = parts.coupler(element.name) if element.kind == "C" else None
+        if coupler is not None and coupler.tee is not None and coupler.kind == "tee":
+            if parts.target(element.name) != element.value:
+                raise ValueError(PARTS_FROM_ANOTHER_DESIGN_MESSAGE)
+            n_nodes += 1
+            realized, substitution = realize_coupler_tee(
+                element,
+                coupler,
+                n_nodes,
+                losses.capacitor_q_for(element.name),
+                losses.reference_frequency_hz,
+            )
+            part_warnings = []
+        elif tank is not None and tank.split is not None:
             if parts.target(element.name) != element.value:
                 raise ValueError(PARTS_FROM_ANOTHER_DESIGN_MESSAGE)
             realized, substitution, plan = realize_tank_split(
@@ -189,6 +221,27 @@ def realize_nominal_build(
             )
             plans.append(plan)
             part_warnings: list[str] = []
+        elif tank is not None and parts.tank_plain_choice(element.name) is not None:
+            # A tank with no trimmer fit beside a capacitor T: its plain part for the value net
+            # of what the T adds (the calculated value when nothing is left).
+            if parts.target(element.name) != element.value:
+                raise ValueError(PARTS_FROM_ANOTHER_DESIGN_MESSAGE)
+            plain = parts.tank_plain_choice(element.name)
+            if plain.match is None:
+                realized, substitution, part_warnings = _realize_element(
+                    element, active_config, parts, losses
+                )
+                warning = tank_nothing_left_warning(element.name)
+                substitution = replace(substitution, warnings=(*substitution.warnings, warning))
+                part_warnings = [*part_warnings, warning]
+            else:
+                realized, substitution, part_warnings = _realize_capacitor(
+                    replace(element, value=plain.net_f),
+                    plain.match,
+                    parts.match_policy,
+                    losses.capacitor_q_for(element.name),
+                    losses.reference_frequency_hz,
+                )
         else:
             realized, substitution, part_warnings = _realize_element(
                 element, active_config, parts, losses
@@ -207,7 +260,10 @@ def realize_nominal_build(
     limitations.append(NOMINAL_PARTS_LIMITATION)
     strays = [item.stray_capacitance_f for item in substitutions if item.stray_capacitance_f]
     if strays:
-        limitations.append(stray_limitation(parts.match_policy.stray_capacitance_f, bool(plans)))
+        tees = any(item.method == CAPACITOR_TEE_METHOD for item in substitutions)
+        limitations.append(
+            stray_limitation(parts.match_policy.stray_capacitance_f, bool(plans), tees)
+        )
     if any(item.self_capacitance_f for item in substitutions):
         limitations.append(SELF_CAPACITANCE_LIMITATION)
         if inductor_q is not None:
@@ -215,7 +271,7 @@ def realize_nominal_build(
     limitations.append(TOROID_LIMITATION)
     circuit = NamedCircuit(
         exact.category,
-        exact.n_nodes,
+        n_nodes,
         tuple(physical),
         exact.in_node,
         exact.out_node,

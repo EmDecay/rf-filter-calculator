@@ -8,6 +8,7 @@ import json
 import pytest
 
 from filter_lib.bandpass.calculations import calculate_bandpass_filter
+from filter_lib.bandpass.coupler_display import CSV_COUPLER_HEADER
 from filter_lib.bandpass.formatters import format_csv, format_json
 from tests.parts_helpers import parts_for
 
@@ -106,7 +107,15 @@ def test_json_carries_the_tank_trimmers_and_the_coupling_advice() -> None:
 
     outcome = design(
         DesignRequest(
-            "bandpass", "chebyshev", "top", 146e6, 50.0, 3, ripple_db=0.5, bandwidth_hz=4e6
+            "bandpass",
+            "chebyshev",
+            "top",
+            146e6,
+            50.0,
+            3,
+            ripple_db=0.5,
+            bandwidth_hz=4e6,
+            coupler_parts="direct",
         )
     )
     data = json.loads(render_lines(outcome, RenderOptions(output_format="json"))[0])
@@ -130,7 +139,10 @@ def test_csv_tank_rows_carry_the_trimmer_columns(result) -> None:
     rows = list(csv.reader(io.StringIO(format_csv(result, parts_for(result, "bandpass")))))
     header = rows[0]
 
-    assert header[-13:] == [
+    # The trimmer columns, then the coupler columns (how each coupler between resonators is built).
+    couplers = len(CSV_COUPLER_HEADER)
+    assert header[-couplers:] == CSV_COUPLER_HEADER
+    assert header[-couplers - 13 : -couplers] == [
         "TankFixedParts",
         "TrimmerPart",
         "TrimmerRequiredMinPF",

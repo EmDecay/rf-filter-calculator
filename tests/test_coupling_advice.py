@@ -30,16 +30,31 @@ from filter_lib.design.part_resolution import resolve_parts
 from filter_lib.shared.parsing import parse_inductance
 from tests.cli_parity_helpers import cli_stdout
 
-TWO_METRE = ("bp", "ch", "top", "-f", "146MHz", "-b", "4MHz", "-n", "3", "-r", "0.5")
+# These designs keep their couplers as direct parts (``--coupler-parts direct``), so they
+# measure the advice for parts below 1 pF; a capacitor T that fits counts as having parts
+# (``test_a_tee_that_fits_needs_no_advice``).
+DIRECT = ("--coupler-parts", "direct")
+TWO_METRE = ("bp", "ch", "top", "-f", "146MHz", "-b", "4MHz", "-n", "3", "-r", "0.5", *DIRECT)
 
 
 def _two_metre(**overrides) -> DesignRequest:
     return DesignRequest(
-        "bandpass", "chebyshev", "top", 146e6, 50.0, 3, ripple_db=0.5, bandwidth_hz=4e6, **overrides
+        "bandpass",
+        "chebyshev",
+        "top",
+        146e6,
+        50.0,
+        3,
+        ripple_db=0.5,
+        bandwidth_hz=4e6,
+        # Without standard values there are no coupler parts to choose.
+        **{"coupler_parts": "direct" if overrides.get("eseries", "E24") else "auto", **overrides},
     )
 
 
-def test_the_2m_band_pass_is_advised_21_nh_from_a_chip_inductor():
+def test_the_2m_band_pass_is_advised_21_nh_and_names_the_part_its_build_uses():
+    # Plan decision PD19: the advice names the rerun's build part (the first qualifying
+    # suggestion, an air coil here), not a suggestion whose value matches exactly.
     outcome = design(_two_metre())
     advice = outcome.coupling_advice
 
@@ -47,13 +62,13 @@ def test_the_2m_band_pass_is_advised_21_nh_from_a_chip_inductor():
     # 54.5148 nH x 0.38634 pF / 1 pF.
     assert advice.estimate_h == pytest.approx(21.061e-9, rel=1e-4)
     assert advice.setting == "21nH" and advice.inductance_h == 21e-9
-    assert (advice.part.kind, advice.part.part_name) == ("chip", "LQW15AN21NG80D")
+    assert (advice.part.kind, advice.part.part_name) == ("air-coil", "B07TFLC")
     # The walk starts at the largest value below the estimate and tries the next one up.
     assert [(trial.setting, trial.works) for trial in advice.trials] == [
         ("21nH", True),
         ("22nH", False),
     ]
-    assert {name: match.selected_components for name, match in advice.couplers.items()} == {
+    assert {name: coupler.parts_f for name, coupler in advice.couplers.items()} == {
         "CIN": (4.3e-12,),
         "CK1": (1e-12,),
         "CK2": (1e-12,),
@@ -84,7 +99,7 @@ def test_the_advice_says_how_its_rerun_was_judged(status, sentence):
     assert advised.endswith("use the rerun's own output.")
     assert ("Its " in advised) is (sentence is not None)
     if sentence is not None:
-        assert f"supplies the inductance. {sentence} Every capacitor" in advised
+        assert f"B07TFLC. {sentence} Every capacitor" in advised
 
 
 def test_rerunning_with_the_printed_value_gives_every_coupler_a_part(monkeypatch, capsys):
@@ -158,11 +173,11 @@ def test_the_table_and_json_give_the_same_advice(monkeypatch, capsys):
     assert "\nCoupling Advice\n" in table
     flat = " ".join(table.split())
     assert 'Rerun with "Resonator inductance" set to 21 nH (--tank-inductance 21nH).' in flat
-    assert "chip inductor LQW15AN21NG80D supplies the inductance" in flat
+    assert "its tanks are built with air-core coil B07TFLC" in flat
     assert advice["short_coupling_capacitors"] == ["Cs12", "Cs23"]
     assert advice["advised"]["setting"] == "21nH"
     assert advice["advised"]["cli"] == "--tank-inductance 21nH"
-    assert advice["advised"]["inductor_part"] == "LQW15AN21NG80D"
+    assert advice["advised"]["inductor_part"] == "B07TFLC"
     assert advice["max_trials"] == MAX_COUPLING_ADVICE_TRIALS
     assert [trial["setting"] for trial in advice["trials"]] == ["21nH", "22nH"]
 
@@ -263,8 +278,8 @@ def test_a_run_with_suggestions_off_is_advised_a_supplied_value_without_naming_i
     data = json.loads(cli_stdout(monkeypatch, capsys, *argv, "--format", "json"))
 
     assert advice.setting == "21nH" and not advice.names_part
-    assert "a built-in inductor suggestion supplies the inductance" in table
-    assert "LQW15AN21NG80D" not in table
+    assert "a built-in inductor suggestion qualifies for its tanks" in table
+    assert "B07TFLC" not in table
     advised = data["coupling_advice"]["advised"]
     assert advised["setting"] == "21nH"
     assert advised["inductor_part"] is None and advised["inductor_kind"] is None
@@ -282,6 +297,7 @@ def test_toroid_candidates_reach_each_core_s_winding_capacity():
         3,
         bandwidth_hz=140e3,
         resonator_inductance=400e-6,
+        coupler_parts="direct",
     )
     advice = design(request).coupling_advice
 
@@ -293,7 +309,7 @@ def test_toroid_candidates_reach_each_core_s_winding_capacity():
 
 
 # A 1 kOhm tank at 7.1 MHz with a 10 kHz band needs 0.03 pF couplers.
-HF_ADVICE = ("bp", "bw", "top", "-f", "7.1MHz", "-b", "10kHz", "-n", "3")
+HF_ADVICE = ("bp", "bw", "top", "-f", "7.1MHz", "-b", "10kHz", "-n", "3", *DIRECT)
 
 
 def _without_catalog_air_coils(monkeypatch) -> None:
@@ -313,11 +329,12 @@ def _without_catalog_air_coils(monkeypatch) -> None:
 
 def test_an_hf_tank_is_advised_a_catalog_air_coil_value(monkeypatch, capsys):
     # The Maxi Spring 132-19SM air coil (491 nH) is the highest supplied value that works,
-    # one nanohenry above the T50-2 winding below.
+    # one nanohenry above the T50-2 winding below. The advice names the part the rerun builds
+    # with (plan decision PD19): its first qualifying suggestion, the T50-2 winding.
     text = " ".join(cli_stdout(monkeypatch, capsys, *HF_ADVICE, "--tank-impedance", "1000").split())
 
     assert "(--tank-inductance 491nH)" in text
-    assert "air-core coil 132-19SMGLD supplies the inductance" in text
+    assert "its tanks are built with toroid winding T50-2" in text
     rerun = json.loads(
         cli_stdout(
             monkeypatch, capsys, *HF_ADVICE, "--tank-inductance", "491nH", "--format", "json"
@@ -343,7 +360,7 @@ def test_an_hf_tank_is_advised_a_toroid_winding_and_told_to_clear_its_impedance(
 
     assert setting == "490nH"
     assert 'set to 490 nH and clear "Resonator impedance"' in text
-    assert "toroid winding T50-2 supplies the inductance" in text
+    assert "its tanks are built with toroid winding T50-2" in text
     rerun = json.loads(
         cli_stdout(monkeypatch, capsys, *argv, "--tank-inductance", setting, "--format", "json")
     )
@@ -397,7 +414,15 @@ def test_a_value_too_low_to_couple_the_ports_turns_the_search_upward():
     # At 1200 ohm the end coupling needs more than about 21.06 nH, below which the design
     # cannot be recalculated; the search goes up from there instead of giving up.
     request = DesignRequest(
-        "bandpass", "chebyshev", "top", 146e6, 1200.0, 3, ripple_db=0.5, bandwidth_hz=4.38e6
+        "bandpass",
+        "chebyshev",
+        "top",
+        146e6,
+        1200.0,
+        3,
+        ripple_db=0.5,
+        bandwidth_hz=4.38e6,
+        coupler_parts="direct",
     )
     advice = design(request).coupling_advice
 
@@ -424,7 +449,7 @@ def test_a_value_too_low_to_couple_the_ports_turns_the_search_upward():
     ids=["probe-above", "jump-past-limit"],
 )
 def test_the_search_reaches_a_working_value_its_neighbours_hide(monkeypatch, capsys, argv, advised):
-    command = ("bp", "ch", "top", *argv)
+    command = ("bp", "ch", "top", *argv, *DIRECT)
     advice = json.loads(cli_stdout(monkeypatch, capsys, *command, "--format", "json"))[
         "coupling_advice"
     ]
@@ -435,3 +460,58 @@ def test_the_search_reaches_a_working_value_its_neighbours_hide(monkeypatch, cap
         cli_stdout(monkeypatch, capsys, *command, "--tank-inductance", advised, "--format", "json")
     )
     assert rerun["coupling_advice"] is None
+
+
+def test_a_tee_that_fits_needs_no_advice():
+    # R1's couplers are capacitor Ts of catalogued parts that keep every tank fitted, and its
+    # end capacitors have parts of 1 pF or more, so nothing is short.
+    outcome = design(
+        DesignRequest("bandpass", "chebyshev", "top", 144e6, 50.0, 3, 0.1, bandwidth_hz=5e6)
+    )
+    assert all(coupler.kind == "tee" for coupler in outcome.parts.couplers.values())
+    assert outcome.coupling_advice is None
+
+
+def test_a_tee_that_leaves_a_tank_without_a_fit_still_triggers_the_advice():
+    # With 200 ohm tanks at 435 MHz the middle tank gets no trimmer fit whatever the couplers
+    # are, so the Ts beside it do not count as having parts that fit.
+    outcome = design(
+        DesignRequest(
+            "bandpass",
+            "chebyshev",
+            "top",
+            435e6,
+            50.0,
+            3,
+            0.1,
+            bandwidth_hz=2e6,
+            resonator_impedance=200.0,
+        )
+    )
+    assert outcome.parts.coupler("CK1").kind == "tee"
+    assert outcome.parts.tank("CT2").split is None
+    assert {"CK1", "CK2"} <= set(outcome.coupling_advice.short_couplers)
+    [opening, *_] = advice_lines_text(outcome.coupling_advice)
+    assert opening.startswith("Part availability: ")
+
+
+def test_a_trial_with_parts_not_in_the_sourced_data_does_not_work():
+    trial = advice_module.AdviceTrial(21e-9, "21nH", True, True, unsourced=("CK1",))
+    assert not trial.works
+    reason = no_value_works_reason((trial,))
+    assert "catalogued parts of 1 pF or more" in reason
+    assert "not in the sourced part data (an E96 value that is not made)" in reason
+
+
+def test_the_advice_names_no_part_when_the_rerun_builds_the_calculated_inductance():
+    advice = design(_two_metre(build_inductors="calculated")).coupling_advice
+    assert advice.advised and advice.part is None
+    [_, advised] = advice_lines_text(advice)
+    assert "a built-in inductor suggestion qualifies for its tanks" in advised
+
+
+def test_each_trial_records_its_couplers_worst_case_and_response_check():
+    advice = design(_two_metre()).coupling_advice
+    first = advice.trials[0]
+    assert dict(first.worst_cases)["CK1"] == pytest.approx(25.18, abs=0.01)
+    assert first.response_validation_status == "validated"

@@ -12,13 +12,21 @@ Line codes (the product's JSON ``lines[].code``):
 - ``because`` (headline 1), per part: ``below_smallest_sourced``, ``below_one_pf``,
   ``part_not_catalogued``, ``tolerance_unavailable``, ``no_trimmer_fit``,
   ``fit_not_demonstrated``, ``no_inductor``, ``forced_kind_fallback``;
-- ``missed`` (headline 3): each failed response check, ``mask_missed``, ``split_passband``,
-  ``trimmer_out_of_range``;
+- ``missed`` (headline 3): ``coupler_error`` (with the couplers it names, as
+  ``["coupler_error", [parts]]``: one entry per worst case as printed, with one decimal or more
+  where one would print the limit), each failed response
+  check, ``mask_missed``, ``split_passband``, ``trimmer_out_of_range``;
 - ``not_checked`` (headline 4): ``shape_outside_tested_range``, ``mask_not_checked``,
   ``split_outside_qualified_range``, ``unresolved_cases``, ``build_not_run`` or
   ``build_limits_not_assessed``;
 - ``assumes`` (never the headline), with the parts each names: ``toroid_winding``,
-  ``trimmer_series_inductance``, ``trimmer_assumed_tolerances``.
+  ``trimmer_series_inductance``, ``trimmer_assumed_tolerances``, ``coupler_fallback``.
+
+A band-pass cell's ``couplers`` outcome (phase 7) says how each inter-resonator coupler is
+built: a capacitor T has catalogued parts, so its plain choice gives no cause and it enters no
+tank need at an assumed tolerance; a T asked but not used is a ``coupler_fallback``; every
+coupler with parts whose worst case is above X_CK (10 %) is a ``coupler_error`` (plan decision
+PD23).
 """
 
 from __future__ import annotations
@@ -42,6 +50,22 @@ def _capacitor_because(name: str, want: dict) -> list[str]:
     if want.get("fallback_tolerance_pf", "absent") is None:
         codes.append("tolerance_unavailable")
     return codes
+
+
+# The coupler limit X_CK, in percent (spec section 13).
+X_CK_PCT = 10.0
+
+
+def _coupler_errors(couplers: dict) -> list:
+    """One ``coupler_error`` entry per worst case as printed (one decimal), in chain order."""
+    groups: dict[str, list[str]] = {}
+    for name, want in couplers.items():
+        pct = want.get("worst_case_pct")
+        if pct is not None and pct > X_CK_PCT:
+            # One decimal, or more where one would print the limit itself.
+            digits = next(d for d in range(1, 8) if round(pct, d) > X_CK_PCT)
+            groups.setdefault(f"{pct:.{digits}f}", []).append(name)
+    return [["coupler_error", names] for names in groups.values()]
 
 
 def _assumed(want: dict) -> bool:
@@ -85,6 +109,11 @@ def expected_verdict(expected: dict, build: bool, tanks_without_fit: list[str] |
         raise ValueError("the oracle needs every capacitor of the cell")
     inductors = expected["inductors"]
     tanks = [name for name, want in capacitors.items() if "tank_need_held_fixed" in want]
+    couplers = expected.get("couplers") or {}
+    tees = {name for name, want in couplers.items() if want["realization"] == "tee"}
+    for name, want in couplers.items():
+        if want["realization"] == "direct" and want["asked"] == "tee":
+            assumes.setdefault("coupler_fallback", []).append(name)
     for name, want in capacitors.items():
         codes = []
         if name in tanks:
@@ -101,7 +130,10 @@ def expected_verdict(expected: dict, build: bool, tanks_without_fit: list[str] |
                 if (
                     default is None
                     or default["kind"] == "toroid"
-                    or any(_assumed(capacitors[other]) for other in _beside(name, len(tanks)))
+                    or any(
+                        other not in tees and _assumed(capacitors[other])
+                        for other in _beside(name, len(tanks))
+                    )
                 ):
                     assumes.setdefault("trimmer_assumed_tolerances", []).append(name)
             else:
@@ -109,6 +141,8 @@ def expected_verdict(expected: dict, build: bool, tanks_without_fit: list[str] |
                 if name in tanks_without_fit:
                     codes.append("no_trimmer_fit")
                 codes += _capacitor_because(name, want)
+        elif name in tees:
+            codes = []
         else:
             codes = _capacitor_because(name, want)
         if codes:
@@ -119,7 +153,7 @@ def expected_verdict(expected: dict, build: bool, tanks_without_fit: list[str] |
         elif want["default"]["kind"] == "toroid":
             assumes.setdefault("toroid_winding", []).append(name)
 
-    missed: list[str] = []
+    missed: list = _coupler_errors(couplers)
     not_checked: list[str] = []
     response = expected.get("response_check")
     if response is not None:

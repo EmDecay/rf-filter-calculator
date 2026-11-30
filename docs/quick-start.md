@@ -59,6 +59,9 @@ uv run filter-calc hp bw t --band 40m
 
 # Band-pass for 80 m
 uv run filter-calc bp ch top --band 80m -n 3 -r 0.1
+
+# Band-pass for 2 m: its couplers between resonators are below 1 pF
+uv run filter-calc bp ch top --band 2m -n 3 -r 0.1
 ```
 
 `--band` replaces the frequency options and sets the frequencies itself. A band-pass preset
@@ -75,6 +78,13 @@ Shape Check:         Passband shape not confirmed: shape error 0.51 dB (limit 0.
 
 See [Band Presets](user-guide.md#band-presets) for the presets, the rules, and what "mask met,
 shape not confirmed" means for a design.
+
+The `2m` band-pass needs 0.661 pF couplers between resonators, so by default each is built as a
+capacitor T: two equal 4.7 pF arms and 24 pF to ground, all catalogued parts. Its verdict reports
+their worst case, 13.3%, against the 10% coupler limit. `--coupler-parts direct` (**Coupler
+parts** in the wizard and web UI) builds each as one capacitor or a parallel pair instead, below
+1 pF only with `--allow-sub-pf`; see
+[Couplers between resonators](user-guide.md#couplers-between-resonators).
 
 ### Simulate the Built Filter
 

@@ -23,7 +23,7 @@ from filter_lib.design.option_applicability import (
 from filter_lib.design.render_options import BUILD_NEEDS_TABLE_OR_JSON_MESSAGE
 from filter_lib.wizard.app import FilterWizardApp
 from filter_lib.wizard.screens.bandpass import BandpassScreen
-from filter_lib.wizard.screens.output_options import OutputOptionsScreen
+from filter_lib.wizard.screens.output_options import COUPLER_CHOICES, OutputOptionsScreen
 from filter_lib.wizard.screens.results import ResultsScreen
 from filter_lib.wizard.state import CSV_WITH_BUILD_MESSAGE, FilterState
 
@@ -171,6 +171,8 @@ def test_enter_reaches_every_output_control_in_the_web_order() -> None:
             assert app.screen.focused.id == "results-btn"
             # Enter moved focus without ticking any box.
             assert not app.screen.query_one("#allow-sub-pf", Checkbox).value
+            # Coupler parts is a band-pass choice.
+            assert app.screen.query_one("#coupler-parts-section").display is False
 
     asyncio.run(exercise())
 
@@ -219,6 +221,18 @@ def test_band_edges_and_resonator_q_journey() -> None:
             assert (state.requested_f_low_hz, state.requested_f_high_hz) == (7e6, 7.3e6)
             assert state.qu == 200.0
             assert _reason(options, "loss_q") is None
+            # Band-pass shows Coupler parts after the stray field, at Auto.
+            coupler = options.query_one("#coupler-parts", RadioSet)
+            assert options.query_one("#coupler-parts-section").display is True
+            assert coupler.pressed_button.id == "coupler-auto"
+            assert [str(button.label) for button in coupler.query(RadioButton)] == [
+                label for _value, label in COUPLER_CHOICES
+            ]
+            options.query_one("#stray-capacitance", Input).focus()
+            await pilot.press("enter")
+            assert coupler.has_focus
+            await pilot.press("enter")
+            assert options.query_one("#inductor-detail", RadioSet).has_focus
 
             # CSV leaves resonator Q out: the output screen says so, and so does the
             # band-pass screen when the user goes back to it.

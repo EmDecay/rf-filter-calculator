@@ -315,6 +315,51 @@ Q, the chip inductors' self-capacitance, the strays and the ports), equals the c
 again. That restores each tank's resonance; it does not restore the coupling between tanks or
 the external Q, so a retuned build with off-nominal couplers still differs from the design.
 
+## Capacitor-T Couplers (Bandpass)
+
+At VHF a coupler between resonators is often far below 1 pF (0.386 pF for the 2 m example),
+where a single part is either not sourced or carries a large relative tolerance. A capacitor T
+builds it from larger parts: arm `Ca₁` from tank i to a junction, arm `Ca₂` from the junction
+to tank i+1, and a shunt `Cb` from the junction to ground (the junction stray is part of `Cb`).
+The Y–Δ (star–triangle) transformation [KENNELLY-1899](component-data-sources-band-edges.md#design-citations)
+turns that star into a Π. With `S = Ca₁ + Ca₂ + Cb`:
+
+```
+Cy  = Ca₁·Ca₂ / S     coupler between the tanks
+Cg₁ = Ca₁·Cb  / S     shunt at tank i
+Cg₂ = Ca₂·Cb  / S     shunt at tank i+1
+```
+
+Every branch is a capacitance, so the equivalence holds at every frequency and is exact for
+ideal parts: the calculated design, with its coupler `Cy = Cs`, does not change, and only the
+chosen parts carry an error. With equal arms `Cy = Ca²/(2Ca + Cb)`; the 2 m example's T, 10 pF
+arms and 240 pF to ground, gives 0.3846 pF.
+
+**Sensitivity.** `Cy` rises with each arm and falls with the shunt:
+
+```
+∂ln Cy / ∂ln Ca₁ = 1 − Ca₁/S          ∂ln Cy / ∂ln Cb = −Cb/S
+```
+
+For that T (`S` = 260 pF) each arm passes on 0.96 of its own relative error and the shunt 0.92
+of its, so the coupler's error follows the parts' relative tolerances (±5% from 10 pF), not an
+absolute tolerance on a tiny part (±0.1 pF is ±20% of 0.5 pF). Because `Cy` is monotone in every
+part, its worst case lies at two corners: both arms high with the shunt low and no stray, and
+the opposite. The calculator scores each T there, in exact arithmetic.
+
+**Tank loading.** Seen from tank i with tank i+1 shorted, as the diagonal susceptance above
+defines it, the T is `Ca₁` in series with `Ca₂ + Cb`:
+
+```
+Ca₁(Ca₂ + Cb) / S = Cy + Cg₁
+```
+
+Synthesis already subtracts `Cy` from the tank; `Cg₁` is extra, and with equal arms the whole
+term lies between `Ca/2` and `Ca` (9.62 pF for the example). So a T takes most of an arm from
+each tank beside it, and an interior tank carries two. Tank sizing counts that whole term over
+the T's tolerance corners, and the Ts of a design are chosen together so that every tank keeps
+a trimmer fit ([user guide](user-guide.md#couplers-between-resonators)).
+
 ## Iron-Powder Toroid Winding Math
 
 For a core with published inductance factor A_L in nH/turn², the nominal turns are:

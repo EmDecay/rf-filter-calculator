@@ -9,6 +9,7 @@ from .cli_aliases import (
     DEFAULT_RESONATORS,
 )
 from .cli_validation_error import usage_error
+from .coupler_tee import COUPLER_PARTS_FLAG
 from .eseries import (
     CAPACITOR_GRADE_FLAG,
     CAPACITOR_TOLERANCE_FLAG,
@@ -69,7 +70,8 @@ def _circuit_build_options(args: Namespace) -> list[str]:
 
 
 def matching_options(args: Namespace) -> list[str]:
-    """Supplied options that only change which standard capacitor values are chosen."""
+    """Supplied options that only change which standard capacitor values are chosen (the
+    coupler parts option chooses how couplers between resonators are built from them)."""
     return [
         flag
         for enabled, flag in (
@@ -78,6 +80,7 @@ def matching_options(args: Namespace) -> list[str]:
             (getattr(args, "capacitor_grade", None) is not None, CAPACITOR_GRADE_FLAG),
             (getattr(args, "capacitor_tolerance_pct", None) is not None, CAPACITOR_TOLERANCE_FLAG),
             (getattr(args, "stray_capacitance", None) is not None, STRAY_CAPACITANCE_FLAG),
+            (getattr(args, "coupler_parts", None) is not None, COUPLER_PARTS_FLAG),
         )
         if enabled
     ]

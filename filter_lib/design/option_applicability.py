@@ -44,6 +44,7 @@ from ..shared.inductor_suggestion import (
     forced_kinds_unavailable,
     require_inductor_detail,
 )
+from .coupler_option_inputs import COUPLER_PARTS_LABEL
 from .render_options import (
     BUILD_NEEDS_ESERIES_MESSAGE,
     BUILD_NEEDS_TABLE_OR_JSON_MESSAGE,
@@ -65,12 +66,14 @@ RAW_UNITS = "raw"  # Raw units (F, H) (CLI --raw)
 BUILD = "build"  # Simulate the built filter (CLI --sim-build)
 BUILD_INDUCTORS = "build_inductors"  # Inductors in the build (CLI --build-inductors)
 LOSS_Q = "loss_q"  # Band-pass resonator Q (CLI --qu/--ql/--qc)
+COUPLER_PARTS = "coupler_parts"  # Band-pass coupler parts (CLI --coupler-parts)
 OPTIONS = (
     ESERIES,
     ALLOW_SUB_PF,
     CAPACITOR_GRADE,
     CAPACITOR_TOLERANCE,
     STRAY_CAPACITANCE,
+    COUPLER_PARTS,
     INDUCTOR_DETAIL,
     TEXT_PLOT,
     RAW_UNITS,
@@ -113,12 +116,16 @@ def _no_effect_with_raw(subject: str, verb: str) -> str:
 ESERIES_VALUES_ONLY_MESSAGE = _no_effect_with_values_only(ESERIES_OPTION_LABEL, "have")
 ESERIES_RAW_MESSAGE = _no_effect_with_raw(ESERIES_OPTION_LABEL, "have")
 # Options that change only which standard capacitors are chosen, and their labels; each
-# follows the sub-pF option's rule.
+# follows the sub-pF option's rule. Coupler parts chooses how band-pass couplers between
+# resonators are built from them, so it follows the same rule; only the band-pass forms and
+# the band-pass command offer it (a ladder request that carries it is refused by
+# ``DesignRequest``).
 CAPACITOR_POLICY_LABELS = {
     ALLOW_SUB_PF: SUB_PF_OPTION_LABEL,
     CAPACITOR_GRADE: CAPACITOR_GRADE_LABEL,
     CAPACITOR_TOLERANCE: CAPACITOR_TOLERANCE_LABEL,
     STRAY_CAPACITANCE: STRAY_CAPACITANCE_LABEL,
+    COUPLER_PARTS: COUPLER_PARTS_LABEL,
 }
 # Options that only change the standard capacitor choices: the series and the policy.
 MATCHING_OPTIONS = (ESERIES, *CAPACITOR_POLICY_LABELS)
