@@ -801,6 +801,11 @@ class TestBandpassTopCAcceptance:
         status, failed_checks = response_oracle.independent_response_check(
             result, f0, f0 * fbw, independent
         )
+        # Each verdict is decided far above the rounding of two independent measurements.
+        assert (
+            response_oracle.closest_limit_margin_db(result, independent)
+            > response_oracle.LIMIT_MARGIN_DB
+        )
         assert validation["shape_validated"] is shape_ok
         assert validation["outer_skirt_edge_validated"] is (
             independent["connected_region_count"] == 1
@@ -928,29 +933,52 @@ class TestBandpassResponseCheckStatus:
     def test_the_ripple_is_measured_at_the_band_edges_and_refined_peaks(self):
         """Sampled on the sweep alone these designs read under their ripple limit: 0.4457 dB of
         0.45 dB (the band edge, 0.4602 dB down, falls between points) and 1.19999 dB of 1.2 dB
-        (an interior peak does)."""
+        (an interior peak does). The oracle must find the same figures on its own."""
         for bw, ripple_db, measured in ((1.2e6, 0.25, 0.46015613), (927.6e3, 1.0, 1.20003329)):
             result = calculate_bandpass_filter(
                 10e6, bw, 50, 3, "chebyshev", "top", ripple_db=ripple_db
             )
             validation = result["synthesis_validation"]
+            independent = response_oracle.independent_top_c_validation(result, 10e6, bw)
 
             assert validation["measured_passband_variation_db"] == pytest.approx(measured, abs=1e-7)
+            assert independent["measured_ripple_db"] == pytest.approx(measured, abs=1e-7)
             assert validation["failed_checks"] == ["ripple"]
 
+    def test_a_sweep_point_just_past_a_ripple_edge_is_not_in_the_band(self):
+        """Within the sweep's 1e-12 deviation tolerance a point beyond each exact edge would
+        read lower than the edge itself and fail this design by 4e-12 dB."""
+        bw, ripple_db = 943783.0735463649, 1.086152656094172
+        result = calculate_bandpass_filter(10e6, bw, 50, 3, "chebyshev", "top", ripple_db=ripple_db)
+        independent = response_oracle.independent_top_c_validation(result, 10e6, bw)
+
+        assert result["synthesis_validation"]["failed_checks"] == []
+        assert independent["measured_ripple_db"] < ripple_db + 0.20
+
+    def test_the_oracle_handles_a_ripple_whose_epsilon_rounds_to_zero(self):
+        result = calculate_bandpass_filter(10e6, 1e6, 50, 3, "chebyshev", "top", ripple_db=1e-16)
+        independent = response_oracle.independent_top_c_validation(result, 10e6, 1e6)
+
+        assert response_oracle.independent_response_check(result, 10e6, 1e6, independent) == (
+            "validated",
+            [],
+        )
+
     def test_the_ripple_refinement_stops_at_the_first_poll_after_the_flag(self):
+        """The flag rises inside the peak refinement (about 250 polls for this design), so
+        the check must poll there, not only before it."""
         result = calculate_bandpass_filter(10e6, 1.2e6, 50, 3, "chebyshev", "top", ripple_db=0.25)
         polls = []
 
         def cancelled() -> bool:
             polls.append(None)
-            return True
+            return len(polls) >= 40
 
         started = time.perf_counter()
         with pytest.raises(DesignCancelled):
             validate_netlist_shape(result, result["f0"], result["bw"], should_cancel=cancelled)
 
-        assert len(polls) == 1
+        assert len(polls) == 40
         assert time.perf_counter() - started < 1.0
 
     def test_a_hand_entered_design_passes_its_cancellation_to_the_check(self, monkeypatch):
@@ -1065,10 +1093,16 @@ class TestBandpassPresetAcceptance:
         assert preset["containment"]["status"] == ("mask_met" if met else "mask_missed")
         assert preset["containment"]["min_gain_db"] == pytest.approx(lowest_db, abs=1e-5)
 
-        # Response check: gate by gate, then the status they decide.
+        # Response check: gate by gate, then the status they decide, each verdict decided far
+        # above the rounding of two independent measurements.
         status, failed_checks = response_oracle.independent_response_check(
             result, f0, bw, independent
         )
+        if status != "outside_tested_range":
+            assert (
+                response_oracle.closest_limit_margin_db(result, independent)
+                > response_oracle.LIMIT_MARGIN_DB
+            )
         assert validation["failed_checks"] == failed_checks
         assert result["response_validation_status"] == status
 

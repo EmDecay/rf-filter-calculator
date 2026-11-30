@@ -45,13 +45,14 @@ NEAR_STOPBAND = "near_stopband"
 def _ripple_band_samples(
     gain_db: Any, sweep: list[tuple[float, float]], edges: tuple[float, float]
 ) -> list[float]:
-    """The ripple band's responses: its two edges, the sweep between them, and every local
-    peak and trough refined.
+    """The ripple band's responses: its two edges, the sweep strictly between them, and every
+    local peak and trough refined.
 
     A Chebyshev response is lowest at the band's edges and highest at its peaks, which seldom
     fall on the sweep; sampled alone they would understate the ripple.
     """
-    points = [(edges[0], gain_db(edges[0])), *sweep, (edges[1], gain_db(edges[1]))]
+    inside = [(frequency, value) for frequency, value in sweep if edges[0] < frequency < edges[1]]
+    points = [(edges[0], gain_db(edges[0])), *inside, (edges[1], gain_db(edges[1]))]
     samples = [value for _, value in points]
     for index in range(1, len(points) - 1):
         (low, before), (_, value), (high, after) = points[index - 1 : index + 2]

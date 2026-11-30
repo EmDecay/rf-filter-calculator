@@ -167,7 +167,7 @@ def _golden_extreme(fn, low: float, high: float, sign: float) -> float:
 def _ripple_band_extremes(
     result: dict, f0: float, bw: float, ripple_db: float, freqs, deltas, peak: float
 ) -> list[float]:
-    """The ripple band's normalized responses: its two edges, the sweep between them, and
+    """The ripple band's normalized responses: its two edges, the sweep strictly between them, and
     every local peak and trough refined by golden section.
 
     The edges come from the closed form (equal-ripple edge 1/cosh(acosh(1/eps)/n) of the
@@ -182,13 +182,14 @@ def _ripple_band_extremes(
         )
         return 20.0 * math.log10(mag / peak)
 
-    epsilon = math.sqrt(10.0 ** (ripple_db / 10.0) - 1.0)
+    # expm1 keeps eps exact for a tiny ripple (10**(r/10) - 1 rounds to zero below ~1e-16 dB).
+    epsilon = math.sqrt(math.expm1(ripple_db * math.log(10.0) / 10.0))
     edge = 1.0 / math.cosh(math.acosh(1.0 / epsilon) / result["n_resonators"])
     edge_freqs = []
     for side in (-1.0, 1.0):
         half = side * edge * bw / 2.0
         edge_freqs.append(half + math.sqrt(half * half + f0 * f0))
-    inside = [freq for freq, delta in zip(freqs, deltas) if abs(delta) <= edge + 1e-12]
+    inside = [freq for freq, delta in zip(freqs, deltas) if abs(delta) < edge]
     band = [edge_freqs[0], *inside, edge_freqs[1]]
     mags = solve_s21(n_nodes, branches, result["z0"], result["z0"], in_node, out_node, band)
     values = [20.0 * math.log10(mag / peak) for mag in mags]
@@ -238,6 +239,28 @@ def independent_response_check(
     if stopband_error > STOPBAND_SAMPLE_ERROR_LIMIT_DB:
         failed.append("near_stopband")
     return ("not_confirmed" if failed else "validated"), failed
+
+
+# Two independent measurements of a figure agree to about 1e-12 dB, so a verdict is only
+# meaningful when the figure is farther than this from its limit.
+LIMIT_MARGIN_DB = 1e-6
+
+
+def closest_limit_margin_db(result: dict, independent: dict) -> float:
+    """How far (dB) the measured figure nearest its limit is from it: shape, ripple or the
+    near-stopband samples. A verdict closer than ``LIMIT_MARGIN_DB`` is decided by rounding."""
+    stopband_error = max(
+        abs(actual_db - ideal_db)
+        for actual_db, ideal_db in independent["stopband_samples"].values()
+    )
+    margins = [
+        abs(independent["max_passband_shape_error_db"] - PASSBAND_SHAPE_ERROR_LIMIT_DB),
+        abs(stopband_error - STOPBAND_SAMPLE_ERROR_LIMIT_DB),
+    ]
+    if result["filter_type"] == "chebyshev":
+        limit = result["ripple_db"] + CHEBYSHEV_RIPPLE_ALLOWANCE_DB
+        margins.append(abs(independent["measured_ripple_db"] - limit))
+    return min(margins)
 
 
 def expected_response_check(result: dict) -> dict:
