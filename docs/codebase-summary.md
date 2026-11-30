@@ -1,6 +1,6 @@
 # Codebase Summary
 
-**Last updated:** November 20, 2026
+**Last updated:** November 29, 2026
 **Version:** 3.0.0 (unreleased)
 
 RF Filter Calculator is a Python 3.11+ command-line, Textual TUI, and local web application for
@@ -49,7 +49,9 @@ filter_lib/
 - `design_request.py` — `DesignRequest` (synthesis inputs; the part policy: `eseries`,
   `allow_sub_pf`, `capacitor_grade`, `capacitor_tolerance_pct`, `stray_capacitance_f`,
   `inductor_suggestions`, `build_inductors`; the build settings `realization` and the
-  `run_build_analysis` switch) and the cross-field rules every surface enforces
+  `run_build_analysis` switch) and the cross-field rules every surface enforces. `band` names a
+  band preset, one complete frequency method: with it every frequency field is `None`, and
+  synthesis derives its targets without writing them back
 - `design_result.py` — `DesignResult`: the request, the result dict, the resolved `parts`
   (`ResolvedParts`; `match_policy` is a property of it), the optional build analysis and the
   band-pass `coupling_advice`; only `design()` builds one
@@ -57,10 +59,15 @@ filter_lib/
   1 pF or more, the tank inductance closest to the design's that a built-in suggestion supplies
   and that gives every coupler such a part; each trial reruns `synthesize` and `resolve_parts`
   with the printed value read back (at most `MAX_COUPLING_ADVICE_TRIALS`, polling
-  `should_cancel` between them)
+  `should_cancel` between them); the trials spend the design's calibration budget and the
+  search stops, saying so, when it runs out
 - `design_service.py` — `design(request, should_cancel=None)` and `synthesize()`;
   synthesis, part resolution and the build poll `should_cancel` and stop with
-  `DesignCancelled`
+  `DesignCancelled`. `design()` makes the design's one `CalibrationBudget`
+  (`shared/calibration_budget.py`) and passes it to synthesis and the advice
+- `preset_targets.py` — a band preset's ladder cutoff (`ladder_cutoff_hz`: the Butterworth and
+  Bessel level ratio, the Chebyshev ripple edge), the ladder mask check
+  (`ladder_mask_containment`) and the band-pass starting estimate (`prototype_half_power_fbw`)
 - `part_resolution.py` — `resolve_parts` (from a request) and `resolve_parts_for` (explicit
   settings, for a hand-made result) choose every capacitor and each inductor's suggestions
   and build part once; `resolve_match_policy` is the one place a request's part policy becomes
@@ -118,6 +125,13 @@ Bandpass supports Top-C series coupling only. The engine:
    circuit;
 3. independently verifies both −3 dB skirts and response shape;
 4. returns requested, internal-synthesis, Q-model, and validation metadata.
+
+A band preset takes its own path, `bandpass_design.calculate_bandpass_preset`: it calibrates the
+outward crossings of the passband limit onto the preset's mask, checks the lowest gain over the
+whole mask, and on a miss tries the bounded remedies of `bandpass/preset_containment.py` (edge
+headroom, then a smaller internal ripple for Chebyshev), each trial one calibration from the
+design's budget. The result's `band_preset` record carries the mask check and the remedy; the
+response check still reports the shape.
 
 The 128-cell support study is encoded in tests, but every generated design carries its
 own `response_validation_status`. Bessel's flat-delay property applies only to the
@@ -241,6 +255,10 @@ controls, with the reason, from `design/option_applicability.py`.
   lines, preamble, JSON build record and CSV columns (`Chip…`, `AirCoil…`)
 - `circuit_display_names.py` — maps bandpass circuit names to table names (CT1→Cp1, CK1→Cs12,
   CIN→Ce_in) for readable text and the SPICE `* names:` comment
+- `band_presets.py` + `band_presets.json` — the band presets: the packaged band edges and their
+  sources (checked against `docs/component-data-sources-band-edges.md`), the mask and
+  passband-limit rule, the mask-check record, the header lines, the CLI help and the wizard and
+  web choices. No code names a band; a preset, and a rule such as the 60 m allocation, is data
 - `response_export.py` — standalone response schema
 
 ### Mathematics and circuits
@@ -257,6 +275,13 @@ controls, with the reason, from `design/option_applicability.py`.
 - `branch_admittance.py`, `nodal_solver.py`, `decimal_nodal_solver.py` — stable AC solver
   and its high-precision fallback
 - `response_measurement.py` — cutoff/passband measurements
+- `response_refinement.py` — mesh refinement of a response; for band presets also
+  `outward_crossings` (the outermost crossings of a level, each checked by
+  `slope_falls_outward`) and `refine_minimum` (the lowest gain over a band, every local minimum
+  refined)
+- `calibration_budget.py` — `CalibrationBudget`: the 40 band-pass calibrations a design may run,
+  shared by its preset remedies and its coupling advice; `CalibrationLimitReached` is its own
+  outcome, never a solver failure
 
 ### Realization and analysis
 
@@ -305,6 +330,11 @@ or after failure. Component format selection and response-data sidecar selection
   `docs/component-data-sources.md`)
 - `filter_lib/shared/chip_inductor_data.json` — packaged inductor catalog (the evidence page's
   "Recommended catalog" and the catalog rows of its inductor-family appendix)
+- `filter_lib/shared/band_presets.json` — packaged band presets (the band table and source index
+  of `docs/component-data-sources-band-edges.md`, `tests/test_band_presets_data.py`)
+- `tests/band_preset_oracle.py` — an independent design and check of preset filters; the preset
+  cells of `tests/fixtures/buildable_matrix_expectations.json` take their expected outcomes
+  from it
 - `filter_lib/wizard/styles.tcss` — packaged wizard stylesheet
 - `filter_lib/web/templates/`, `filter_lib/web/static/` — packaged web templates and assets
 - `tests/wheel_smoke.py` — isolated installed-wheel smoke check

@@ -68,6 +68,11 @@ def format_tank_frequency(freq_hz: float) -> str:
     return _format_with_units(freq_hz, _FREQUENCY_UNITS, ".6g", base_unit="Hz")
 
 
+def format_calculated_frequency(freq_hz: float) -> str:
+    """A frequency the design calculated, to six significant digits (``559.056 MHz``)."""
+    return _format_with_units(freq_hz, _FREQUENCY_UNITS, ".6g", base_unit="Hz")
+
+
 def format_capacitance(value_farads: float) -> str:
     """Format capacitance with appropriate unit (F, mF, µF, nF, pF, fF)."""
     require_finite_real(value_farads, "formatted value")

@@ -9,16 +9,20 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from ..shared.band_presets import band_preset, passband_limit_db, preset_record
+from ..shared.calibration_budget import CalibrationBudget
 from ..shared.cancellation import (
     CancellationCheck,
     raise_if_cancelled,
     require_cancellation_check,
 )
-from ..shared.cli_aliases import DEFAULT_RIPPLE_DB
+from ..shared.cli_aliases import COMPONENT_COUNT_MESSAGE, DEFAULT_RIPPLE_DB
+from ..shared.numeric import require_count
 from .coupling_advice import advise_coupling
 from .design_request import DesignRequest
 from .design_result import DesignResult
 from .part_resolution import resolve_parts
+from .preset_targets import ladder_cutoff_hz, ladder_mask_containment
 
 
 def _ladder_calculator(category: str, filter_type: str) -> Callable:
@@ -36,11 +40,27 @@ def _ladder_calculator(category: str, filter_type: str) -> Callable:
     return calculators[filter_type]
 
 
-def _synthesize_ladder(request: DesignRequest) -> dict:
+def _preset_cutoff(request: DesignRequest) -> tuple[float, dict]:
+    """A band preset's ladder cutoff and the preset fields its result carries."""
+    preset = band_preset(request.band)
+    # The order is checked before it picks a Bessel polynomial, with the calculator's message.
+    require_count(request.order, COMPONENT_COUNT_MESSAGE)
+    limit_db = passband_limit_db(request.filter_type, request.ripple_db)
+    cutoff = ladder_cutoff_hz(
+        request.category, request.filter_type, request.order, preset.mask_hz, limit_db
+    )
+    return cutoff, preset_record(preset, limit_db)
+
+
+def _synthesize_ladder(request: DesignRequest, should_cancel: CancellationCheck | None) -> dict:
     calculate = _ladder_calculator(request.category, request.filter_type)
+    preset_fields = None
+    frequency_hz = request.frequency_hz
+    if request.band is not None:
+        frequency_hz, preset_fields = _preset_cutoff(request)
     if request.is_chebyshev:
         values = calculate(
-            request.frequency_hz,
+            frequency_hz,
             request.impedance,
             request.ripple_db,
             request.order,
@@ -48,11 +68,11 @@ def _synthesize_ladder(request: DesignRequest) -> dict:
         )
     else:
         values = calculate(
-            request.frequency_hz, request.impedance, request.order, topology=request.topology
+            frequency_hz, request.impedance, request.order, topology=request.topology
         )
     header = {
         "filter_type": request.filter_type,
-        "freq_hz": request.frequency_hz,
+        "freq_hz": frequency_hz,
         "impedance": request.impedance,
     }
     # The LP->HP transform swaps component roles, so highpass calculators return
@@ -63,7 +83,7 @@ def _synthesize_ladder(request: DesignRequest) -> dict:
     else:
         inds, caps, order = values
         components = {"inductors": inds, "capacitors": caps}
-    return {
+    result = {
         **header,
         **components,
         "order": order,
@@ -71,13 +91,42 @@ def _synthesize_ladder(request: DesignRequest) -> dict:
         "ripple": request.ripple_db if request.is_chebyshev else None,
         "topology": request.topology,
     }
+    if preset_fields is not None:
+        result["band_preset"] = {
+            **preset_fields,
+            "cutoff_hz": frequency_hz,
+            "containment": ladder_mask_containment(
+                result, request.category, preset_fields, should_cancel
+            ),
+        }
+    return result
 
 
 def _synthesize_bandpass(
-    request: DesignRequest, should_cancel: CancellationCheck | None = None
+    request: DesignRequest,
+    should_cancel: CancellationCheck | None = None,
+    budget: CalibrationBudget | None = None,
 ) -> dict:
     from ..bandpass import calculate_bandpass_filter
+    from ..bandpass.bandpass_design import calculate_bandpass_preset
 
+    if request.band is not None:
+        return calculate_bandpass_preset(
+            band=request.band,
+            z0=request.impedance,
+            n_resonators=request.order,
+            filter_type=request.filter_type,
+            coupling=request.topology,
+            ripple_db=request.ripple_db if request.is_chebyshev else DEFAULT_RIPPLE_DB,
+            q_safety=request.q_safety,
+            qu=request.qu,
+            ql=request.ql,
+            qc=request.qc,
+            resonator_impedance=request.resonator_impedance,
+            resonator_inductance=request.resonator_inductance,
+            should_cancel=should_cancel,
+            budget=budget,
+        )
     result = calculate_bandpass_filter(
         f0=request.frequency_hz,
         bw=request.bandwidth_hz,
@@ -95,6 +144,7 @@ def _synthesize_bandpass(
         resonator_impedance=request.resonator_impedance,
         resonator_inductance=request.resonator_inductance,
         should_cancel=should_cancel,
+        budget=budget,
     )
     if request.requested_f_low_hz is not None:
         result["requested_parameters"].update(
@@ -107,19 +157,26 @@ def _synthesize_bandpass(
     return result
 
 
-def synthesize(request: DesignRequest, should_cancel: CancellationCheck | None = None) -> dict:
+def synthesize(
+    request: DesignRequest,
+    should_cancel: CancellationCheck | None = None,
+    *,
+    budget: CalibrationBudget | None = None,
+) -> dict:
     """Return the calculator result dict for ``request`` without parts or build analysis.
 
     ``should_cancel`` is polled before synthesis and, for band-pass, before each circuit
     evaluation of the calibration and before the response check; it raises
     ``DesignCancelled``. Ladder synthesis is a closed-form calculation and is checked
-    only before it starts.
+    only before it starts, and inside a band preset's mask check. ``budget`` is the
+    design's calibration budget (``shared/calibration_budget.py``); without one a
+    band-pass synthesis gets its own.
     """
     require_cancellation_check(should_cancel)
     raise_if_cancelled(should_cancel)
     if request.category == "bandpass":
-        return _synthesize_bandpass(request, should_cancel)
-    return _synthesize_ladder(request)
+        return _synthesize_bandpass(request, should_cancel, budget)
+    return _synthesize_ladder(request, should_cancel)
 
 
 def design(request: DesignRequest, should_cancel: CancellationCheck | None = None) -> DesignResult:
@@ -127,13 +184,15 @@ def design(request: DesignRequest, should_cancel: CancellationCheck | None = Non
 
     The build simulation runs only when ``request.run_build_analysis`` is set. A
     band-pass design whose coupling capacitors are too small gets its tank-inductance
-    advice (``coupling_advice``). ``should_cancel`` is polled by synthesis, part
+    advice (``coupling_advice``). Synthesis and the advice share one calibration budget
+    (``CALIBRATION_CEILING`` calibrations per design). ``should_cancel`` is polled by synthesis, part
     resolution, the advice and the build; when it reports true the design stops by raising
     ``DesignCancelled`` (the build raises its subclass ``BuildAnalysisCancelled``).
     """
-    result = synthesize(request, should_cancel)
+    budget = CalibrationBudget()
+    result = synthesize(request, should_cancel, budget=budget)
     parts = resolve_parts(request, result, should_cancel)
-    advice = advise_coupling(request, result, parts, should_cancel)
+    advice = advise_coupling(request, result, parts, should_cancel, budget=budget)
     analysis = None
     if request.run_build_analysis:
         from ..shared.build_simulation import analyze_build

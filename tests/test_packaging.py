@@ -56,6 +56,7 @@ def test_runtime_resources_are_explicit_package_data(project_config: dict) -> No
     package_data = project_config["tool"]["setuptools"]["package-data"]
 
     assert package_data["filter_lib.shared"] == [
+        "band_presets.json",
         "capacitor_grade_data.json",
         "chip_inductor_data.json",
         "toroid_core_data.json",

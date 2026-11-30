@@ -16,6 +16,7 @@ from filter_lib.bandpass.input_validation import (
 )
 from filter_lib.bandpass.resonator_math import TANK_SETTING_CONFLICT_MESSAGE, combine_resonator_q
 from filter_lib.design import band_from_edges
+from filter_lib.shared.band_presets import CUSTOM_BAND_VALUE, band_from_choice
 from filter_lib.shared.cli_aliases import DEFAULT_RIPPLE_DB, chebyshev_odd_count_message
 from filter_lib.shared.cli_bandpass_output_validation import RESONATOR_Q_LABELS
 from filter_lib.shared.parsing import parse_frequency, parse_impedance, parse_inductance
@@ -67,14 +68,19 @@ class BandpassFormValues:
     qu: str = ""
     ql: str = ""
     qc: str = ""
+    # "Band preset": a preset name, or "custom" for the frequencies above.
+    band: str = CUSTOM_BAND_VALUE
 
 
 @dataclass(frozen=True)
 class ParsedBandpassDesign:
-    """Validated values ready to persist into ``FilterState``."""
+    """Validated values ready to persist into ``FilterState``.
 
-    frequency_hz: float
-    bandwidth_hz: float
+    With a band preset (``band``) the frequencies are ``None``: the preset gives them.
+    """
+
+    frequency_hz: float | None
+    bandwidth_hz: float | None
     impedance: float
     resonators: int
     ripple_db: float
@@ -87,14 +93,20 @@ class ParsedBandpassDesign:
     qu: float | None = None
     ql: float | None = None
     qc: float | None = None
+    band: str | None = None
 
 
-def _parse_band(values: BandpassFormValues) -> tuple[float, float, float | None, float | None]:
+def _parse_band(
+    values: BandpassFormValues,
+) -> tuple[float | None, float | None, float | None, float | None]:
     """Return center, bandwidth, and the edges when the band is given by its edges.
 
     The center and width come from the edges exactly as the CLI's ``--fl/--fh`` do
-    (``band_from_edges``), so the result restates the edges the user typed.
+    (``band_from_edges``), so the result restates the edges the user typed. A band preset
+    is a frequency method of its own: none of the frequency fields is read.
     """
+    if band_from_choice(values.band) is not None:
+        return None, None, None, None
     if values.band_spec == "edges":
         edges = []
         for text, label, field_id in (
@@ -222,6 +234,7 @@ def parse_bandpass_form(values: BandpassFormValues) -> ParsedBandpassDesign:
         coupling=values.coupling,
         requested_f_low_hz=f_low_hz,
         requested_f_high_hz=f_high_hz,
+        band=band_from_choice(values.band),
         **resonator_q,
     )
 

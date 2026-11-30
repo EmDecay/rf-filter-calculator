@@ -3,14 +3,16 @@
 This appendix to [component-data-sources.md](component-data-sources.md) records three kinds of
 source:
 
-- the U.S. amateur band edges behind the planned band presets;
+- the U.S. amateur band edges behind the band presets (`--band`);
 - the published filter specifications used to check the buildability thresholds (policy
   references, not component evidence);
 - the published derivations and the alignment guide that the planned coupling features
   rest on.
 
-**Status.** Evidence only: no calculator output uses these sources yet. The sources were
-requested on 2026-11-29. The source index at the end gives the URL, revision or date and
+**Status.** The band edges are used by the band presets (`--band`): they are packaged as
+`filter_lib/shared/band_presets.json`, which `tests/test_band_presets_data.py` checks against
+the band table and source index on this page. The policy references and design citations are
+still evidence only: no calculator output uses them. The sources were requested on 2026-11-29. The source index at the end gives the URL, revision or date and
 SHA-256 of every downloaded copy the page relies on. Pages that refused direct downloads were read
 through a fetch service, which returns extracted text only; they are listed after the index
 without a hash. Three policy references could not be read at all and are replaced by other
@@ -30,11 +32,11 @@ The edges come from 47 CFR 97.301 ("Authorized frequency bands") and, for 60 m, 
 - **Mask.** Each preset's mask is the band plus 10 % of its width on each side:
   I = [L − 0.1(H − L), H + 0.1(H − L)].
 
-| Preset | Rule row (Region 2) | Band | Mask | Against the planned preset table |
+| Preset | Rule row (Region 2) | Band | Mask | Against the spec's preset table |
 |---|---|---|---|---|
 | `160m` | 97.301(b), "160 m 1800-2000" kHz | 1.8–2.0 MHz | 1.78–2.02 MHz | matches |
 | `80m` | 97.301(b), "80 m 3.500-3.600" and "75 m 3.600-4.000" MHz, combined | 3.5–4.0 MHz | 3.45–4.05 MHz | matches |
-| `60m` | 97.303(h)(3), "the 5330.5-5406.4 kHz band (60 m band)"; see below | 5330.5–5406.4 kHz | 5322.91–5413.99 kHz | the FCC's band (owner decision, 2026-11-29); the planned table had 5330.6 kHz |
+| `60m` | 97.303(h)(3), "the 5330.5-5406.4 kHz band (60 m band)"; see below | 5330.5–5406.4 kHz | 5322.91–5413.99 kHz | the FCC's band (owner decision, 2026-11-29); the spec's table had 5330.6 kHz |
 | `40m` | 97.301(b), "40 m 7.000-7.300" MHz | 7.0–7.3 MHz | 6.97–7.33 MHz | matches |
 | `30m` | 97.301(b), "30 m 10.100-10.150" MHz | 10.1–10.15 MHz | 10.095–10.155 MHz | matches |
 | `20m` | 97.301(b), "20 m 14.000-14.350" MHz | 14.0–14.35 MHz | 13.965–14.385 MHz | matches |

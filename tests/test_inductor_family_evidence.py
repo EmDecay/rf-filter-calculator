@@ -240,25 +240,47 @@ def test_the_matrix_expectations_follow_the_results():
     cells = json.loads(MATRIX.read_text(encoding="utf-8"))["cells"]
     assert set(by_cell) - {None} <= {cell["id"] for cell in cells}
     checked = 0
+    previewed = 0
     for cell in cells:
         inductors = cell["expected"]["inductors"]
         if "value" not in inductors:
+            continue
+        argv = cell["commands"][-1]["argv"]
+        if argv[0] == "bp" and "--band" in argv:
+            # A band-pass preset's inductance comes from its calibration (phase 4), which
+            # the evidence gate could not screen ahead; tests/band_preset_oracle.py fixes it.
+            assert cell["id"] not in by_cell
             continue
         # The forced HF stress cell screens the same design as the default one.
         records = by_cell[cell["id"].replace("hf-stress-forced", "hf-stress-default")]
         for name, want in inductors["value"].items():
             record = next(item for item in records if name in item["inductors"])
             where = (cell["id"], name)
-            assert record["target_nh"] == want["target_nh"], where
+            if "bs" in argv[1:2] and "--band" in argv:
+                # The preview read the Bessel -0.5 dB point from the calculator's circuit
+                # (0.4175888); the preset uses the exact Bessel polynomial's (0.4175895).
+                assert record["target_nh"] == pytest.approx(want["target_nh"], rel=2e-6), where
+            else:
+                assert record["target_nh"] == want["target_nh"], where
             toroid = {"part": record["toroid"]} if record["toroid"] else {"none": True}
             assert want["toroid"] == toroid, where
             for kind in KINDS:
                 passing = record[kind]["passing"]
                 assert want[kind].get("part") == (passing[0][0] if passing else None), where
             assert (want["default"] or {}).get("part") == _default(record), where
-            checked += cell["group"] != "hf-stress-forced"
+            if "--band" in argv:
+                previewed += 1
+            else:
+                checked += cell["group"] != "hf-stress-forced"
     hand_entered = sum(
         len(item["inductors"]) for item in _results()["targets"] if item["set"] == "hand-entered"
     )
+    preview = sum(
+        len(item["inductors"])
+        for item in _results()["targets"]
+        if item["set"] != "hand-entered" and item["matrix_cell"] is not None
+    )
 
     assert checked == hand_entered == 60
+    # Every preset ladder inductor fixed in phase 4 is one the evidence gate screened ahead.
+    assert previewed == preview

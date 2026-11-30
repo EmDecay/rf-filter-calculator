@@ -308,3 +308,89 @@ def _hidden_dips(current: RefinedResponse, cache: dict[float, float], drop_db: f
             (low is None or low < f) and (high is None or f < high) for low, high in current.regions
         )
     ]
+
+
+# The slope check looks this many crossing tolerances to each side of a refined crossing.
+SLOPE_CHECK_TOLERANCES = 100
+
+
+def slope_falls_outward(
+    response_fn: Callable[[float], float], crossing: float, level: float, side: str, step: float
+) -> bool:
+    """Whether the response falls through ``level`` going outward at ``crossing``.
+
+    ``side`` is ``"low"`` (outward is down in frequency) or ``"high"``. The response must be
+    below ``level`` a ``step`` (Hz) outside the crossing and at or above it a step inside.
+    """
+    if side not in ("low", "high"):
+        raise ValueError("side must be 'low' or 'high'")
+    outward = -step if side == "low" else step
+    return response_fn(crossing + outward) < level <= response_fn(crossing - outward)
+
+
+def outward_crossings(
+    response_fn: Callable[[float], float],
+    freqs: list[float],
+    level: float,
+    *,
+    values: list[float] | None = None,
+    tolerance_fraction: float = 1e-12,
+) -> tuple[float, float]:
+    """The lowest and highest crossings of ``level`` (dB), each bracketed on its skirt.
+
+    The sweep's lowest and highest samples at or above ``level`` bracket the two crossings
+    with their outer neighbours, so a dip below the level inside the band (a Chebyshev
+    ripple trough, which a search outward from the centre would cross first, rising outward)
+    is never taken for an edge. ``refine_crossing`` bisects each bracket to
+    ``tolerance_fraction`` of its frequency, and the response must fall outward across the
+    result (``slope_falls_outward``). ``values`` are the sweep's responses when the caller has
+    them. A sweep that never reaches the level, or whose end samples are at or above it, has
+    no skirt bracket; that, or a failed slope check, raises ``ValueError``.
+    """
+    if values is None:
+        values = [response_fn(frequency) for frequency in freqs]
+    if len(values) != len(freqs) or len(freqs) < 3:
+        raise ValueError("the sweep needs at least three frequencies, each with its response")
+    inside = [index for index, value in enumerate(values) if value >= level]
+    if not inside or inside[0] == 0 or inside[-1] == len(freqs) - 1:
+        raise ValueError("the response does not cross the level on both skirts of the sweep")
+    first, last = inside[0], inside[-1]
+    crossings = []
+    for side, low, high in (
+        ("low", freqs[first - 1], freqs[first]),
+        ("high", freqs[last], freqs[last + 1]),
+    ):
+        tolerance = low * tolerance_fraction
+        crossing = refine_crossing(response_fn, low, high, level, tolerance)
+        step = SLOPE_CHECK_TOLERANCES * tolerance
+        if not slope_falls_outward(response_fn, crossing, level, side, step):
+            raise ValueError("the response does not fall outward through the level")
+        crossings.append(crossing)
+    return crossings[0], crossings[1]
+
+
+def refine_minimum(
+    response_fn: Callable[[float], float],
+    low: float,
+    high: float,
+    *,
+    points: int = 201,
+) -> tuple[float, float]:
+    """The lowest response over ``[low, high]`` and where it is, every local minimum refined.
+
+    The band and its two ends are swept with ``points`` samples and refined by
+    ``refine_response`` (mesh doubling plus a golden-section search of each local extremum),
+    independently of any crossing search.
+    """
+    if not (is_finite_real(low) and is_finite_real(high) and 0 < low < high):
+        raise ValueError("the band must have positive finite ordered edges")
+    if isinstance(points, bool) or not isinstance(points, int) or points < 3:
+        raise ValueError("points must be a whole number of at least 3")
+    freqs = [low + (high - low) * index / (points - 1) for index in range(points)]
+    freqs[-1] = high
+    refined = refine_response(response_fn, freqs, (low, high), frequency_scale=high - low)
+    return min(
+        (value, frequency)
+        for frequency, value in zip(refined.frequencies, refined.response_db)
+        if low <= frequency <= high
+    )

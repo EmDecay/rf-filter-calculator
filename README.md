@@ -12,6 +12,7 @@ Calculates LC filter component values for RF engineers and amateur radio operato
 
 - **Filter Types**: Low-pass (Pi/T topology), High-pass (Pi/T topology), Band-pass (coupled resonators, top-coupled through series capacitors, checked by circuit simulation)
 - **Response Types**: Butterworth, Chebyshev (any ripple in (0, 3] dB), Bessel. Chebyshev LP/HP cutoff is the ripple-band edge (ARRL/Elsie/Zverev convention), not the −3 dB point; band-pass `bw` is the true −3 dB bandwidth
+- **U.S. Amateur Band Presets**: `--band 160m` … `--band 70cm` (FCC Part 97 band edges) sets the frequencies so the band plus 10% of its width on each side (the mask) loses at most the ripple (Chebyshev) or 0.5 dB (Butterworth, Bessel) in the calculated design; band-pass results report a mask check and a shape check separately ([Band Presets](docs/user-guide.md#band-presets))
 - **Standard Capacitor Values**: E12/E24/E96 sets how many standard values there are per decade, not the part tolerance. Each capacitor gets the single part or parallel pair whose worst case is closest to the calculated value: each part at either end of its tolerance, plus an assumed stray (default 0.2 pF) across a pair; a pair only if it is at least 0.5 percentage points closer. Tolerances come from a sourced C0G series (Murata GRM1885C1H…A01, standard or tight grade, see [docs/component-data-sources.md](docs/component-data-sources.md)); a value that series does not make keeps the nominal rule and is labelled "tolerance not sourced". Below 1 pF no part is chosen automatically unless you turn on `--allow-sub-pf` (**Allow capacitors below 1 pF** in the wizard and web UI), which chooses from the sourced 0.5–0.9 pF fine steps; below 0.5 pF no part is ever chosen, and a value without a sourced part varies by at least its grade's floor (±0.1 pF below 1 pF on the standard grade)
 - **End Coupling**: Band-pass external Q is set by series end-coupling capacitors (Ce_in/Ce_out); transformation formula built-in
 - **Band-Pass Coupling Advice and Tank Trimmers**: when a coupling capacitor would be below 1 pF, the output advises a tank inductance that a built-in inductor suggestion supplies and that, recalculated, gives every coupling capacitor a part of 1 pF or more (for example `--tank-inductance 21nH` for a 2 m filter). Each tank is sized as a fixed standard part plus a sourced trimmer (Vishay, Exxelia, Suntan) whose range, under its stated series inductance, covers every part at either end of its tolerance; the build simulation and chosen-parts SPICE deck tune each trimmer, and the tolerance cases are reported both untuned and retuned
@@ -74,6 +75,11 @@ uv run filter-calc highpass chebyshev -T pi -f 14MHz -r 0.5
 
 # Bandpass for 20m amateur band (14.0-14.35 MHz)
 uv run filter-calc bandpass butterworth top -f 14.175MHz -b 350kHz
+
+# U.S. amateur band presets: the frequencies come from the band
+uv run filter-calc lp ch pi --band 2m -n 5 -r 0.1
+uv run filter-calc hp bw t --band 40m
+uv run filter-calc bp ch top --band 80m -n 3 -r 0.1
 ```
 
 ### Interactive wizard
@@ -171,6 +177,7 @@ bandwidth and agree with the requested values to floating-point precision.
 | `-z, --impedance` | Source and load impedance in ohms (default: 50; accepts 50, 50ohm, 1k, 1M; `m` also means mega) |
 | `-r, --ripple` | Chebyshev passband ripple in dB, 0 < r ≤ 3.0 (default: 0.5; warns if used with non-Chebyshev) |
 | `-b, --bandwidth` | Band-pass bandwidth between the −3 dB edges (or use `--fl`/`--fh` for the edges) |
+| `--band` | U.S. amateur band preset, `160m` to `70cm` ([list](docs/user-guide.md#band-presets)), instead of every frequency option; it no longer abbreviates `--bandwidth` |
 | `-e, --eseries` | Standard capacitor values to choose from: E12, E24, E96 (default: E24) |
 | `--no-match` | Show only calculated capacitor values; do not choose standard values |
 | `--allow-sub-pf` | Also choose capacitors below 1 pF, from the sourced 0.5–0.9 pF fine steps; none below 0.5 pF (table, CSV, JSON, `--sim-build`, and the `nominal-build` SPICE deck); needs an E-series |
@@ -208,7 +215,7 @@ uv run filter-calc wizard   # explicit subcommand (alias: w)
 Running with no arguments starts a Textual TUI wizard with screen-based navigation:
 
 1. **Welcome Screen** - Choose a filter (low-pass, high-pass, band-pass)
-2. **Filter Configuration** - Set response, topology or coupling, frequency, impedance, and order (low-pass, high-pass) or number of resonators (band-pass). Band-pass takes the center and width or the two −3 dB band edges, plus optional resonator size and resonator Q (Qu, or resonator inductor Q and capacitor Q)
+2. **Filter Configuration** - Set response, topology or coupling, frequency (or a **Band preset**), impedance, and order (low-pass, high-pass) or number of resonators (band-pass). Band-pass takes the center and width or the two −3 dB band edges, plus optional resonator size and resonator Q (Qu, or resonator inductor Q and capacitor Q)
 3. **Output options** - Format (Table, Values only, JSON, CSV), standard capacitor values (and **Allow capacitors below 1 pF**), inductor suggestions (Best, detailed; Up to 3 per kind, detailed; Best, one line; None), text plot and raw units, a response data file, and the optional build simulation (including **Inductors in the build**). An option that cannot apply to the chosen format is disabled with the reason under it
 4. **Results** - View the calculation and save it; the component file and an optional response-data file are chosen separately
 
@@ -299,7 +306,7 @@ The deck prints load-node voltage. Its comment gives the transducer-gain express
 
 ### Worst-case capacitor choice and inductor suggestions (v3.0.0, unreleased)
 
-Version 3.0.0 is a breaking release. It chooses each standard capacitor by its worst case within a sourced tolerance (`--capacitor-grade`, `--capacitor-tolerance`, `--stray-capacitance`), and it replaces the toroid-only options with generic inductor suggestions: `--inductor-suggestions` replaces `--no-toroids`, `--toroid-full`, and `--toroid-compact`, and `--build-inductors` replaces `--no-toroid-build`. The deprecated `--sim-matched` is removed; use `--sim-build`. Old names have no aliases. It also adds sourced chip inductor suggestions for VHF/UHF designs (to about 450 MHz), with their self-capacitance in the build simulation and SPICE. For HF designs the inductor change alters labels only, except where a chip inductor now qualifies for an inductor that had no toroid. See [Migrating from 2.x](docs/user-guide.md#migrating-from-2x) and [docs/project-changelog.md](docs/project-changelog.md).
+Version 3.0.0 is a breaking release. It chooses each standard capacitor by its worst case within a sourced tolerance (`--capacitor-grade`, `--capacitor-tolerance`, `--stray-capacitance`), and it replaces the toroid-only options with generic inductor suggestions: `--inductor-suggestions` replaces `--no-toroids`, `--toroid-full`, and `--toroid-compact`, and `--build-inductors` replaces `--no-toroid-build`. The deprecated `--sim-matched` is removed; use `--sim-build`. Old names have no aliases. It also adds sourced chip inductor suggestions for VHF/UHF designs (to about 450 MHz), with their self-capacitance in the build simulation and SPICE. For HF designs the inductor change alters labels only, except where a chip inductor now qualifies for an inductor that had no toroid. It adds U.S. amateur band presets (`--band`, **Band preset** in the wizard and web UI); `--band` no longer abbreviates `--bandwidth`. See [Migrating from 2.x](docs/user-guide.md#migrating-from-2x) and [docs/project-changelog.md](docs/project-changelog.md).
 
 ### Plain-language output and aligned interfaces (v2.3.0)
 

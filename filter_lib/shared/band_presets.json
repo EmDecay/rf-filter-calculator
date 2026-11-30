@@ -1,0 +1,126 @@
+{
+  "schema_version": 1,
+  "label": "U.S. (FCC Part 97) amateur allocations",
+  "region": "ITU Region 2, with the widest privileges: 97.301(a) for VHF and UHF, 97.301(b) (Amateur Extra) for MF and HF",
+  "sources": {
+    "ECFR-97-301": {
+      "title": "47 CFR 97.301, Authorized frequency bands (eCFR point-in-time XML)",
+      "revision": "as of 2026-11-25; amended 2026-02-13",
+      "retrieved": "2026-11-29",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-11-25/title-47.xml?part=97&section=97.301",
+      "sha256": "8c5f50dd10fb97052d9ebb6aec6efe651f875c164e16a52c18cdaf4ca29c6f3a"
+    },
+    "ECFR-97-303": {
+      "title": "47 CFR 97.303, Frequency sharing requirements (eCFR point-in-time XML)",
+      "revision": "as of 2026-11-25; amended 2026-02-13",
+      "retrieved": "2026-11-29",
+      "url": "https://www.ecfr.gov/api/versioner/v1/full/2026-11-25/title-47.xml?part=97&section=97.303",
+      "sha256": "528e2ac5163d1b442e343d6c85bc6471ddfc642c967914f11acc0dd6c2af2daf"
+    }
+  },
+  "presets": [
+    {
+      "name": "160m",
+      "low_hz": 1800000,
+      "high_hz": 2000000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(b), \"160 m 1800-2000\" kHz"
+    },
+    {
+      "name": "80m",
+      "low_hz": 3500000,
+      "high_hz": 4000000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(b), \"80 m 3.500-3.600\" and \"75 m 3.600-4.000\" MHz, combined"
+    },
+    {
+      "name": "60m",
+      "low_hz": 5330500,
+      "high_hz": 5406400,
+      "source": "ECFR-97-303",
+      "rule": "97.303(h)(3), \"the 5330.5-5406.4 kHz band (60 m band)\"",
+      "allocation": {
+        "segments_hz": [[5351500, 5366500]],
+        "channel_centers_hz": [5332000, 5348000, 5373000, 5405000],
+        "max_emission_width_hz": 2800
+      }
+    },
+    {
+      "name": "40m",
+      "low_hz": 7000000,
+      "high_hz": 7300000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(b), \"40 m 7.000-7.300\" MHz"
+    },
+    {
+      "name": "30m",
+      "low_hz": 10100000,
+      "high_hz": 10150000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(b), \"30 m 10.100-10.150\" MHz"
+    },
+    {
+      "name": "20m",
+      "low_hz": 14000000,
+      "high_hz": 14350000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(b), \"20 m 14.000-14.350\" MHz"
+    },
+    {
+      "name": "17m",
+      "low_hz": 18068000,
+      "high_hz": 18168000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(b), \"17 m 18.068-18.168\" MHz"
+    },
+    {
+      "name": "15m",
+      "low_hz": 21000000,
+      "high_hz": 21450000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(b), \"15 m 21.000-21.450\" MHz"
+    },
+    {
+      "name": "12m",
+      "low_hz": 24890000,
+      "high_hz": 24990000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(b), \"12 m 24.890-24.990\" MHz"
+    },
+    {
+      "name": "10m",
+      "low_hz": 28000000,
+      "high_hz": 29700000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(b), \"10 m 28.000-29.700\" MHz"
+    },
+    {
+      "name": "6m",
+      "low_hz": 50000000,
+      "high_hz": 54000000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(a), \"6 m 50-54\" MHz"
+    },
+    {
+      "name": "2m",
+      "low_hz": 144000000,
+      "high_hz": 148000000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(a), \"2 m 144-148\" MHz"
+    },
+    {
+      "name": "1.25m",
+      "low_hz": 222000000,
+      "high_hz": 225000000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(a), \"Do 222-225\" MHz"
+    },
+    {
+      "name": "70cm",
+      "low_hz": 420000000,
+      "high_hz": 450000000,
+      "source": "ECFR-97-301",
+      "rule": "97.301(a), \"70 cm 420-450\" MHz"
+    }
+  ]
+}

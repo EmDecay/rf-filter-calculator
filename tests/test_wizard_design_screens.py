@@ -11,7 +11,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 import pytest
-from textual.widgets import Button, Input, RadioButton, RadioSet, Static
+from textual.widgets import Button, Input, RadioButton, RadioSet, Select, Static
 
 from filter_lib.bandpass.input_validation import fbw_impractical_warning, fbw_untested_warning
 from filter_lib.design import band_from_edges
@@ -48,6 +48,11 @@ def _input(value: str = "", placeholder: str = "") -> Mock:
     widget.value = value
     widget.placeholder = placeholder
     return widget
+
+
+def _band_select(value: str = "custom") -> Mock:
+    """The "Band preset" choice; "custom" means the frequency fields are used."""
+    return Mock(spec=Select, value=value, disabled=False, has_focus=False)
 
 
 def _radio_set(selected_id: str, *, has_focus: bool = False) -> Mock:
@@ -181,6 +186,8 @@ def _lp_hp_form(
         "#ripple-section": ripple_section,
         "#order-label": Mock(spec=Static),
         "#frequency-label": Mock(spec=Static),
+        "#band": _band_select(),
+        "#cutoff-fields": Mock(display=True),
         "#next-btn": Mock(spec=Button),
     }
     return _mount(monkeypatch, screen_cls(), widgets)
@@ -381,9 +388,9 @@ class TestLowpassHighpassForm:
     @pytest.mark.parametrize("screen_cls", LP_HP_SCREENS)
     @pytest.mark.parametrize(
         "submitted, ripple_visible, focused",
-        # The web form's order: frequency, order, impedance.
+        # The web form's order: the band preset, frequency, order, impedance.
         [
-            ("ripple", True, "#frequency"),
+            ("ripple", True, "#band"),
             ("frequency", False, "#order"),
             ("order", False, "#impedance"),
             ("impedance", False, "#next-btn"),
@@ -400,7 +407,7 @@ class TestLowpassHighpassForm:
         form.w[focused].focus.assert_called_once_with()
 
     @pytest.mark.parametrize("screen_cls", LP_HP_SCREENS)
-    @pytest.mark.parametrize("ripple_visible, focused", [(True, "#ripple"), (False, "#frequency")])
+    @pytest.mark.parametrize("ripple_visible, focused", [(True, "#ripple"), (False, "#band")])
     def test_enter_on_topology_reaches_ripple_only_for_chebyshev(
         self, monkeypatch, screen_cls, ripple_visible, focused
     ):
@@ -892,6 +899,8 @@ def _bp_form(
         {
             "#filter-type": _radio_set(filter_type),
             "#coupling": _radio_set("top"),
+            "#band": _band_select(),
+            "#custom-band": Mock(display=True),
             "#band-spec": _radio_set(band_spec),
             "#center": Mock(spec=RadioButton),
             "#center-fields": Mock(display=band_spec == "center"),
@@ -1040,7 +1049,7 @@ class TestBandpassScreen:
         "submitted, band_spec, focused",
         # The web form's order: band, number of resonators, impedance, resonator size, Q.
         [
-            ("ripple", "center", "#band-spec"),
+            ("ripple", "center", "#band"),
             ("frequency", "center", "#bandwidth"),
             ("bandwidth", "center", "#resonators"),
             ("f-low", "edges", "#f-high"),
@@ -1210,3 +1219,61 @@ class TestPreviousResultInvalidation:
         assert state.calculation_revision == revision + 1
         assert (state.calculation_status, state.result, state.output_text) == ("idle", {}, "")
         assert not state.is_exportable
+
+
+# ---------------------------------------------------------------------------
+# Band preset choice (CLI --band)
+# ---------------------------------------------------------------------------
+
+
+class TestBandPresetChoice:
+    @pytest.mark.parametrize("screen_cls", LP_HP_SCREENS)
+    def test_a_preset_is_stored_without_reading_the_cutoff(self, monkeypatch, screen_cls):
+        form = _lp_hp_form(monkeypatch, screen_cls, frequency="not a frequency")
+        form.w["#band"].value = "2m"
+
+        form.screen._validate_and_continue()
+
+        assert form.notes == []
+        assert (form.state.band, form.state.frequency_hz) == ("2m", 0.0)
+        assert [type(screen) for screen in form.pushed] == [OutputOptionsScreen]
+        request = form.state.to_design_request()
+        assert (request.band, request.frequency_hz) == ("2m", None)
+
+    @pytest.mark.parametrize("screen_cls", LP_HP_SCREENS)
+    def test_custom_reads_the_cutoff_again(self, monkeypatch, screen_cls):
+        form = _lp_hp_form(monkeypatch, screen_cls, frequency="7.1MHz")
+        form.state.band = "2m"
+
+        form.screen._validate_and_continue()
+
+        assert (form.state.band, form.state.frequency_hz) == (None, 7.1e6)
+
+    @pytest.mark.parametrize("screen_cls", LP_HP_SCREENS)
+    def test_a_preset_hides_the_cutoff_and_skips_it(self, monkeypatch, screen_cls):
+        form = _lp_hp_form(monkeypatch, screen_cls)
+        form.w["#band"].value = "40m"
+        form.w["#band"].has_focus_within = True
+
+        form.screen._on_band_changed(Mock(select=form.w["#band"]))
+
+        assert form.w["#cutoff-fields"].display is False
+        assert not form.screen._is_shown("frequency")
+        # Choosing from the list moves on, past the hidden cutoff.
+        form.w["#order"].focus.assert_called_once_with()
+
+    def test_a_bandpass_preset_reads_no_band_field(self, monkeypatch):
+        form = _bp_form(monkeypatch, frequency="", bandwidth="nonsense")
+        form.w["#band"].value = "20m"
+        form.w["#band"].has_focus_within = False
+
+        form.screen._on_band_changed(Mock(select=form.w["#band"]))
+        form.screen._validate_and_continue()
+
+        assert form.w["#custom-band"].display is False
+        for field in ("band-spec", "frequency", "bandwidth", "f-low", "f-high"):
+            assert not form.screen._is_shown(field)
+        form.w["#resonators"].focus.assert_not_called()
+        assert form.notes == []
+        assert form.state.band == "20m"
+        assert (form.state.frequency_hz, form.state.bandwidth_hz) == (None, None)

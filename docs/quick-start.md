@@ -48,6 +48,23 @@ values to floating-point precision.
 Every band-pass result includes a **Response Check** line (`response_validation_status` in
 JSON). Read it and any warnings before treating a design as ready to build.
 
+### U.S. Amateur Band Presets
+
+```bash
+# Low-pass that keeps the 2 m band plus a 10% margin each side within its 0.1 dB ripple
+uv run filter-calc lp ch pi --band 2m -n 5 -r 0.1
+
+# High-pass for 40 m: the band plus margin loses at most 0.5 dB
+uv run filter-calc hp bw t --band 40m
+
+# Band-pass for 80 m
+uv run filter-calc bp ch top --band 80m -n 3 -r 0.1
+```
+
+`--band` replaces the frequency options and sets the frequencies itself. A band-pass preset
+prints a **Mask Check** line and a **Shape Check** line instead of the Response Check line.
+See [Band Presets](user-guide.md#band-presets) for the presets and the rules.
+
 ### Simulate the Built Filter
 
 ```bash
@@ -95,6 +112,7 @@ response graph and download buttons; downloads use the inputs of the result show
 | Option | Description |
 |--------|-------------|
 | `-f`, `--frequency`, `--freq` | Cutoff or center frequency, as a flag instead of the positional argument |
+| `--band` | U.S. amateur band preset (`160m` … `70cm`) instead of the frequency options |
 | `-n` | Order (LP/HP) or number of resonators (band-pass), 2-9 |
 | `-z` | Source and load impedance (default: 50 Ω) |
 | `-r` | Chebyshev ripple in dB |

@@ -7,9 +7,11 @@ Each filter module can import these and customize as needed.
 import csv
 from io import StringIO
 
+from .band_presets import mask_check_text, preset_header_lines
 from .display_helpers import format_component_value, split_value_unit
 from .eseries import ESeriesMatch
 from .formatting import (
+    format_calculated_frequency,
     format_capacitance,
     format_fixed,
     format_inductance,
@@ -223,6 +225,9 @@ def format_json_result(
     if result.get("ripple"):
         output["ripple_db"] = result["ripple"]
 
+    if result.get("band_preset") is not None:
+        output["band_preset"] = result["band_preset"]
+
     if build_analysis is not None:
         from .build_output import build_analysis_fields
 
@@ -330,11 +335,19 @@ def format_header(result: dict, topology: str, filter_category: str) -> str:
     title = f"{result['filter_type'].title()} {topology} {filter_category} Filter"
     lines.append(f"\n{title}")
     lines.append("=" * 50)
-    lines.append(f"Cutoff Frequency:    {format_restated_frequency(result['freq_hz'])}")
+    preset = result.get("band_preset")
+    if preset is None:
+        lines.append(f"Cutoff Frequency:    {format_restated_frequency(result['freq_hz'])}")
+    else:
+        # A band preset's cutoff is calculated from its mask, so it prints to six digits.
+        lines.extend(preset_header_lines(preset))
+        lines.append(f"Cutoff Frequency:    {format_calculated_frequency(result['freq_hz'])}")
     lines.append(f"Impedance Z₀:        {format_restated_value(result['impedance'])} Ω")
     if result.get("ripple") is not None:
         lines.append(f"Ripple:              {result['ripple']} dB")
     lines.append(f"Order:               {result['order']}")
+    if preset is not None:
+        lines.append(f"Mask Check:          {mask_check_text(preset['containment'])}")
     lines.append("=" * 50)
     return "\n".join(lines)
 

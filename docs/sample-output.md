@@ -269,6 +269,69 @@ Retuning brings every case's center back to 146 MHz, but not its bandwidth: the 
 capacitors keep their ±0.25 pF tolerance, and retuning restores each tank's resonance, not the
 coupling between tanks.
 
+## Band Presets
+
+A [band preset](user-guide.md#band-presets) names the band, its mask and the passband limit in
+the header. A Butterworth ladder puts its −3 dB cutoff beyond the mask edge, where that edge
+loses exactly 0.5 dB (excerpt):
+
+```bash
+uv run filter-calc lp bw pi --band 70cm -n 5 --inductor-suggestions none --no-match
+```
+
+```text
+Butterworth Pi Low-Pass Filter
+==================================================
+Band Preset:         70cm, 420 MHz to 450 MHz (U.S. (FCC Part 97) amateur allocations)
+Mask:                417 MHz to 453 MHz, the band plus 10% of its width on each side
+Passband Limit:      0.5 dB loss at most over the whole mask
+Cutoff Frequency:    559.056 MHz
+Impedance Z₀:        50 Ω
+Order:               5
+Mask Check:          Mask met
+==================================================
+```
+
+A band-pass preset reports the mask and the response shape separately. The 80 m design needed 5%
+edge headroom to keep its mask inside; at 24.32% fractional bandwidth it is beyond the 10% the shape
+check was tested to, so the mask is met but the shape is not confirmed (excerpt):
+
+```bash
+uv run filter-calc bp ch top --band 80m -n 3 -r 0.1 --inductor-suggestions none --no-match
+```
+
+```text
+Chebyshev Coupled-Resonator Band-Pass Filter
+==================================================
+Band Preset:         80m, 3.5 MHz to 4 MHz (U.S. (FCC Part 97) amateur allocations)
+Mask:                3.45 MHz to 4.05 MHz, the band plus 10% of its width on each side
+Passband Limit:      0.1 dB loss at most over the whole mask
+Center Frequency f₀: 3.7771 MHz
+Lower -3 dB Edge fₗ: 3.34555 MHz
+Upper -3 dB Edge fₕ: 4.26432 MHz
+-3 dB Bandwidth:     918.8 kHz
+Fractional BW:       24.32%
+Impedance Z₀:        50 Ω
+Ripple:              0.1 dB
+Edge Headroom:       passband limit placed at 3.436 MHz to 4.066 MHz, 5% wider than the mask, to
+                     keep the mask inside
+Resonators:          3
+Coupling:            Top-coupled (series capacitors)
+Mask Check:          Mask met
+Shape Check:         Shape not confirmed; see warnings below
+==================================================
+
+Warnings:
+  ⚠ Fractional bandwidth 24.3% is above the 10% this design method was tested up to. The
+    passband edges are still placed to keep the band's mask inside, but the response shape may
+    differ from the ideal response shape; check it before building.
+  ⚠ The passband edges are placed to keep the band's mask inside, but the simulated passband
+    shape, ripple, or the points just outside the passband differ from the ideal Chebyshev
+    response shape by more than this tool's limits. Check the response plot before building.
+```
+
+The −3 dB edges, center and bandwidth are the calculated design's half-power points.
+
 ## Strict JSON
 
 ```bash

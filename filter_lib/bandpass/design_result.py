@@ -6,6 +6,7 @@ from .design_constants import (
     CALIBRATION_MAX_ITERATIONS,
     CALIBRATION_POINTS,
     CALIBRATION_TOLERANCE,
+    PRESET_CALIBRATION_TOLERANCE,
     VALIDATION_POINTS,
 )
 from .input_validation import _get_fbw_warnings
@@ -13,31 +14,53 @@ from .resonator_math import STANDARD_QU_VALUES, calculate_min_q, estimate_insert
 from .top_c_calibration import TopCCalibrationError
 
 
-def _finalize_validation(validation: dict[str, Any], iterations: int) -> None:
-    """Record calibration provenance and enforce independent edge verification."""
+def _finalize_validation(
+    validation: dict[str, Any], iterations: int, *, preset: bool = False
+) -> None:
+    """Record calibration provenance and enforce independent edge verification.
+
+    A band preset's edges are the crossings of its passband limit on the mask, not the
+    -3 dB edges, and its calibration has its own tolerance.
+    """
     validation.update(
         {
             "iterations": iterations,
             "calibration_converged": True,
             "calibration_method": "bounded_log_newton",
-            "calibration_tolerance": CALIBRATION_TOLERANCE,
+            "calibration_tolerance": PRESET_CALIBRATION_TOLERANCE
+            if preset
+            else CALIBRATION_TOLERANCE,
             "calibration_max_iterations": CALIBRATION_MAX_ITERATIONS,
             "calibration_points": CALIBRATION_POINTS,
             "validation_points": VALIDATION_POINTS,
-            "scope": "requested_half_power_edges_passband_shape_and_near_stopband_samples",
+            "scope": (
+                "mask_level_crossings_passband_shape_and_near_stopband_samples"
+                if preset
+                else "requested_half_power_edges_passband_shape_and_near_stopband_samples"
+            ),
             "far_stopband_validated": False,
             "near_stopband_normalized_deviations": [-2.0, -1.5, 1.5, 2.0],
         }
     )
     if not validation["edge_validated"]:
-        raise TopCCalibrationError(
-            "Top-C calibration failed independent verification of both requested -3 dB edges"
-        )
+        edges = "both mask edges" if preset else "both requested -3 dB edges"
+        raise TopCCalibrationError(f"Top-C calibration failed independent verification of {edges}")
 
 
-def _validation_warnings(fbw: float, validation: dict[str, Any], filter_type: str) -> list[str]:
-    """Return design-range and independently measured response warnings."""
-    warnings = _get_fbw_warnings(fbw)
+def _validation_warnings(
+    fbw: float, validation: dict[str, Any], filter_type: str, *, preset: bool = False
+) -> list[str]:
+    """Return design-range and independently measured response warnings.
+
+    A band preset places the crossings of its passband limit on the mask, so its texts say
+    that instead of "the -3 dB edges match your request".
+    """
+    warnings = _get_fbw_warnings(fbw, preset=preset)
+    placed = (
+        "The passband edges are placed to keep the band's mask inside"
+        if preset
+        else "The -3 dB edges match your request"
+    )
     if not validation["shape_validated"]:
         # The shape check covers the passband, Chebyshev ripple, and the near-stopband
         # samples, so the text must not blame the passband alone.
@@ -47,15 +70,16 @@ def _validation_warnings(fbw: float, validation: dict[str, Any], filter_type: st
             else "passband shape or the points just outside the passband differ"
         )
         warnings.append(
-            f"The -3 dB edges match your request, but the simulated {checked} from the ideal "
+            f"{placed}, but the simulated {checked} from the ideal "
             f"{filter_type.title()} response shape by more than this tool's limits. Check the "
             "response plot before building."
         )
     if validation["connected_region_count"] != 1:
+        matched = "placed for the band's mask" if preset else "matched to your request"
         warnings.append(
             "The simulated response crosses -3 dB more than twice, so it is above -3 dB in "
             "separate ranges (for example, a ripple dip inside the band). Only the edges of "
-            "the range around the center were matched to your request. Check the response "
+            f"the range around the center were {matched}. Check the response "
             "plot before building."
         )
     return warnings

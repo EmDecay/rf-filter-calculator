@@ -3,17 +3,30 @@
 import math
 from collections.abc import Callable
 
+from ..shared.calibration_budget import CalibrationBudget
 from ..shared.cancellation import CancellationCheck, raise_if_cancelled
+from ..shared.response_refinement import outward_crossings
 from .design_constants import (
     CALIBRATION_MAX_ITERATIONS,
     CALIBRATION_POINTS,
     CALIBRATION_TOLERANCE,
+    PRESET_CALIBRATION_TOLERANCE,
+    PRESET_RETRY_FINITE_STEP,
 )
-from .passband_measurement import measure_netlist_passband
+from .passband_measurement import _deviation_grid, measure_netlist_passband, netlist_gain_db
 from .top_c_synthesis import BandpassResult, _synthesize_top_c_raw
 
 _Residual = tuple[float, float]
 _Evaluator = Callable[[float, float], tuple[BandpassResult, _Residual]]
+
+
+class CalibrationInfeasible(Exception):  # noqa: N818 - a design-level outcome
+    """The design itself cannot be calibrated, judged at the start or at the converged point.
+
+    Not a ``ValueError``: the step search rejects a step on a ``ValueError`` (an inadmissible
+    probe), so a design-level failure raised from inside a probe still reaches the caller.
+    The message is the plain text for users.
+    """
 
 
 class TopCCalibrationError(ValueError):
@@ -108,6 +121,28 @@ def _reducing_step(
     raise TopCCalibrationError("Top-C calibration could not find a reducing bounded step")
 
 
+def _solve(
+    evaluate: _Evaluator,
+    coordinates: list[float],
+    tolerance: float,
+    failure: str,
+    finite_step: float = 1e-3,
+) -> tuple[BandpassResult, int, list[float]]:
+    """Run the bounded log-Newton solve from ``coordinates`` until the residual is within
+    ``tolerance``; return the candidate, the iteration count and the final coordinates.
+    ``finite_step`` is the log-coordinate step of the finite-difference Jacobian."""
+    candidate, residual = evaluate(*coordinates)
+    iterations = 0
+    while max(abs(value) for value in residual) > tolerance:
+        if iterations >= CALIBRATION_MAX_ITERATIONS:
+            raise TopCCalibrationError(failure)
+        columns = _jacobian_columns(evaluate, coordinates, residual, finite_step)
+        step = _newton_step(columns, residual)
+        coordinates, candidate, residual = _reducing_step(evaluate, coordinates, residual, step)
+        iterations += 1
+    return candidate, iterations, coordinates
+
+
 def _calibrate_top_c(
     target_f0: float,
     target_bw: float,
@@ -120,12 +155,16 @@ def _calibrate_top_c(
     resonator_impedance: float | None,
     resonator_inductance: float | None,
     should_cancel: CancellationCheck | None = None,
+    budget: CalibrationBudget | None = None,
 ) -> tuple[BandpassResult, int]:
     """Calibrate tank frequency and prototype FBW to both requested skirts.
 
     ``should_cancel`` is polled before each circuit evaluation (the unit of work);
     ``DesignCancelled`` is not a ``ValueError``, so the step search never swallows it.
+    ``budget`` is the design's calibration budget; this calibration spends one unit.
     """
+    if budget is not None:
+        budget.spend()
 
     def evaluate(log_f_tank: float, log_fbw: float) -> tuple[BandpassResult, _Residual]:
         raise_if_cancelled(should_cancel)
@@ -147,15 +186,76 @@ def _calibrate_top_c(
         )
         return candidate, residual
 
-    coordinates = [math.log(target_f0), math.log(initial_fbw_synth)]
-    candidate, residual = evaluate(*coordinates)
-    iterations = 0
-    while max(abs(value) for value in residual) > CALIBRATION_TOLERANCE:
-        if iterations >= CALIBRATION_MAX_ITERATIONS:
-            raise TopCCalibrationError(
-                "Top-C calibration did not converge on both requested -3 dB edges"
-            )
-        step = _newton_step(_jacobian_columns(evaluate, coordinates, residual), residual)
-        coordinates, candidate, residual = _reducing_step(evaluate, coordinates, residual, step)
-        iterations += 1
+    candidate, iterations, _coordinates = _solve(
+        evaluate,
+        [math.log(target_f0), math.log(initial_fbw_synth)],
+        CALIBRATION_TOLERANCE,
+        "Top-C calibration did not converge on both requested -3 dB edges",
+    )
     return candidate, iterations
+
+
+def calibrate_level_crossings(
+    targets_hz: tuple[float, float],
+    level_db: float,
+    grid_hz: tuple[float, float],
+    start: tuple[float, float],
+    z0: float,
+    n_resonators: int,
+    g_values: list[float],
+    resonator_impedance: float | None,
+    resonator_inductance: float | None,
+    should_cancel: CancellationCheck | None = None,
+    budget: CalibrationBudget | None = None,
+) -> tuple[BandpassResult, int, tuple[float, float]]:
+    """Calibrate the two outward crossings of ``level_db`` onto ``targets_hz``.
+
+    A band preset's calibration: the same bounded solve as the -3 dB one, but each probe's
+    residual is where its response crosses ``level_db`` (absolute, 0 dB is full transmission)
+    on each skirt (``response_refinement.outward_crossings``), measured on a sweep uniform in
+    band-pass deviation about ``grid_hz`` (centre, bandwidth). ``start`` is the log tank
+    frequency and log prototype bandwidth to start from (a remedy reuses the previous
+    solution's coordinates, never its targets). A probe whose crossing is not bracketed on
+    its skirt, or whose slope does not fall outward, is a rejected step. A solve that does
+    not converge is retried once with a finer derivative step. Returns the candidate, the
+    iteration count and the final coordinates.
+    """
+    if budget is not None:
+        budget.spend()
+    target_low, target_high = targets_hz
+    grid_center, grid_bw = grid_hz
+    freqs = _deviation_grid(grid_center, grid_bw, CALIBRATION_POINTS)
+
+    def evaluate(log_f_tank: float, log_fbw: float) -> tuple[BandpassResult, _Residual]:
+        raise_if_cancelled(should_cancel)
+        candidate = _synthesize_top_c_raw(
+            math.exp(log_f_tank),
+            math.exp(log_fbw),
+            z0,
+            n_resonators,
+            g_values,
+            resonator_impedance,
+            resonator_inductance,
+        )
+        gain_db = netlist_gain_db(candidate, should_cancel)
+        low, high = outward_crossings(gain_db, freqs, level_db, values=gain_db.sweep(freqs))
+        return candidate, (math.log(low / target_low), math.log(high / target_high))
+
+    failure = "Top-C calibration did not converge on both mask edges"
+    try:
+        candidate, iterations, coordinates = _solve(
+            evaluate, list(start), PRESET_CALIBRATION_TOLERANCE, failure
+        )
+    except TopCCalibrationError:
+        # A narrow, steep design can defeat the standard derivative step: one retry from the
+        # same start with a finer step. It is a second solve, so it spends a second unit.
+        if budget is not None:
+            budget.spend()
+        candidate, iterations, coordinates = _solve(
+            evaluate,
+            list(start),
+            PRESET_CALIBRATION_TOLERANCE,
+            failure,
+            finite_step=PRESET_RETRY_FINITE_STEP,
+        )
+    return candidate, iterations, (coordinates[0], coordinates[1])

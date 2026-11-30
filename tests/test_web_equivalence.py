@@ -140,6 +140,38 @@ DESIGNS = [
         ),
         inductor_suggestions="full",
     ),
+    # A band preset is one more frequency method (plan decision PD13): the form still
+    # carries its prefilled frequency fields, and only the preset is read.
+    Design(
+        "lp-chebyshev-preset",
+        "lowpass",
+        ("lp", "ch", "pi", "--band", "2m", "-n", "5", "-r", "0.25"),
+        dict(
+            filter_type="chebyshev",
+            topology="pi",
+            band="2m",
+            frequency="7.1MHz",
+            components="5",
+            ripple="0.25",
+        ),
+    ),
+    Design(
+        "bp-butterworth-preset",
+        "bandpass",
+        ("bp", "bw", "top", "--band", "40m", "-n", "4", "-z", "75"),
+        dict(
+            filter_type="butterworth",
+            band="40m",
+            band_spec="edges",
+            frequency="14.175MHz",
+            bandwidth="350kHz",
+            f_low="14MHz",
+            f_high="14.35MHz",
+            resonators="4",
+            impedance="75",
+        ),
+        inductor_suggestions="compact",
+    ),
 ]
 IDS = [design.id for design in DESIGNS]
 
