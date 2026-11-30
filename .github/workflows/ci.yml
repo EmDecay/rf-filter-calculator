@@ -44,11 +44,14 @@ jobs:
   # supported range and the rule for moving it are in docs/code-standards.md
   # ("Supported Python versions"); tests/test_packaging.py keeps these versions, the
   # classifiers, and requires-python in agreement.
-  # The full suite takes about 24 minutes on a hosted runner, so the limit leaves room to grow.
+  # The suite runs on every core of the runner (pytest-xdist, -n auto): about 25 minutes on
+  # one core took 8 or less on the runner's four. The runtime-budget tests time the
+  # application against the wall clock, so they run alone first, never beside other workers.
+  # The limit leaves room for the suite to grow, or to fall back to one core.
   test:
     name: Python ${{ matrix.python-version }} (${{ matrix.role }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -75,18 +78,18 @@ jobs:
       - name: Install dependencies (with the web extra)
         run: uv sync --locked --group dev --extra web
 
-      - name: Run the full suite
-        if: ${{ !matrix.coverage }}
-        run: uv run --locked pytest tests/
-
-      - name: Check runtimes without coverage overhead
-        if: ${{ matrix.coverage }}
+      - name: Check runtimes alone, without coverage overhead
         run: uv run --locked pytest tests/ -m runtime_budget
 
-      - name: Run correctness suite with coverage
+      - name: Run the correctness suite on every core
+        if: ${{ !matrix.coverage }}
+        run: uv run --locked pytest tests/ -n auto -m "not runtime_budget"
+
+      - name: Run the correctness suite on every core, with coverage
         if: ${{ matrix.coverage }}
         run: >-
           uv run --locked pytest tests/
+          -n auto
           -m "not runtime_budget"
           --cov=filter_lib
           --cov-report=term-missing

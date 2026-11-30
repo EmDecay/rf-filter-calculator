@@ -20,10 +20,12 @@ uv run filter-calc                  # starts interactive wizard
 uv run filter-calc web              # browser UI on 127.0.0.1:8765 (needs the optional web dependencies: --extra web)
 
 # Tests
-uv run pytest tests/ -v             # all tests
+uv run pytest tests/ -n auto -m "not runtime_budget"   # all tests on every core (pytest-xdist)
+uv run pytest tests/ -m runtime_budget                 # wall-clock budgets: alone, never with -n
+uv run pytest tests/ -v             # all tests on one core
 uv run pytest tests/test_lowpass_calculations.py -v   # single file
 uv run pytest tests/ -k "test_butterworth"            # by name pattern
-uv run pytest tests/ --cov=filter_lib --cov-report=term-missing  # with coverage
+uv run pytest tests/ -n auto -m "not runtime_budget" --cov=filter_lib --cov-report=term-missing  # with coverage
 uv run pytest tests/ --cov=filter_lib --cov-report=json:/tmp/rf-cov.json  # JSON for gap analysis
 
 # Linting
