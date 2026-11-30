@@ -332,14 +332,15 @@ Run the test suite with pytest. Install the `web` extra too, or the web UI tests
 ```bash
 uv sync --group dev --extra web
 
-# Run all tests
-uv run pytest tests/ -v
+# Run all tests on every core (the wall-clock budget tests run alone)
+uv run pytest tests/ -n auto -m "not runtime_budget"
+uv run pytest tests/ -m runtime_budget
 
 # Run with coverage
-uv run pytest tests/ --cov=filter_lib --cov-report=term-missing
+uv run pytest tests/ -n auto -m "not runtime_budget" --cov=filter_lib --cov-report=term-missing
 ```
 
-**Test suite:** More than 4,500 collected cases, with a CI coverage floor of 90%, including an exhaustive 224-cell bandpass study up to 25% fractional bandwidth and every band-pass preset, independent response verification, build/tolerance/loss contracts, strict JSON, generic SPICE, the oldest and newest supported Python, wheel/sdist inspection, installed-wheel smoke tests, and real Textual pilot tests. See [docs/testing.md](docs/testing.md) for current details.
+**Test suite:** More than 7,000 collected cases, with a CI coverage floor of 90%, including an exhaustive 224-cell bandpass study up to 25% fractional bandwidth and every band-pass preset, independent response verification, build/tolerance/loss contracts, strict JSON, generic SPICE, the oldest and newest supported Python, wheel/sdist inspection, installed-wheel smoke tests, and real Textual pilot tests. See [docs/testing.md](docs/testing.md) for current details.
 
 ### Linting
 

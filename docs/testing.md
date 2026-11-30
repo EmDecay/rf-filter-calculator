@@ -5,7 +5,7 @@
 
 ## Quality gates
 
-The repository has more than 4,500 collected pytest cases. CI requires at least 90% line
+The repository has more than 7,000 collected pytest cases. CI requires at least 90% line
 coverage and runs the complete suite on the oldest and the newest supported Python (3.11
 and 3.14; see [Supported Python Versions](code-standards.md#supported-python-versions)). A
 skipped test is reported as a skip; failures, lint errors, format errors, and coverage
@@ -20,15 +20,18 @@ uv sync --locked --group dev --extra web
 uv run --locked ruff check .
 uv run --locked ruff format --check .
 uv run --locked pytest tests/ -m runtime_budget
-uv run --locked pytest tests/ -m "not runtime_budget" \
+uv run --locked pytest tests/ -n auto -m "not runtime_budget" \
   --cov=filter_lib \
   --cov-report=term-missing \
   --cov-fail-under=90
 ```
 
-Tests marked `runtime_budget` assert wall-clock limits on the application itself. Coverage
-tracing slows them down, so they run in their own pass without `--cov`; every other test runs
-under the coverage gate. The nine-resonator band-pass build check scales the web's 60 s limit
+`-n auto` (pytest-xdist) runs the tests on every core: on a 14-core machine the suite takes
+under two minutes instead of about ten, and on CI's four cores about a third of its serial
+time. Coverage from every worker is combined. Tests marked `runtime_budget` assert
+wall-clock limits on the application itself. Coverage tracing and other workers would slow
+them down, so they run in their own pass, on one core and without `--cov`; every other test
+runs under the coverage gate. The nine-resonator band-pass build check scales the web's 60 s limit
 by how long the machine takes for a fixed pure-Python workload (relative to the machine its
 budget was measured on), so a slow CI runner does not fail it, but a slower build does. `--strict-markers` is on, so a misspelled marker fails collection.
 
@@ -56,9 +59,9 @@ uv run pytest \
   tests/test_build_output.py \
   tests/test_spice_export.py
 
-# Full suite and coverage before handoff
+# Full suite and coverage before handoff (-n auto: every core)
 uv run pytest tests/ -m runtime_budget
-uv run pytest tests/ -m "not runtime_budget" --cov=filter_lib --cov-report=term-missing --cov-fail-under=90
+uv run pytest tests/ -n auto -m "not runtime_budget" --cov=filter_lib --cov-report=term-missing --cov-fail-under=90
 ```
 
 Do not weaken assertions or exclude code merely to restore a green gate. A numeric bug
@@ -356,11 +359,16 @@ the installed command and package data rather than importing the source checkout
 
 1. **Ruff quality** — lint and format check on the newest supported Python.
 2. **Oldest supported Python (3.11)** — the full suite with the `web` extra, without
-   coverage.
+   coverage: tests marked `runtime_budget` on one core, then the rest on every core
+   (`-n auto`).
 3. **Newest supported Python (3.14), with coverage** — tests marked `runtime_budget`
-   (build-analysis, calibration, and extreme-input runtime checks) run first without coverage
-   instrumentation, so their wall-clock limits measure application runtime; the remaining
-   suite (`-m "not runtime_budget"`) enforces the 90% coverage gate.
+   (build-analysis, calibration, and extreme-input runtime checks) run first, alone and
+   without coverage instrumentation, so their wall-clock limits measure application runtime;
+   the remaining suite (`-n auto -m "not runtime_budget"`) runs on every core and enforces
+   the 90% coverage gate.
+
+The runner has four cores; on one core the test jobs took 23 to 33 minutes (November 2026),
+which is why they run in parallel. Each test job has a 60-minute limit.
 4. **Build and smoke distributions** — build, inspect, install, smoke, and upload
    artifacts after the other jobs pass. The smoke test installs the wheel without the `web`
    extra, so it also proves the core install: the CLI and wizard work, and `filter-calc web`

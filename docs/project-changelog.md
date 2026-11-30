@@ -672,6 +672,10 @@ RF practice. Flags, choice values, JSON keys, and CSV columns are unchanged.
   `sys.monitoring` core. The core-install job is gone: `tests/test_web_optional_import.py`
   and the installed-wheel smoke test, which installs without the `web` extra, already cover
   it. The old pipeline took about 23 minutes per run.
+- The test jobs run the suite on every core of the runner with pytest-xdist (`-n auto`, a new
+  development dependency); the wall-clock budget tests (`-m runtime_budget`) still run alone,
+  first. Each test job's limit is 60 minutes (it was 40, and the jobs had reached 33 minutes on
+  one core). Locally the suite takes under two minutes on 14 cores instead of about ten.
 - Ruff targets Python 3.11, and the development group no longer needs `tomli`.
 
 ### Documentation

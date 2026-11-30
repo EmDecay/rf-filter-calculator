@@ -17,7 +17,11 @@ import pytest
 pytest.importorskip("fastapi")
 
 from filter_lib.shared.build_types import BuildAnalysisCancelled  # noqa: E402
-from filter_lib.web.execution import CalculationRunner, CalculationTimeout  # noqa: E402
+from filter_lib.web.execution import (  # noqa: E402
+    CalculationRunner,
+    CalculationTimeout,
+    timeout_message,
+)
 from filter_lib.web.settings import WebSettings  # noqa: E402
 from tests.web_helpers import HTMX, pool_threads, web_client  # noqa: E402
 
@@ -62,13 +66,16 @@ def cancellable_analysis(monkeypatch):
 
 
 def test_timeout_returns_503_and_cancels_the_analysis(cancellable_analysis):
+    """The limit leaves the design time to reach its build even on a loaded machine (tests
+    run in parallel), so the cancellation lands in the running analysis, not before it."""
     baseline = len(pool_threads())
 
-    with web_client(calculation_timeout_s=0.2, max_workers=1) as client:
+    with web_client(calculation_timeout_s=2.0, max_workers=1) as client:
         response = client.post("/api/design/lowpass", data=BUILD)
 
         assert response.status_code == 503
-        assert response.json() == {"error": TIMEOUT_MESSAGE}
+        assert response.json() == {"error": timeout_message(2.0)}
+        assert cancellable_analysis["started"].is_set()
         assert cancellable_analysis["cancelled"].wait(5)
 
     assert _wait_until(lambda: len(pool_threads()) == baseline)
