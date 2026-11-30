@@ -301,7 +301,7 @@ def unresolved_cases_line(count: int, total: int) -> str:
     return _line(
         NOT_CHECKED,
         f"a single passband in {_of_cases(count, total)}. Their measurement did not converge, "
-        "so a split cannot be ruled out.",
+        "so it does not settle whether the passband is single.",
     )
 
 

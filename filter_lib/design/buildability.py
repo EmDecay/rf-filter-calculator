@@ -356,10 +356,13 @@ def _judged(case) -> CircuitMeasurement:
 def _is_split(measurement: CircuitMeasurement) -> bool:
     """Separate ranges above the half-power level, seen in the circuit's evaluated points.
 
-    The ranges come from evaluated frequencies, so a split is observed even when the
-    refinement of its edges did not converge.
+    A converged measurement settles it. One that did not converge counts only when its last
+    two refinement passes both found separate ranges, each at its own threshold, so a
+    reference peak still moving cannot have made or erased the split.
     """
-    return len(measurement.threshold_regions) > 1
+    if len(measurement.threshold_regions) < 2:
+        return False
+    return measurement.measurement_converged or measurement.split_held
 
 
 def _split_shown_inside(
@@ -390,9 +393,9 @@ def _build_findings(
     """What the build simulation found: (missed limits, not checked).
 
     Each case is judged after retuning its trimmers (the nominal case at its nominal settings).
-    A split shown in the evaluated points is a miss even if the measurement did not converge;
-    a case that did not converge and shows one range is not checked, never counted as passing,
-    and so is a split that is shown only with frequencies beyond the qualified range.
+    A split is a miss when the measurement converged, or when the last two refinement passes
+    both found it; any other case that did not converge is not checked, never counted as
+    passing, and so is a split that is shown only with frequencies beyond the qualified range.
     """
     measurements = [_judged(case) for case in analysis.cases]
     total = len(measurements)
@@ -414,7 +417,8 @@ def _build_findings(
     if any(outside):
         line = text.split_outside_range_line(sum(outside), total)
         not_checked.append(Finding(NOT_CHECKED, "split_outside_qualified_range", line))
-    # A case that did not converge and shows one range could still hide a split.
+    # A case that did not converge and has no split that held could still hide one, or show one
+    # that further refinement would erase.
     unresolved = sum(
         not measurement.measurement_converged and not split
         for measurement, split in zip(measurements, splits)

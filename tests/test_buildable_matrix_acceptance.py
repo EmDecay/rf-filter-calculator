@@ -486,9 +486,10 @@ def _check_build(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
     """The build's facts the verdict reads, from its own per-case records.
 
     Each case is judged by its response after retuning its trimmers when it has any, else by
-    its response. A split passband counts, converged or not, when its reference peak and two of
-    its ranges lie within the qualified frequencies (else it is counted apart); a case that did
-    not converge and shows one range is unresolved.
+    its response. A split passband counts when the measurement converged or its last two
+    refinement passes both found it, and when its reference peak and two of its ranges lie
+    within the qualified frequencies (else it is counted apart); any other case that did not
+    converge is unresolved.
     """
     data = _cell_json(monkeypatch, capsys, argv)
     cases = data["tolerance_analysis"]["cases"]
@@ -497,7 +498,8 @@ def _check_build(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
     qualified = data["nominal_build"]["qualified_range_hz"]
 
     def split(measurement: dict) -> bool:
-        return measurement["connected_region_count"] > 1
+        settled = measurement["measurement_converged"] or measurement["separate_ranges_held"]
+        return measurement["connected_region_count"] > 1 and settled
 
     def shown_inside(measurement: dict) -> bool:
         if qualified is None:

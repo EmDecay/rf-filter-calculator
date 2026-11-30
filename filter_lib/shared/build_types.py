@@ -257,6 +257,9 @@ class CircuitMeasurement:
     peak_frequency_hz: float | None = None
     # The frequencies the measurement evaluated (its sweep's first and last point).
     sweep_hz: tuple[float, float] | None = None
+    # Whether the refinement's last two passes both found separate ranges above half power,
+    # each at its own threshold: a split that stands though the measurement did not converge.
+    split_held: bool = False
 
     @property
     def f0(self) -> float | None:

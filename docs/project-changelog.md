@@ -566,9 +566,10 @@ only labels changed.
   missed mask (a mask check stopped by the calculation limit gives its own reason); with
   `--sim-build`, a split passband (the response above its half-power level, 3 dB below the
   case's reference peak, in separate ranges, each case after retuning its trimmers) and a
-  trimmer that cannot reach its setting. A split seen in the simulated points counts even when
-  the measurement did not converge; a case that did not converge and shows one range, or whose
-  split is shown only with frequencies beyond the qualified range, is "Not checked". A build
+  trimmer that cannot reach its setting. A split counts when the measurement converged or its
+  last two refinement passes both found it (JSON `separate_ranges_held` on every build
+  measurement); any other case that did not converge, or whose split is shown only with
+  frequencies beyond the qualified range, is "Not checked". A build
   adds one "Not checked" line for the build limits not assessed yet (band-edge or cutoff
   displacement, a preset's band per case, band-pass loss), so no result reaches the last
   headline yet. Toroid windings, every trimmer's assumed series inductance

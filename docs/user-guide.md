@@ -121,11 +121,12 @@ between evaluated frequencies. More points, extra random cases, and high-order o
 perturbed cases cost more circuit evaluations.
 
 Every ideal-value, chosen-parts, and tolerance-case record in JSON includes
-`measurement_converged` and `response_evaluations`. A case that did not converge stays in the
-case list but is left out of the spread figures ("did not converge; values approximate";
-JSON `unresolved_cases` and `omitted_cases` count them). A −3 dB point outside the simulated
-frequency range is `null`, with `edge_at_simulation_grid_boundary: true`, and is left out of
-the edge figures; more points do not widen that range.
+`measurement_converged`, `response_evaluations` and `separate_ranges_held` (the last two
+refinement passes both found separate ranges above half power). A case that did not converge
+stays in the case list but is left out of the spread figures ("did not converge; values
+approximate"; JSON `unresolved_cases` and `omitted_cases` count them). A −3 dB point outside the
+simulated frequency range is `null`, with `edge_at_simulation_grid_boundary: true`, and is left
+out of the edge figures; more points do not widen that range.
 
 BP bandwidth belongs to the range above −3 dB around the peak nearest the requested center,
 identified by `reference_peak_frequency_hz`, `reference_peak_gain_db`, and
@@ -721,10 +722,10 @@ checked", never a pass.
   band-pass response check, a preset's mask) and says the tolerance spread was not checked
   (without standard values, that the build needs them). **With "Simulate the built filter"**
   (`--sim-build`) it also reports a split passband (each case after retuning its trimmers)
-  and a trimmer that cannot reach its setting. A split seen in the simulated points counts even
-  when the case's measurement did not converge; a case that did not converge and shows one
-  range, or whose split is shown only with frequencies where a chosen part is not qualified,
-  is "Not checked", not a pass. The build simulation does not yet judge how far tolerances move the
+  and a trimmer that cannot reach its setting. A split counts when the case's measurement
+  converged, or when its last two refinement passes both found it; any other case that did not
+  converge, or whose split is shown only with frequencies where a chosen part is not
+  qualified, is "Not checked", not a pass. The build simulation does not yet judge how far tolerances move the
   band edges or cutoff, whether every case keeps a preset's band inside the passband, or the
   loss, and one "Not checked" line says so. Until it does, no result with a build gets the
   last headline.

@@ -466,7 +466,7 @@ def test_the_build_limits_line_names_the_preset_band_and_band_pass_loss():
 
 
 def _measurement(
-    regions: int, converged: bool = True, spans=None, peak_hz: float = 5e4
+    regions: int, converged: bool = True, spans=None, peak_hz: float = 5e4, held: bool = False
 ) -> CircuitMeasurement:
     if spans is None:
         spans = tuple((1e6 * index, 1e6 * index + 1e5) for index in range(regions))
@@ -478,12 +478,15 @@ def _measurement(
         threshold_regions=tuple(spans),
         measurement_converged=converged,
         reference_peak_frequency_hz=peak_hz,
+        split_held=held,
     )
 
 
-def _tuning(regions: int, in_range: bool = True, converged: bool = True) -> CaseTuning:
+def _tuning(
+    regions: int, in_range: bool = True, converged: bool = True, held: bool = False
+) -> CaseTuning:
     setting = TrimmerSetting("CT1", 1e-12, 1e-12, 1e-12, in_range)
-    return CaseTuning((setting,), _measurement(regions, converged))
+    return CaseTuning((setting,), _measurement(regions, converged, held=held))
 
 
 def _with_cases(outcome, cases):
@@ -503,15 +506,17 @@ def test_build_cases_are_judged_after_retuning_and_unresolved_ones_are_not_check
         ScreeningCase("c", (), _measurement(2), _tuning(1, converged=False)),
         # A trimmer that cannot reach its setting.
         ScreeningCase("d", (), _measurement(1), _tuning(1, in_range=False)),
-        # Did not converge, but its evaluated points already show the split: counted.
-        ScreeningCase("e", (), _measurement(1), _tuning(2, converged=False)),
+        # Did not converge, but its last two passes both found the split: counted.
+        ScreeningCase("e", (), _measurement(1), _tuning(2, converged=False, held=True)),
+        # Did not converge, and the split did not hold across passes: not checked.
+        ScreeningCase("f", (), _measurement(1), _tuning(2, converged=False)),
     ]
     findings = _with_cases(outcome, cases)
 
     by_code = {line.code: line for line in findings}
-    assert by_code["split_passband"].text == text.split_passband_line(2, 6, False)
-    assert by_code["trimmer_out_of_range"].text == text.trimmer_out_of_range_line(1, 6)
-    assert by_code["unresolved_cases"].text == text.unresolved_cases_line(1, 6)
+    assert by_code["split_passband"].text == text.split_passband_line(2, 7, False)
+    assert by_code["trimmer_out_of_range"].text == text.trimmer_out_of_range_line(1, 7)
+    assert by_code["unresolved_cases"].text == text.unresolved_cases_line(2, 7)
     assert headline(findings) == text.MISSES_A_LIMIT
 
 
