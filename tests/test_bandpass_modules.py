@@ -25,6 +25,7 @@ from filter_lib.design import (
     export_response_data,
     render_lines,
 )
+from filter_lib.design.buildability import buildability_verdict
 from filter_lib.shared.chebyshev_g_calculator import MAX_PROTOTYPE_ORDER
 from tests.parts_helpers import parts_for
 
@@ -279,17 +280,26 @@ class TestDisplay:
     @pytest.mark.parametrize(
         "output_format, expected",
         [
-            ("json", lambda outcome: format_json(outcome.result, outcome.parts)),
-            ("csv", lambda outcome: format_csv(outcome.result, outcome.parts)),
-            ("quiet", lambda outcome: format_quiet(outcome.result)),
+            (
+                "json",
+                lambda outcome, verdict: format_json(
+                    outcome.result, outcome.parts, verdict=verdict
+                ),
+            ),
+            (
+                "csv",
+                lambda outcome, verdict: format_csv(outcome.result, outcome.parts, verdict=verdict),
+            ),
+            ("quiet", lambda outcome, _verdict: format_quiet(outcome.result)),
         ],
     )
     def test_machine_and_quiet_modes_render_exact_formatter_output(self, output_format, expected):
         outcome = _reference_design()
+        options = RenderOptions(output_format=output_format)
 
-        rendered = render_lines(outcome, RenderOptions(output_format=output_format))
+        rendered = render_lines(outcome, options)
 
-        assert rendered == [expected(outcome)]
+        assert rendered == [expected(outcome, buildability_verdict(outcome, options))]
 
     def test_display_table_header_describes_the_design(self, result):
         out = _table(result)

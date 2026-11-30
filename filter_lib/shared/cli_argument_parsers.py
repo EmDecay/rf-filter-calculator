@@ -169,10 +169,16 @@ def add_common_filter_args(parser: ArgumentParser) -> None:
     )
 
 
+# Flags other texts name (with the wizard and web label of the same control).
+RAW_FLAG = "--raw"
+NO_MATCH_FLAG = "--no-match"
+FORMAT_FLAG = "--format"
+
+
 def add_output_args(parser: ArgumentParser) -> None:
     """Add component-output format arguments."""
     parser.add_argument(
-        "--raw",
+        RAW_FLAG,
         action="store_true",
         help="Show unrounded values in farads and henries (scientific notation), "
         "without standard-value matching",
@@ -186,7 +192,7 @@ def add_output_args(parser: ArgumentParser) -> None:
         "-q", "--quiet", action="store_true", help="Print only the component values, one per line"
     )
     parser.add_argument(
-        "--format",
+        FORMAT_FLAG,
         choices=["table", "json", "csv", "spice"],
         default="table",
         help="Output format: table, json, csv, or spice (a SPICE netlist; see "
@@ -208,7 +214,7 @@ def add_eseries_args(parser: ArgumentParser) -> None:
         f"{CAPACITOR_GRADE_FLAG}) (default: {DEFAULT_ESERIES})",
     )
     parser.add_argument(
-        "--no-match",
+        NO_MATCH_FLAG,
         action="store_true",
         help="Show only calculated capacitor values; do not choose standard E-series values",
     )

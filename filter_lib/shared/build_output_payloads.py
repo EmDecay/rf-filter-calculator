@@ -50,6 +50,9 @@ def _measurement_payload(
         "reference_peak_gain_db": measurement.reference_peak_gain_db,
         "half_power_threshold_db": measurement.threshold_db,
         "connected_region_count": len(measurement.threshold_regions),
+        # Separate ranges found by the last two refinement passes alike (a split that stands
+        # though the measurement did not converge).
+        "separate_ranges_held": measurement.split_held,
         "half_power_regions": [
             {"f_low_hz": low, "f_high_hz": high} for low, high in measurement.threshold_regions
         ],

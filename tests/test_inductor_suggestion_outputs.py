@@ -90,7 +90,12 @@ def test_lp_table_shows_ranked_suggestions_per_inductor(detail, expected):
     flat = " ".join(out.split())
     assert flat.count(NOT_ASSESSED_WARNING) == 1
     assert flat.count(CATALOG_NOT_ASSESSED_WARNING) == (1 if detail == "full" else 0)
-    assert out.count("Not checked:") == (2 if detail == "full" else 1)
+    # The verdict block above the table says what it did not check; leave it out.
+    lines = out.splitlines()
+    start = next(n for n, line in enumerate(lines) if line.startswith("Verdict: "))
+    end = lines.index("", start)
+    rest = "\n".join(lines[:start] + lines[end:])
+    assert rest.count("Not checked:") == (2 if detail == "full" else 1)
     assert "not assessed" not in out
     assert INDUCTOR_NOTE_WITH_POINTER in out
 

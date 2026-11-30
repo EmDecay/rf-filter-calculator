@@ -6,9 +6,13 @@ CLI subcommands and the wizard results screen. Per-filter differences
 LpHpDisplayConfig rather than duplicated per module.
 """
 
+from __future__ import annotations
+
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
+from .buildability_display import verdict_table_lines
 from .cli_aliases import DEFAULT_RIPPLE_DB, resolve_filter_type
 from .display_common import (
     format_component_table,
@@ -22,6 +26,9 @@ from .formatting import format_capacitance
 from .inductor_display import has_suggestion, suggestion_section_lines
 from .plotting import find_db_thresholds, format_threshold_table, render_plot_pair
 from .resolved_parts import ResolvedParts
+
+if TYPE_CHECKING:
+    from ..design.buildability import Verdict
 
 # Injection points supplied by each filter module's display config:
 #   ComponentFormatter: value in F/H -> display string
@@ -94,6 +101,8 @@ class LpHpRenderOptions:
     show_plot: bool = False
     match: MatchConfig | None = None
     trailing_blank: bool = True
+    # The buildability verdict, shown after the header (``design/buildability.py``).
+    verdict: Verdict | None = None
 
 
 CAPACITOR_MATCH = MatchConfig("capacitors", "C", "Capacitor", format_capacitance)
@@ -128,6 +137,7 @@ def format_json_for_config(
     config: LpHpDisplayConfig,
     parts: ResolvedParts,
     build_analysis=None,
+    verdict: Verdict | None = None,
 ) -> str:
     """Format an LP/HP result as JSON."""
     return format_json_result(
@@ -135,12 +145,17 @@ def format_json_for_config(
         parts,
         primary_component=primary_component(result, config),
         build_analysis=build_analysis,
+        verdict=verdict,
     )
 
 
-def format_csv_for_config(result: dict, config: LpHpDisplayConfig, parts: ResolvedParts) -> str:
+def format_csv_for_config(
+    result: dict, config: LpHpDisplayConfig, parts: ResolvedParts, verdict: Verdict | None = None
+) -> str:
     """Format an LP/HP result as CSV."""
-    return format_csv_result(result, parts, primary_component=primary_component(result, config))
+    return format_csv_result(
+        result, parts, primary_component=primary_component(result, config), verdict=verdict
+    )
 
 
 def format_quiet_for_config(result: dict, config: LpHpDisplayConfig, raw: bool = False) -> str:
@@ -164,6 +179,7 @@ def render_results_lines(result: dict, options: LpHpRenderOptions) -> list[str]:
     ]
     if resolve_filter_type(str(result.get("filter_type", ""))) == "chebyshev":
         lines.extend(chebyshev_cutoff_note_lines(result.get("ripple")))
+    lines.extend(verdict_table_lines(options.verdict))
     lines += [
         "\nTopology:",
         config.diagrams[topology].render(result),

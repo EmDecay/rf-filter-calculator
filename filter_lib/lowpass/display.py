@@ -35,14 +35,14 @@ LOWPASS_DISPLAY_CONFIG = LpHpDisplayConfig(
 )
 
 
-def format_json(result: dict, parts: ResolvedParts, build_analysis=None) -> str:
+def format_json(result: dict, parts: ResolvedParts, build_analysis=None, verdict=None) -> str:
     """Format results as JSON with the parts ``design()`` resolved."""
-    return format_json_for_config(result, LOWPASS_DISPLAY_CONFIG, parts, build_analysis)
+    return format_json_for_config(result, LOWPASS_DISPLAY_CONFIG, parts, build_analysis, verdict)
 
 
-def format_csv(result: dict, parts: ResolvedParts) -> str:
+def format_csv(result: dict, parts: ResolvedParts, verdict=None) -> str:
     """Format results as CSV with the parts ``design()`` resolved."""
-    return format_csv_for_config(result, LOWPASS_DISPLAY_CONFIG, parts)
+    return format_csv_for_config(result, LOWPASS_DISPLAY_CONFIG, parts, verdict)
 
 
 def format_quiet(result: dict, raw: bool = False) -> str:

@@ -40,7 +40,7 @@ from ..design.option_applicability import (
     option_reason,
     require_applicable,
 )
-from ..design.render_options import BUILD_NEEDS_ESERIES_MESSAGE
+from ..design.render_options import BUILD_NEEDS_ESERIES_MESSAGE, ESERIES_OPTION_LABEL
 from ..shared.band_presets import CUSTOM_BAND_VALUE, band_from_choice
 from ..shared.build_types import BuildConfig
 from ..shared.capacitor_grades import DEFAULT_GRADE, GRADE_NAMES
@@ -187,7 +187,7 @@ def require_category(category: str) -> str:
 
 
 def _eseries(form: FormData) -> str | None:
-    eseries = choice(form, "eseries", ESERIES_CHOICES, DEFAULT_ESERIES, "Standard capacitor values")
+    eseries = choice(form, "eseries", ESERIES_CHOICES, DEFAULT_ESERIES, ESERIES_OPTION_LABEL)
     return None if eseries == "none" else eseries
 
 

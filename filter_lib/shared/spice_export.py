@@ -25,7 +25,7 @@ from .circuit_display_names import (
 )
 from .circuit_model import CircuitElement
 from .component_realization import FIXED_PLUS_TRIMMER_METHOD
-from .eseries import BELOW_SMALLEST_SOURCED_STATUS, TOLERANCE_NOT_SOURCED
+from .eseries import BELOW_FLOOR_STATUS, BELOW_SMALLEST_SOURCED_STATUS, TOLERANCE_NOT_SOURCED
 from .inductor_suggestion import (
     KIND_LABELS,
     NO_QUALIFYING_SUGGESTION,
@@ -107,7 +107,7 @@ def _element_lines(element: CircuitElement) -> list[str]:
 
 # Plain words for the substitution method/status values; JSON keeps the enum values.
 _FALLBACK_REASONS = {
-    "expert_override_required": "(below 1 pF)",
+    BELOW_FLOOR_STATUS: "(below 1 pF)",
     BELOW_SMALLEST_SOURCED_STATUS: f"(below {SMALLEST_SOURCED_TEXT})",
     NO_QUALIFYING_SUGGESTION: "(no inductor suggestion used)",
     SUGGESTIONS_NOT_USED: "(inductor suggestions not used)",

@@ -31,6 +31,13 @@ Above 25% fractional bandwidth the design method has not been tested: the −3 d
 
 For Bessel bandpass, the lowpass-to-bandpass transformation does not preserve maximally flat group delay. Verify phase/group delay externally for phase-critical work.
 
+## Buildability verdict
+
+- "Catalogued" means in the calculator's sourced part data ([component-data-sources.md](component-data-sources.md)), not that a part is in stock, still made, or sold in the package you need. The sources record values, tolerances and limits; they do not record availability, lifecycle or packaging.
+- The verdict's limits are the calculator's own and are advisory: they flag designs to look at again, not a yield promise for a built filter.
+- "Can be built with catalogued parts" covers only the checks the calculator runs, listed under the headline. With the build simulation it does not yet judge how far tolerances move the band edges or cutoff, whether each tolerance case keeps a preset's band inside the passband, or the loss with the chosen parts; a "Not checked" line says so, and no result with a build reaches the last headline ("every check the calculator runs passed") until it does.
+- Like the build simulation, it leaves out layout, wiring, capacitor ESL and package parasitics (beyond the modelled pair stray, coil self-capacitance and trimmer series inductance); an assembled filter still needs measuring.
+
 ## E-series selection is not tolerance
 
 E12, E24, and E96 set how many standard values there are per decade. They do not declare the

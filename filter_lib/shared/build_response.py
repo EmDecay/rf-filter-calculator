@@ -236,6 +236,7 @@ def measure_circuit(
         if reference is not None
         else None,
         measurement_converged=refined.converged,
+        split_held=refined.split_held,
         response_evaluations=refined.evaluations,
         peak_frequency_hz=refined.peak_frequency,
         sweep_hz=(refined.frequencies[0], refined.frequencies[-1]),

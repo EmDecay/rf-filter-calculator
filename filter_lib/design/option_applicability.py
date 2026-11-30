@@ -48,6 +48,7 @@ from .render_options import (
     BUILD_NEEDS_ESERIES_MESSAGE,
     BUILD_NEEDS_TABLE_OR_JSON_MESSAGE,
     BUILD_NOT_WITH_VALUES_ONLY_MESSAGE,
+    ESERIES_OPTION_LABEL,
     OUTPUT_FORMATS,
     needs_eseries_message,
 )
@@ -109,8 +110,8 @@ def _no_effect_with_raw(subject: str, verb: str) -> str:
     return f"{subject} {verb} no effect with Raw units unless the build simulation is on"
 
 
-ESERIES_VALUES_ONLY_MESSAGE = _no_effect_with_values_only("Standard capacitor values", "have")
-ESERIES_RAW_MESSAGE = _no_effect_with_raw("Standard capacitor values", "have")
+ESERIES_VALUES_ONLY_MESSAGE = _no_effect_with_values_only(ESERIES_OPTION_LABEL, "have")
+ESERIES_RAW_MESSAGE = _no_effect_with_raw(ESERIES_OPTION_LABEL, "have")
 # Options that change only which standard capacitors are chosen, and their labels; each
 # follows the sub-pF option's rule.
 CAPACITOR_POLICY_LABELS = {

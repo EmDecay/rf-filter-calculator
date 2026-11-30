@@ -22,6 +22,7 @@ from filter_lib.cli.highpass_cmd import run as highpass_run
 from filter_lib.cli.highpass_cmd import setup_parser as highpass_setup
 from filter_lib.cli.lowpass_cmd import run as lowpass_run
 from filter_lib.cli.lowpass_cmd import setup_parser as lowpass_setup
+from filter_lib.shared.buildability_display import VERDICT_CSV_HEADER
 from filter_lib.shared.cli_aliases import (
     FILTER_EXPLANATIONS,
     FILTER_EXPLANATIONS_BANDPASS,
@@ -600,7 +601,8 @@ class TestOutputModes:
 
         _run(category, quiet=False, format="csv")
         header = capsys.readouterr().out.splitlines()[0]
-        assert header == "Component,Value,Unit"
+        # Only the verdict's columns follow the values.
+        assert header == ",".join(["Component", "Value", "Unit", *VERDICT_CSV_HEADER])
 
     @pytest.mark.parametrize("category", _LADDERS)
     def test_ladder_plot_data_json_is_the_analytic_response(self, category, capsys):

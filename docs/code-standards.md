@@ -397,6 +397,29 @@ capacitor grade, tolerance and stray reuse the sub-pF wording for their own labe
 `wizard/state_design_inputs.py` (`CSV_WITH_BUILD_MESSAGE`). Error text names fields in words,
 never as snake_case.
 
+### Buildability verdict wording
+
+Every headline, line and hint of the buildability verdict lives in
+`design/buildability_text.py` (`HEADLINES`, the `*_LINE` constants and the `*_line` builders);
+`design/buildability.py` decides which apply and `shared/buildability_display.py` renders them.
+Each text passes this checklist, whose mechanical parts `tests/test_buildability_wording.py`
+enforces over every constant and builder:
+
+- It reads clearly without context: it names the parts (`Cs12, Cs23`, `Cp1–Cp3`) or the check
+  it is about, never a bare label or code.
+- It starts with its kind's label: `Because:`, `Missed limit:`, `Not checked:` or `Assumes:`,
+  and ends with a full stop.
+- A missed limit gives the value and the limit, or the count of cases.
+- A `Not checked:` line says what was not checked, then, in a second sentence, how to run the
+  check or why it cannot run.
+- A hint names both the wizard and web control, in double quotes, and the CLI flag:
+  `"Simulate the built filter" (--sim-build)`, or the flag to leave out:
+  `"Standard capacitor values" (not --no-match)` (`control_hint`, with the labels from
+  `design/render_options.py`, `design/inductor_option_inputs.py` and `shared/eseries.py`).
+- It uses the plain terms above (no "realized", "nominal build", "screened", snake_case).
+- An "Assumes" line is listed but never sets the headline; a measurement that is missing, or
+  did not converge without showing a miss, is "Not checked", never a pass.
+
 Whether a wizard or web control applies to the chosen output is decided only by
 `design/option_applicability.py`, which restates the CLI's accept/refuse rules and is tested
 against them. Extend that rule for a new option or combination; do not add a check, a disabled

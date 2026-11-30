@@ -543,6 +543,61 @@ only labels changed.
   the edge gate, containment and the response check separately. The buildable acceptance
   matrix fixes its `response_check` outcomes.
 
+### Buildability verdict
+
+- **Added: every table, JSON and CSV result says whether the filter can be built** from the
+  catalogued (sourced) parts, with one headline, first match first: "Cannot be built with
+  catalogued parts", "Buildability was not checked: part selection is turned off", "Can be
+  built with catalogued parts, but misses a limit", "Can be built with catalogued parts; some
+  checks did not run", "Can be built with catalogued parts; every check the calculator runs
+  passed". Under it, one line per cause (`Because:`), per missed limit with its value and limit
+  or its count of cases (`Missed limit:`), per check that did not run with how to run it or why
+  it cannot (`Not checked:`), and per assumption (`Assumes:`, never the headline). The table
+  shows the block right after its header (`Verdict: …`); the wizard and web show the same bytes.
+  Values only, SPICE and the response data carry none.
+- **What it reads, available now:** capacitors with no part (below 1 pF without
+  `--allow-sub-pf`, below 0.5 pF ever), a chosen part that is not in the sourced data (such as
+  E96 0.50 + 1.02 pF), a capacitor whose tolerance cannot be given, a band-pass tank that no
+  trimmer fits (with the plain choice the build then uses judged too) or whose fit is not
+  demonstrated, an inductor with no qualifying part, and a forced `--build-inductors` kind
+  without a part (the line says whether Auto has another kind's part); `--no-match`, `--raw`
+  without a build, `--inductor-suggestions none` and `--build-inductors calculated` turn
+  selection off, each named when several are; each failed response check and a preset's
+  missed mask (a mask check stopped by the calculation limit gives its own reason); with
+  `--sim-build`, a split passband (the response above its half-power level, 3 dB below the
+  case's reference peak, in separate ranges, each case after retuning its trimmers) and a
+  trimmer that cannot reach its setting. A split counts when the measurement converged or its
+  last two refinement passes both found it (JSON `separate_ranges_held` on every build
+  measurement); any other case that did not converge, or whose split is shown only with
+  frequencies beyond the qualified range, is "Not checked". A build
+  adds one "Not checked" line for the build limits not assessed yet (band-edge or cutoff
+  displacement, a preset's band per case, band-pass loss), so no result reaches the last
+  headline yet. Toroid windings, every trimmer's assumed series inductance
+  and the assumed tolerances a trimmer fit rests on are listed as assumptions. An unknown part,
+  response-check or mask state raises instead of passing.
+- **JSON** gains a last key, `buildability`: `headline` (`cannot_be_built`,
+  `not_checked_selection_off`, `misses_a_limit`, `some_checks_not_run`,
+  `every_check_passed`), `headline_text` and `lines` (`kind`, `code`, `parts`, `text`).
+  **CSV** gains three trailing columns, `Buildability`, `BuildabilityDesignLines` and
+  `BuildabilityPartLines` (lines joined by ` | `); CSV, which cannot carry the build, says to
+  choose Table or JSON for "Format" (`--format`) with `--sim-build` instead, with or without
+  standard values.
+- **Python API.** New modules `design/buildability.py` (`collect_findings`,
+  `buildability_verdict`, `Finding`, `Verdict`), `design/buildability_text.py` and
+  `shared/buildability_display.py`; `DesignResult.findings`; the formatters take `verdict=`.
+  `design/render_options.py` holds the control labels other texts name (`FORMAT_OPTION_LABEL`,
+  `ESERIES_OPTION_LABEL`, `RAW_UNITS_LABEL`, `BUILD_OPTION_LABEL`, which moves from the
+  wizard), the flags gain constants (`FORMAT_FLAG`, `RAW_FLAG`, `NO_MATCH_FLAG`,
+  `SIM_BUILD_FLAG`), `shared/eseries.py` gains `BELOW_FLOOR_STATUS` and
+  `shared/toroid_selection.py` `SCREENED_CANDIDATE_STATUS`.
+- **Tests.** `tests/test_buildability_verdict.py` (the truth table) and
+  `tests/test_buildability_wording.py` (the wording checklist of `docs/code-standards.md` over
+  every text). The buildable acceptance matrix fixes every cell's verdict, from the truth table
+  applied to its other outcomes (`tests/buildability_oracle.py`; the tanks without a trimmer
+  fit are checked against the tank sizing), and each build cell's split passbands, splits
+  beyond the qualified range, trimmer clamps and unresolved cases; HP 450 MHz n = 9 T reports
+  its split passband (18 of 21 cases).
+
 ### Changed
 
 Wording now follows the terms used in the ARRL Handbook (102nd edition, chapter 10) and common

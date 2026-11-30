@@ -48,6 +48,12 @@ from ...design.option_applicability import (
     STRAY_CAPACITANCE,
     TEXT_PLOT,
 )
+from ...design.render_options import (
+    BUILD_OPTION_LABEL,
+    ESERIES_OPTION_LABEL,
+    FORMAT_OPTION_LABEL,
+    RAW_UNITS_LABEL,
+)
 from ...shared.cli_aliases import DEFAULT_ESERIES
 from ...shared.eseries import DEFAULT_STRAY_CAPACITANCE_F, SUB_PF_OPTION_LABEL
 from ...shared.inductor_suggestion import BUILD_INDUCTOR_CHOICES as BUILD_INDUCTOR_VALUES
@@ -61,7 +67,6 @@ from ..build_options import (
     BUILD_FIELDS,
     BUILD_INPUT_FLOW,
     BUILD_OPTION_HELP,
-    BUILD_OPTION_LABEL,
     BUILD_OPTION_PREFIX,
     BuildOptionError,
     BuildOptionValues,
@@ -106,7 +111,6 @@ TEXT_PLOT_HELP = (
     "Adds a text chart of the ideal response and the −3, −10 and −20 dB frequencies to "
     "the table. Table format only."
 )
-RAW_UNITS_LABEL = "Raw units (F, H)"
 RAW_UNITS_HELP = (
     "Unrounded values in farads and henries (scientific notation) instead of pF and µH. "
     "The table then leaves out the standard capacitor values."
@@ -194,11 +198,11 @@ class OutputOptionsScreen(Screen):
         with VerticalScroll(classes="content"):
             with Vertical(classes="form-section"):
                 yield Static("Output", classes="form-section-title")
-                yield Static("Format", classes="field-label")
+                yield Static(FORMAT_OPTION_LABEL, classes="field-label")
                 yield _radio_set("format", FORMAT_CHOICES, state.shown_format)
                 yield _reason(LOSS_Q)
 
-                yield Static("Standard capacitor values", classes="field-label")
+                yield Static(ESERIES_OPTION_LABEL, classes="field-label")
                 yield _radio_set("eseries", ESERIES_CHOICES, state.eseries)
                 yield _reason(ESERIES)
                 yield Checkbox(SUB_PF_OPTION_LABEL, state.allow_sub_pf, id="allow-sub-pf")

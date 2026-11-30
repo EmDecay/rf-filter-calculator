@@ -12,6 +12,7 @@ import pytest
 
 from filter_lib.bandpass.diagrams import format_top_c_diagram
 from filter_lib.design import DesignRequest, RenderOptions, design, render_lines
+from filter_lib.design.buildability import buildability_verdict
 from filter_lib.highpass import display as hp_display
 from filter_lib.lowpass import display as lp_display
 from filter_lib.shared.display_common import (
@@ -330,9 +331,13 @@ class TestRenderLinesRouting:
     @pytest.mark.parametrize("show_match", [True, False])
     def test_machine_formats_render_formatter_output(self, module, category, topology, show_match):
         outcome = _ladder_design(category, topology, eseries="E24" if show_match else None)
+
+        def verdict(output_format: str):
+            return buildability_verdict(outcome, RenderOptions(output_format=output_format))
+
         expected = {
-            "json": module.format_json(outcome.result, outcome.parts),
-            "csv": module.format_csv(outcome.result, outcome.parts),
+            "json": module.format_json(outcome.result, outcome.parts, verdict=verdict("json")),
+            "csv": module.format_csv(outcome.result, outcome.parts, verdict=verdict("csv")),
         }
 
         for output_format, text in expected.items():

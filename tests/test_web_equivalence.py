@@ -251,12 +251,19 @@ def test_design_view_shows_the_cli_text(monkeypatch, capsys, client, design, ext
 
 @pytest.mark.parametrize(
     "design, output_format",
-    [(DESIGNS[0], "table"), (DESIGNS[0], "json"), (DESIGNS[3], "table"), (DESIGNS[3], "json")],
-    ids=["lp-table", "lp-json", "bp-table", "bp-json"],
+    [
+        (DESIGNS[0], "table"),
+        (DESIGNS[0], "json"),
+        (DESIGNS[0], "raw"),
+        (DESIGNS[3], "table"),
+        (DESIGNS[3], "json"),
+    ],
+    ids=["lp-table", "lp-json", "lp-raw", "bp-table", "bp-json"],
 )
 def test_realized_build_output_is_the_cli_output(
     monkeypatch, capsys, client, design, output_format
 ):
+    """The build's output, and with Raw units the build's verdict, as the CLI prints them."""
     build_fields = dict(
         sim_build="on",
         build_grid_points="101",
@@ -284,9 +291,17 @@ def test_realized_build_output_is_the_cli_output(
     if design.category == "lowpass":
         build_fields["build_inductor_q"] = "120"
         build_flags += ("--inductor-q", "120")
-    form = design.form(output_format=output_format, **build_fields)
-    mode = "table" if output_format == "table" else "json"
+    if output_format == "raw":
+        form = design.form(output_format="table", raw="on", **build_fields)
+        build_flags += ("--raw",)
+    else:
+        form = design.form(output_format=output_format, **build_fields)
+    mode = "json" if output_format == "json" else "table"
     expected = cli_stdout(monkeypatch, capsys, *design.cli_argv(mode, *build_flags))
+    if output_format == "raw":
+        # A result with a build keeps its build verdict as a raw table.
+        assert "Not checked: the capacitor parts" not in expected
+        assert "build simulation does not assess" in " ".join(expected.split())
 
     if output_format == "json":
         response = client.post(f"/api/design/{design.category}", data=form)

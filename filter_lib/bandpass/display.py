@@ -15,6 +15,7 @@ from ..shared.band_presets import (
     preset_header_lines,
     preset_remedy_lines,
 )
+from ..shared.buildability_display import verdict_table_lines
 from ..shared.cli_aliases import DEFAULT_RIPPLE_DB
 from ..shared.display_helpers import eseries_section_lines, format_eseries_match
 from ..shared.formatting import (
@@ -86,6 +87,7 @@ def format_table_lines(
     raw: bool = False,
     show_plot: bool = False,
     coupling_advice=None,
+    verdict=None,
 ) -> list[str]:
     """Render the bandpass table output as lines, for the CLI, the wizard, and the web.
 
@@ -98,8 +100,11 @@ def format_table_lines(
         show_plot: Append the simulated response plot and threshold table
         coupling_advice: The design's tank-inductance advice, shown after the standard
             capacitor values (``design/coupling_advice.py``)
+        verdict: The buildability verdict, shown right after the header
+            (``design/buildability.py``)
     """
     lines = format_header_lines(result)
+    lines.extend(verdict_table_lines(verdict))
 
     if result["warnings"]:
         lines.append("\nWarnings:")

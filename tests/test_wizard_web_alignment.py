@@ -15,9 +15,9 @@ from pathlib import Path
 import pytest
 
 from filter_lib.design import inductor_option_inputs
+from filter_lib.design.render_options import BUILD_OPTION_LABEL
 from filter_lib.wizard.build_options import (
     BUILD_FIELDS,
-    BUILD_OPTION_LABEL,
     build_field_values,
 )
 from filter_lib.wizard.design_field_validation import CUTOFF_LABELS

@@ -30,9 +30,13 @@ design(request, should_cancel)     filter_lib.design; the request is validated o
         ├─ optional build simulation ─ named passive circuit from the parts, trimmers
         │                               tuned; loss + tolerance cases, each retuned
         │                               (cancellable)
+        │
+        ├─ collect_findings ────────── the buildability verdict's lines, from the parts,
+        │                               the design's checks and the build
         ▼
 DesignResult ──► table / strict JSON / CSV / generic SPICE / response data
-                 (every renderer reads its parts from DesignResult.parts)
+                 (every renderer reads its parts from DesignResult.parts; table, JSON
+                 and CSV pick their verdict's headline when rendered)
 ```
 
 The package entry point is `filter_lib.cli:main`; the repository-level
@@ -57,8 +61,14 @@ choice, each inductor's suggestions by kind with the part the build uses, and, f
 band-pass design with standard values, each tank's fixed-part-plus-trimmer sizing. A band-pass
 design whose coupling capacitors have no part of 1 pF or more then gets its tank-inductance
 advice (`design/coupling_advice.py`), whose trials rerun `synthesize` and `resolve_parts`
-(never `design()`, so there is no recursion). The `DesignResult` holds the request, the
-calculator dict, those `parts`, the advice and the optional build analysis. Formatters, both SPICE decks and the build take `parts` and never select a part,
+(never `design()`, so there is no recursion). After the optional build,
+`design/buildability.py::collect_findings` turns the parts, the calculated design's checks
+and the build's results into the buildability verdict's findings. The `DesignResult` holds the
+request, the calculator dict, those `parts`, the advice, the optional build analysis and the
+findings. The headline is chosen when a document is rendered
+(`buildability_verdict(outcome, options)`, plan decision PD14), because it depends on the
+document: CSV cannot carry a build, and a raw table without a build does not show the
+capacitor parts. So one stored result gives each of the wizard's documents its own verdict. Formatters, both SPICE decks and the build take `parts` and never select a part,
 so the table, JSON, CSV, the build and the chosen-parts deck cannot disagree;
 `part_resolution.py` is the only caller of a part selection function
 (`tests/test_part_resolution.py`).
@@ -338,11 +348,14 @@ The output mode is selected before formatting:
 
 | Mode | Contract |
 |---|---|
-| Table | Human-readable calculated values, standard-value choices, warnings, and optional plots/build simulation |
-| JSON | Strict JSON; non-finite values are rejected rather than emitted as `NaN`/`Infinity` |
-| CSV | RFC-style quoted rows produced by `csv.writer`; warnings containing commas remain rectangular |
+| Table | Human-readable calculated values, the buildability verdict after the header, standard-value choices, warnings, and optional plots/build simulation |
+| JSON | Strict JSON; non-finite values are rejected rather than emitted as `NaN`/`Infinity`; the verdict is the last key, `buildability` |
+| CSV | RFC-style quoted rows produced by `csv.writer`; warnings containing commas remain rectangular; three verdict columns come last |
 | SPICE | Generic passive deck, `exact` (calculated values) or `nominal-build` (chosen parts); prints load-node voltage and documents the transducer-gain formula |
 | `--plot-data` | Standalone analytic LP/HP or nodal BP response data with a shared schema |
+
+The verdict's table block, JSON object and CSV columns come from one record
+(`shared/buildability_display.py`); values only, SPICE and the response data carry none.
 
 Exact SPICE contains calculated components only (`* values: calculated, lossless (exact)`).
 Nominal-build SPICE uses the chosen parts, optional Q-derived series loss, and explicit

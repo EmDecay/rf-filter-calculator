@@ -38,6 +38,9 @@ class RefinedResponse:
     evaluations: int
     # Where ``peak_db`` is (the highest gain inside the peak range, if one was given).
     peak_frequency: float | None = None
+    # Whether the last two passes both found separate ranges, each at its own threshold, so a
+    # split stands even when the result has not converged (true for a converged split).
+    split_held: bool = False
 
 
 def refine_crossing(
@@ -265,7 +268,7 @@ def refine_response(
     anchors = [*passband, *([reference_frequency] if reference_frequency else [])]
     anchors += list(peak_range or ())
     grid = sorted(set(freqs) | set(anchors))
-    previous = None
+    previous = last = None
     for _ in range(max_passes):
         current = _landmarks(
             evaluate, grid, passband, reference_frequency, frequency_scale, drop_db, peak_range
@@ -274,14 +277,18 @@ def refine_response(
         # shows a dip the grid missed: it joins the grid, and the result has not converged.
         dips = _hidden_dips(current, cache, drop_db)
         if previous is not None and not dips and _agrees(previous, current, frequency_scale):
-            return replace(current, converged=True, evaluations=len(cache))
+            return replace(
+                current, converged=True, evaluations=len(cache), split_held=len(current.regions) > 1
+            )
+        last = previous
         previous = current
         grid = sorted(
             set(grid)
             | set(dips)
             | {a + (b - a) / 2 for a, b in zip(grid, grid[1:]) if a < a + (b - a) / 2 < b}
         )
-    return replace(current, evaluations=len(cache))
+    held = last is not None and len(last.regions) > 1 and len(current.regions) > 1
+    return replace(current, evaluations=len(cache), split_held=held)
 
 
 def _prominence(values: list[float], candidates: list[int], position: int) -> float:

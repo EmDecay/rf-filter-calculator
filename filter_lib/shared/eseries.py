@@ -235,6 +235,8 @@ def below_smallest_sourced_warning() -> str:
 
 # Status of a capacitor whose target is below the smallest sourced value: no part.
 BELOW_SMALLEST_SOURCED_STATUS = "below_smallest_sourced_value"
+# Status of a capacitor below the automatic-selection floor (1 pF) while sub-pF parts are off.
+BELOW_FLOOR_STATUS = "expert_override_required"
 
 
 def smallest_sourced_capacitance_f() -> float:
@@ -755,7 +757,7 @@ def _nominal_match(
     ):
         floor_pf = active_policy.minimum_capacitance_f * 1e12
         recommended_kind = "none"
-        status = "expert_override_required"
+        status = BELOW_FLOOR_STATUS
         reason = "target_below_automatic_capacitance_floor"
         warnings.append(sub_pf_warning(floor_pf))
     elif abs(single_err) <= LEGACY_SINGLE_WITHIN_PCT:

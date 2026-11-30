@@ -121,11 +121,12 @@ between evaluated frequencies. More points, extra random cases, and high-order o
 perturbed cases cost more circuit evaluations.
 
 Every ideal-value, chosen-parts, and tolerance-case record in JSON includes
-`measurement_converged` and `response_evaluations`. A case that did not converge stays in the
-case list but is left out of the spread figures ("did not converge; values approximate";
-JSON `unresolved_cases` and `omitted_cases` count them). A −3 dB point outside the simulated
-frequency range is `null`, with `edge_at_simulation_grid_boundary: true`, and is left out of
-the edge figures; more points do not widen that range.
+`measurement_converged`, `response_evaluations` and `separate_ranges_held` (the last two
+refinement passes both found separate ranges above half power). A case that did not converge
+stays in the case list but is left out of the spread figures ("did not converge; values
+approximate"; JSON `unresolved_cases` and `omitted_cases` count them). A −3 dB point outside the
+simulated frequency range is `null`, with `edge_at_simulation_grid_boundary: true`, and is left
+out of the edge figures; more points do not widen that range.
 
 BP bandwidth belongs to the range above −3 dB around the peak nearest the requested center,
 identified by `reference_peak_frequency_hz`, `reference_peak_gain_db`, and
@@ -674,10 +675,86 @@ number of ohms (`50`), `ohm` or `Ω` (`50ohm`, `50Ω`), and k or M suffixes (`1k
 Suffixes are case-insensitive, so `10m` is 10 MHz and `50mohm` is 50 MΩ, not 50 mΩ. Zero or
 negative frequencies and impedances are refused.
 
+## Buildability Verdict
+
+Every table, JSON and CSV result says whether the filter can be built from the parts the
+calculator knows about. The table shows it right after the header; the wizard and the web show
+the same block at the top of the result. Values-only output, the SPICE decks and the response
+data have none.
+
+```bash
+uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1
+```
+
+```text
+Verdict: Can be built with catalogued parts; some checks did not run
+  Not checked: how much part tolerances move the cutoff. Turn on "Simulate the
+    built filter" (--sim-build) to check it.
+  Assumes: L1, L2 are toroid windings within ±10% of each winding's inductance;
+    RF Q, core loss and self-resonance are not checked for toroids.
+```
+
+The headline is the first of these that applies:
+
+| Headline | When |
+|---|---|
+| Cannot be built with catalogued parts | A part has no catalogued choice: a capacitor below 1 pF (without "Allow capacitors below 1 pF") or below 0.5 pF, a chosen part that is not in the sourced data, a capacitor whose tolerance cannot be given, a band-pass tank that no trimmer fits or whose fit is not demonstrated, an inductor with no qualifying part, or a forced inductor kind with no part |
+| Buildability was not checked: part selection is turned off | "Standard capacitor values" is None (`--no-match`), "Raw units (F, H)" (`--raw`) hides the capacitor parts of a table without a build, "Inductor suggestions (table detail)" is None, or "Inductors in the build" is Calculated values |
+| Can be built with catalogued parts, but misses a limit | Every part is catalogued, and a check that ran failed: a band-pass response check, a band preset's mask, a split passband in the build simulation (the response above its half-power level, 3 dB below the case's reference peak, in separate ranges), or a trimmer that cannot reach its setting |
+| Can be built with catalogued parts; some checks did not run | Every part is catalogued, nothing failed, and something was not checked |
+| Can be built with catalogued parts; every check the calculator runs passed | Every check ran and passed |
+
+The lines under it list every cause (`Because:`), every missed limit with its value and limit
+or its count of cases (`Missed limit:`), every check that did not run with how to run it or why
+it cannot (`Not checked:`), and every assumption (`Assumes:`). Assumptions never set the
+headline. A measurement that is missing, or did not converge without showing a miss, is "Not
+checked", never a pass.
+
+- **Catalogued** means in the calculator's sourced part data
+  ([Component Data Sources](component-data-sources.md)): the Murata capacitors from 0.5 pF to
+  10 nF, the packaged trimmers, the toroid cores and the catalog air-core coils and chip
+  inductors. It does not mean a part is in stock, still made, or sold in the package you need;
+  the sources do not record availability, lifecycle or packaging.
+- **The limits are advisory.** They are the calculator's own limits (the response check's, a
+  preset's passband limit, one passband in every simulated case), not a promise that a built
+  filter will meet them.
+- **Without a build** the verdict judges the parts, the calculated design's own checks (the
+  band-pass response check, a preset's mask) and says the tolerance spread was not checked
+  (without standard values, that the build needs them). **With "Simulate the built filter"**
+  (`--sim-build`) it also reports a split passband (each case after retuning its trimmers)
+  and a trimmer that cannot reach its setting. A split counts when the case's measurement
+  converged, or when its last two refinement passes both found it; any other case that did not
+  converge, or whose split is shown only with frequencies where a chosen part is not
+  qualified, is "Not checked", not a pass. The build simulation does not yet judge how far tolerances move the
+  band edges or cutoff, whether every case keeps a preset's band inside the passband, or the
+  loss, and one "Not checked" line says so. Until it does, no result with a build gets the
+  last headline.
+- **A band-pass tank** is judged as its fixed part plus trimmer when one fits; when none
+  does, the plain standard-value choice the build uses is judged as well. Each trimmer fit
+  assumes the trimmer's series inductance and, where the parts beside the tank have assumed
+  tolerances (a toroid winding, a capacitor with no part), those tolerances; both are listed.
+- **CSV** cannot carry the build simulation, so its "Not checked" line says to choose Table or
+  JSON for "Format" (`--format`) with `--sim-build`. A raw table without a build does not
+  show the capacitor parts, so it reports part selection as turned off for them, whatever the
+  standard capacitor values were set to, and names everything needed to check them.
+- **JSON** has a `buildability` object, the last key: `headline` (`cannot_be_built`,
+  `not_checked_selection_off`, `misses_a_limit`, `some_checks_not_run`,
+  `every_check_passed`), `headline_text`, and `lines`, each with `kind` (`because`,
+  `missed_limit`, `not_checked`, `assumes`), `code`, `parts` (the table names it is about,
+  empty for the whole design) and `text`. **CSV** ends every row with `Buildability` (the
+  headline), `BuildabilityDesignLines` (the lines about the whole design) and
+  `BuildabilityPartLines` (the lines about that row's part), lines joined by ` | `.
+
+```bash
+uv run filter-calc bp ch top --band 2m -n 3 -r 0.1
+uv run filter-calc lp ch pi --band 40m -n 5 -r 0.1 --no-match
+```
+
 ## Output Formats
 
-The default **table** has ASCII diagrams, component tables, standard capacitor values, and
-inductor suggestions. [Sample Output](sample-output.md) shows every format.
+The default **table** has the [buildability verdict](#buildability-verdict), ASCII diagrams,
+component tables, standard capacitor values, and inductor suggestions.
+[Sample Output](sample-output.md) shows every format.
 
 ### JSON
 
@@ -693,7 +770,8 @@ With `--sim-build`, it keeps the requested target, the ideal-value response (`si
 chosen parts (`nominal_build`, including any calculated values used in place of a part), the
 effective loss model, the tolerance cases (`tolerance_analysis`), the simulation source and
 load resistance (`evaluation`), and the limitations separate. LP/HP measurements expose one
-cutoff; bandpass exposes two −3 dB edges, center, and bandwidth.
+cutoff; bandpass exposes two −3 dB edges, center, and bandwidth. The last key,
+`buildability`, is the [buildability verdict](#buildability-verdict).
 
 ### CSV
 
@@ -712,7 +790,7 @@ inductor's maker, tolerance and catalog test frequency, minimum SRF, minimum Q w
 frequency, the inductance at the top of the check window with that frequency, the
 self-capacitance, the range within its allowances, the two allowances, the source URL, the model basis (the
 parallel-LC model and the maker's fixture; board mounting changes the SRF) and the chip
-caveats.
+caveats. The last three columns are the [buildability verdict](#buildability-verdict).
 
 ### SPICE
 

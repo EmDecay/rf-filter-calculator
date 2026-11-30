@@ -27,7 +27,6 @@ from filter_lib.shared.physical_input_limits import require_port_resistance
 from .state import FilterState
 
 BUILD_OPTION_PREFIX = "Build simulation: "
-BUILD_OPTION_LABEL = "Simulate the built filter"
 BUILD_OPTION_HELP = (
     "Simulates the filter with the parts you would actually fit: standard capacitor "
     "values, the suggested inductors, band-pass tank trimmers (retuned in each tolerance "

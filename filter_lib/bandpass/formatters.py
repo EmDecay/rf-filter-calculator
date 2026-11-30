@@ -7,6 +7,11 @@ import csv
 import io
 from typing import Any
 
+from ..shared.buildability_display import (
+    VERDICT_CSV_HEADER,
+    verdict_csv_columns,
+    verdict_payload,
+)
 from ..shared.display_common import (
     ESERIES_CSV_HEADER,
     csv_match_fields,
@@ -36,6 +41,7 @@ def format_json(
     parts: ResolvedParts,
     build_analysis=None,
     coupling_advice=None,
+    verdict=None,
 ) -> str:
     """Format results as JSON.
 
@@ -45,6 +51,7 @@ def format_json(
             an E-series) and the inductor suggestions (unless they are off)
         build_analysis: Optional realized-build analysis result
         coupling_advice: The design's tank-inductance advice (``coupling_advice`` key)
+        verdict: The buildability verdict (the ``buildability`` object, last)
 
     Returns:
         JSON formatted string
@@ -111,16 +118,19 @@ def format_json(
         from ..shared.build_output import build_analysis_fields
 
         output.update(build_analysis_fields(result, build_analysis))
+    if verdict is not None:
+        output["buildability"] = verdict_payload(verdict)
     return dumps_strict(output, indent=2)
 
 
-def format_csv(result: BandpassResult, parts: ResolvedParts) -> str:
+def format_csv(result: BandpassResult, parts: ResolvedParts, verdict=None) -> str:
     """Format results as CSV.
 
     Args:
         result: Dict from calculate_bandpass_filter()
         parts: The parts ``design()`` resolved; the E-series columns appear when the
             design has an E-series, the inductor columns unless suggestions are off
+        verdict: The buildability verdict; its three columns come last
 
     Returns:
         CSV rows separated by LF, without a final line terminator (the caller
@@ -148,6 +158,8 @@ def format_csv(result: BandpassResult, parts: ResolvedParts) -> str:
         header.extend(CSV_INDUCTOR_HEADER)
     if emit_trimmers:
         header.extend(CSV_TRIMMER_HEADER)
+    if verdict is not None:
+        header.extend(VERDICT_CSV_HEADER)
     writer.writerow(header)
 
     # Inductor columns apply only to inductor rows and trimmer columns only to tank rows;
@@ -161,6 +173,7 @@ def format_csv(result: BandpassResult, parts: ResolvedParts) -> str:
             row.extend(inductor_csv_columns(None))
         if emit_trimmers:
             row.extend(trimmer_csv_columns(parts.tank(circuit_name)))
+        row.extend(verdict_csv_columns(verdict, name))
         writer.writerow(row)
 
     for i, v in enumerate(result["c_tank"]):
@@ -172,6 +185,7 @@ def format_csv(result: BandpassResult, parts: ResolvedParts) -> str:
             row.extend(inductor_csv_columns(parts.inductor(f"LT{i + 1}")))
         if emit_trimmers:
             row.extend(trimmer_csv_columns(None))
+        row.extend(verdict_csv_columns(verdict, f"L{i + 1}"))
         writer.writerow(row)
     for i, v in enumerate(result["c_coupling"]):
         write_capacitor(f"Cs{i + 1}{i + 2}", f"CK{i + 1}", v)

@@ -230,3 +230,36 @@ def test_a_peak_range_is_cut_to_the_supplied_frequencies():
     )
 
     assert refined.reference_frequency == 2.0
+
+
+def _two_lobes(frequency: float) -> float:
+    """Two passbands near 0 dB at 2 and 4, with a dip far below half power between them."""
+    return max(-40.0, -40.0 * min(abs(frequency - 2.0), abs(frequency - 4.0)) ** 2)
+
+
+def test_a_split_held_across_the_last_two_passes_is_recorded():
+    from filter_lib.shared.response_refinement import refine_response
+
+    grid = [1.0 + 0.25 * index for index in range(17)]
+    settled = refine_response(_two_lobes, grid, (1.5, 4.5), frequency_scale=1.0)
+    assert settled.converged and len(settled.regions) == 2 and settled.split_held
+
+    # One pass has nothing to compare with: the split is not held, and not converged.
+    single = refine_response(_two_lobes, grid, (1.5, 4.5), frequency_scale=1.0, max_passes=1)
+    assert not single.converged and len(single.regions) == 2 and not single.split_held
+
+    # Two passes that both find the split hold it, converged or not.
+    twice = refine_response(_two_lobes, grid, (1.5, 4.5), frequency_scale=1.0, max_passes=2)
+    assert len(twice.regions) == 2 and twice.split_held
+
+
+def test_one_range_is_never_a_held_split():
+    from filter_lib.shared.response_refinement import refine_response
+
+    refined = refine_response(
+        lambda f: -((f - 2.0) ** 2),
+        [1.0 + 0.25 * i for i in range(9)],
+        (1.5, 2.5),
+        frequency_scale=1.0,
+    )
+    assert len(refined.regions) == 1 and not refined.split_held

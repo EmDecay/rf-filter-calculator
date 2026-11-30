@@ -19,7 +19,7 @@ from .capacitor_grades import (
 from .circuit_display_names import display_component_name
 from .component_realization import FIXED_PLUS_TRIMMER_METHOD, inductor_case_tolerance_pct
 from .display_helpers import SECTION_RULE, wrap_keeping_units
-from .eseries import BELOW_SMALLEST_SOURCED_STATUS, TOLERANCE_NOT_SOURCED
+from .eseries import BELOW_FLOOR_STATUS, BELOW_SMALLEST_SOURCED_STATUS, TOLERANCE_NOT_SOURCED
 from .formatting import (
     band_edge_digits,
     format_capacitance,
@@ -53,7 +53,7 @@ METRIC_LABELS = {
 
 # Why a calculated value was used instead of a chosen part, by substitution status.
 _FALLBACK_REASONS = {
-    "expert_override_required": "below 1 pF; no part chosen",
+    BELOW_FLOOR_STATUS: "below 1 pF; no part chosen",
     BELOW_SMALLEST_SOURCED_STATUS: f"below {SMALLEST_SOURCED_TEXT}; no part chosen",
     NO_QUALIFYING_SUGGESTION: "no inductor suggestion used",
     SUGGESTIONS_NOT_USED: "inductor suggestions not used",
@@ -458,7 +458,7 @@ def capacitor_tolerance_text(analysis: BuildAnalysisResult) -> str:
     assumed = any(
         item.kind == "C"
         and item.status
-        in (TOLERANCE_NOT_SOURCED, "expert_override_required", BELOW_SMALLEST_SOURCED_STATUS)
+        in (TOLERANCE_NOT_SOURCED, BELOW_FLOOR_STATUS, BELOW_SMALLEST_SOURCED_STATUS)
         for item in analysis.nominal_realization.substitutions
     )
     if assumed:
