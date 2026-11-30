@@ -41,9 +41,11 @@ from ..design.option_applicability import (
     require_applicable,
 )
 from ..design.render_options import BUILD_NEEDS_ESERIES_MESSAGE
+from ..shared.band_presets import CUSTOM_BAND_VALUE, band_from_choice
 from ..shared.build_types import BuildConfig
 from ..shared.capacitor_grades import DEFAULT_GRADE, GRADE_NAMES
 from ..shared.cli_aliases import (
+    COMPONENT_COUNT_MESSAGE,
     DEFAULT_COMPONENTS,
     DEFAULT_ESERIES,
     DEFAULT_IMPEDANCE,
@@ -67,6 +69,7 @@ from ..shared.inductor_suggestion import (
     INDUCTOR_DETAILS,
     NON_DEFAULT_TABLE_DETAILS,
 )
+from ..shared.numeric import require_positive_finite
 from ..shared.parsing import parse_frequency, parse_impedance, parse_inductance
 from .build_form_parsing import BUILD_FIELD_DEFAULTS, parse_build_config
 from .form_values import FormData, choice, flag, float_or, int_or, optional_float, required, text
@@ -163,6 +166,7 @@ def form_defaults(category: str) -> dict[str, str]:
     )
     return {
         "filter_type": "butterworth",
+        "band": CUSTOM_BAND_VALUE,
         "impedance": DEFAULT_IMPEDANCE,
         "ripple": f"{DEFAULT_RIPPLE_DB:g}",
         "eseries": DEFAULT_ESERIES,
@@ -195,11 +199,26 @@ def _render_options(form: FormData) -> RenderOptions:
     )
 
 
+def _band(form: FormData) -> str | None:
+    """The chosen band preset, or ``None`` for "Custom" (plan decision PD13).
+
+    A preset is one more frequency method: with one chosen, no frequency field is read,
+    whatever the form still carries in them.
+    """
+    return band_from_choice(text(form, "band", CUSTOM_BAND_VALUE))
+
+
 def _ladder_request(category: str, form: FormData, filter_type: str) -> DesignRequest:
-    frequency_hz = parse_frequency(required(form, "frequency", "Cutoff frequency"))
+    band = _band(form)
     impedance = parse_impedance(text(form, "impedance", DEFAULT_IMPEDANCE))
     components = int_or(form, "components", "Order", DEFAULT_COMPONENTS)
-    validate_filter_args(frequency_hz, impedance, components)
+    frequency_hz = None
+    if band is None:
+        frequency_hz = parse_frequency(required(form, "frequency", "Cutoff frequency"))
+        validate_filter_args(frequency_hz, impedance, components)
+    else:
+        require_positive_finite(impedance, "Impedance")
+        require_count(components, COMPONENT_COUNT_MESSAGE)
     return DesignRequest(
         category=category,
         filter_type=filter_type,
@@ -209,6 +228,7 @@ def _ladder_request(category: str, form: FormData, filter_type: str) -> DesignRe
         order=components,
         ripple_db=_ripple(form, filter_type),
         allow_sub_pf=flag(form, "allow_sub_pf"),
+        band=band,
     )
 
 
@@ -223,8 +243,15 @@ def _ripple(form: FormData, filter_type: str) -> float:
         raise ValueError(RIPPLE_RANGE_MESSAGE) from None
 
 
-def _bandpass_band(form: FormData) -> tuple[float, float, float | None, float | None]:
-    """Return center, bandwidth, and the requested edges when given by edges."""
+def _bandpass_band(
+    form: FormData,
+) -> tuple[float | None, float | None, float | None, float | None]:
+    """Return center, bandwidth, and the requested edges when given by edges.
+
+    A band preset gives none of them: its frequencies come from the preset.
+    """
+    if _band(form) is not None:
+        return None, None, None, None
     if choice(form, "band_spec", BAND_SPECS, "center", "Band specification") == "edges":
         f_low = parse_frequency(
             required(form, "f_low", "Lower edge"), label="Lower cutoff frequency"
@@ -271,6 +298,7 @@ def _bandpass_request(form: FormData, filter_type: str) -> DesignRequest:
             else None
         ),
         allow_sub_pf=flag(form, "allow_sub_pf"),
+        band=_band(form),
     )
 
 

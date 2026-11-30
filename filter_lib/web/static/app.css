@@ -250,11 +250,13 @@ code { font-family: var(--font-mono); font-size: 0.95em; }
 .check:has(input:disabled) .check__text { opacity: 0.55; }
 .input:disabled { cursor: not-allowed; opacity: 0.55; background: var(--surface-sunken); }
 
-/* Fields that only apply to one choice appear with it. Without :has() support
-   every field stays visible and the server ignores the inapplicable ones. */
+/* Fields that only apply to one choice appear with it (a band preset other than
+   "Custom" hides the frequency fields). Without :has() support every field stays
+   visible and the server ignores the inapplicable ones. */
 .design-form:not(:has(input[name="filter_type"][value="chebyshev"]:checked)) [data-show-for="chebyshev"],
 .design-form:has(input[name="band_spec"][value="center"]:checked) [data-band="edges"],
 .design-form:has(input[name="band_spec"][value="edges"]:checked) [data-band="center"],
+.design-form:has(select[name="band"] option:checked:not([value="custom"])) [data-custom-band],
 .build:not(:has(input[name="sim_build"]:checked:enabled)) .build__fields { display: none; }
 .build__fields { margin-top: var(--space-4); }
 .build { margin-bottom: 0; border-bottom: 0; }

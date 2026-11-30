@@ -1,13 +1,14 @@
-{%- from "partials/fields.html" import reason, segmented, text_field with context -%}
+{%- from "partials/fields.html" import reason, segmented, select_field, text_field with context -%}
 <fieldset class="group">
   <legend class="group__title">Passband</legend>
   <div class="fields">
-    {{ segmented("band_spec", "Specify the band by", [("center", "Center and width"), ("edges", "Band edges")]) }}
-    {{ text_field("frequency", "Center frequency", band="center") }}
-    {{ text_field("bandwidth", "Bandwidth (−3 dB)", help="Must be less than the center frequency.", band="center") }}
-    {{ text_field("f_low", "Lower edge (−3 dB)", band="edges") }}
-    {{ text_field("f_high", "Upper edge (−3 dB)", band="edges") }}
-    <p class="field__help field--wide">Units: Hz, kHz, MHz, GHz.</p>
+    {{ select_field("band", labels.band_preset, labels.band_preset_choices, help=labels.band_preset_help) }}
+    {{ segmented("band_spec", "Specify the band by", [("center", "Center and width"), ("edges", "Band edges")], custom_band=true) }}
+    {{ text_field("frequency", "Center frequency", band="center", custom_band=true) }}
+    {{ text_field("bandwidth", "Bandwidth (−3 dB)", help="Must be less than the center frequency.", band="center", custom_band=true) }}
+    {{ text_field("f_low", "Lower edge (−3 dB)", band="edges", custom_band=true) }}
+    {{ text_field("f_high", "Upper edge (−3 dB)", band="edges", custom_band=true) }}
+    <p class="field__help field--wide" data-custom-band>Units: Hz, kHz, MHz, GHz.</p>
     {{ text_field("resonators", "Number of resonators", help="2 to 9; odd (3, 5, 7, 9) for Chebyshev.", inputmode="numeric") }}
     {{ text_field("impedance", "Impedance (Ω)", help="Equal source and load impedance; k and M allowed (e.g. 1k).") }}
   </div>

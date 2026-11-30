@@ -35,6 +35,7 @@ from ..design.inductor_option_inputs import (
     INDUCTOR_DETAIL_HELP,
     INDUCTOR_DETAIL_LABEL,
 )
+from ..shared.band_presets import BAND_OPTION_HELP, BAND_PRESET_LABEL, band_choices
 from ..shared.cli_bandpass_output_validation import CAPACITOR_Q_LABEL, INDUCTOR_Q_LABEL
 from ..shared.eseries import SUB_PF_OPTION_LABEL
 from . import routes_design, routes_export, routes_pages
@@ -100,6 +101,9 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
         "build_inductors": BUILD_INDUCTORS_LABEL,
         "build_inductors_choices": BUILD_INDUCTORS_CHOICES,
         "build_inductors_help": BUILD_INDUCTORS_HELP,
+        "band_preset": BAND_PRESET_LABEL,
+        "band_preset_choices": band_choices(),
+        "band_preset_help": BAND_OPTION_HELP,
     }
     # Which options apply to each Format/E-series/Raw/build/suggestions combination.
     templates.env.globals["option_states"] = OPTION_STATES_JSON

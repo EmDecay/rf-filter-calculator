@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import asyncio
 
-from textual.widgets import Button, Checkbox, Input, RadioButton, RadioSet, Static
+from textual.widgets import Button, Checkbox, Input, RadioButton, RadioSet, Select, Static
 
 from filter_lib.shared.eseries import SUB_PF_OPTION_LABEL
 from filter_lib.wizard.app import FilterWizardApp
@@ -96,6 +96,10 @@ def test_lowpass_keyboard_journey_blocks_even_chebyshev_then_stores_design() -> 
             await pilot.pause()
             assert ripple.is_valid
             await pilot.press("enter")
+            # Then the band preset; Tab keeps "Custom" and moves on to the cutoff.
+            band = screen.query_one("#band", Select)
+            assert band.has_focus and band.value == "custom"
+            await pilot.press("tab")
             # Values are entered directly (Input.Changed still fires); Enter drives
             # each field's Submitted handler along the documented focus chain.
             for field_id, value in (("frequency", "7.1MHz"), ("order", "4"), ("impedance", "75")):
@@ -238,7 +242,10 @@ def test_bandpass_journey_updates_fbw_feedback_and_stores_tank_inductance() -> N
             await pilot.press("down", "down", "space", "enter", "enter")
             assert _pressed(screen, "filter-type") == "bessel"
             assert screen.query_one("#ripple-section").display is False
-            # The band choice comes first, as on the web; Enter accepts center and width.
+            # The band preset comes first, as on the web; Tab keeps "Custom".
+            assert screen.query_one("#band", Select).has_focus
+            await pilot.press("tab")
+            # Then the band choice; Enter accepts center and width.
             assert screen.query_one("#band-spec", RadioSet).has_focus
             assert _radio_labels(screen, "band-spec") == {
                 "center": "Center and width",
@@ -297,5 +304,32 @@ def test_bandpass_journey_updates_fbw_feedback_and_stores_tank_inductance() -> N
             await pilot.press("ctrl+c")
             await pilot.pause()
             assert app.return_code == 0
+
+    asyncio.run(exercise())
+
+
+def test_choosing_a_band_preset_hides_the_cutoff_and_stores_the_preset() -> None:
+    """Keyboard only: open the list, take the first preset, and the form moves on."""
+
+    async def exercise() -> None:
+        app = FilterWizardApp()
+        async with app.run_test(size=(120, 80)) as pilot:
+            await pilot.pause()
+            await pilot.press("enter")  # Low-Pass
+            await pilot.pause()
+            screen = app.screen
+            band = screen.query_one("#band", Select)
+            band.focus()
+            await pilot.pause()
+            await pilot.press("enter", "down", "enter")
+            await pilot.pause()
+            assert band.value == "160m"
+            assert screen.query_one("#cutoff-fields").display is False
+            assert screen.query_one("#order", Input).has_focus
+            screen.query_one("#next-btn", Button).press()
+            await pilot.pause()
+            assert isinstance(app.screen, OutputOptionsScreen)
+            assert app.filter_state.band == "160m"
+            assert app.filter_state.to_design_request().frequency_hz is None
 
     asyncio.run(exercise())

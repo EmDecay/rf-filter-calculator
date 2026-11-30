@@ -128,6 +128,30 @@ def test_band_choice_has_the_web_labels():
     assert web == [("center", "Center and width"), ("edges", "Band edges")]
 
 
+@pytest.mark.parametrize("template", ["design_form.html", "bandpass_fields.html"])
+def test_the_band_preset_choice_is_the_shared_label_choices_and_help(template):
+    """Both interfaces show ``shared/band_presets``' label, "Custom" first, and its help."""
+    from filter_lib.shared import band_presets
+    from filter_lib.wizard.screens import bandpass, ladder
+
+    app = (WEB / "app.py").read_text("utf-8")
+    assert (
+        'select_field("band", labels.band_preset, labels.band_preset_choices, '
+        "help=labels.band_preset_help)"
+    ) in _template(template)
+    for key, name in (
+        ("band_preset", "BAND_PRESET_LABEL"),
+        ("band_preset_choices", "band_choices()"),
+        ("band_preset_help", "BAND_OPTION_HELP"),
+    ):
+        assert re.search(rf'^\s*"{key}": {re.escape(name)},$', app, re.M), key
+    for screen in (ladder, bandpass):
+        assert screen.band_choices is band_presets.band_choices
+        assert screen.BAND_PRESET_LABEL == band_presets.BAND_PRESET_LABEL
+        assert screen.BAND_OPTION_HELP == band_presets.BAND_OPTION_HELP
+        assert screen.CUSTOM_BAND_VALUE == band_presets.band_choices()[0][0]
+
+
 def test_the_sub_pf_switch_has_the_shared_help_on_both_interfaces():
     """The web form shows the one help text the wizard shows (``capacitor_policy_inputs``)."""
     from filter_lib.design import capacitor_policy_inputs
@@ -187,6 +211,8 @@ def test_defaults_are_the_web_form_defaults(category):
     assert state.show_plot is ("plot" in web)
     assert state.build_analysis_enabled is ("sim_build" in web)
     assert state.build_inductors == web["build_inductors"]
+    # "Custom": no band preset.
+    assert state.band is None and web["band"] == "custom"
     count = web["resonators" if category == "bandpass" else "components"]
     assert str(state.order) == count
     # Build fields are pre-filled with the CLI defaults, as on the web (D10).

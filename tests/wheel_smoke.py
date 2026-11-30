@@ -61,6 +61,7 @@ def _probe_installed_package(python: Path, *, cwd: Path, env: dict[str, str]) ->
         from pathlib import Path
 
         import filter_lib
+        from filter_lib.shared.band_presets import band_presets
         from filter_lib.shared.capacitor_grades import GRADES, made_values_pf
         from filter_lib.shared.chip_inductor_data import catalog_parts
         from filter_lib.shared.toroid_core_data import list_cores
@@ -98,6 +99,10 @@ def _probe_installed_package(python: Path, *, cwd: Path, env: dict[str, str]) ->
         assert json.loads(chip_resource.read_text(encoding="utf-8"))["schema_version"] == 2
         assert len(catalog_parts()) == 868
         assert len(catalog_parts("air-coil")) == 115
+
+        band_resource = files("filter_lib.shared").joinpath("band_presets.json")
+        assert json.loads(band_resource.read_text(encoding="utf-8"))["schema_version"] == 1
+        assert len(band_presets()) == 14
 
         trimmer_resource = files("filter_lib.shared").joinpath("trimmer_data.json")
         assert json.loads(trimmer_resource.read_text(encoding="utf-8"))["schema_version"] == 1

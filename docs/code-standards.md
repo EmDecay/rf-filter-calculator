@@ -362,7 +362,14 @@ grade, tolerance and stray, and `SUB_PF_HELP`), `shared/display_helpers.py`
 `bandpass/trimmer_display.py` (`TANK_TRIMMERS_HEADING`, `COUPLING_ADVICE_HEADING`,
 `tank_trimmer_intro`, `series_inductance_text`, `assumptions_text`),
 `design/coupling_advice.py` (`advice_lines_text`, `no_candidate_reason`,
-`no_value_works_reason`, `FIELD_LABEL`, `CLI_FLAG`), `shared/build_analysis.py`
+`no_value_works_reason`, `FIELD_LABEL`, `CLI_FLAG`, `advice_stopped_at_limit`),
+`shared/band_presets.py` (`BAND_PRESET_LABEL`, `BAND_OPTION_HELP`, `band_cli_help`,
+`BANDWIDTH_IS_NOT_BAND_NOTE`, `BAND_EXCLUSIVE_MESSAGE`, `unknown_band_message`, `CUSTOM_BAND`,
+`band_choice_label`, `MASK_MET_TEXT`, `SHAPE_CONFIRMED_TEXT`, `SHAPE_NOT_CONFIRMED_TEXT`,
+`mask_check_text`, `preset_header_lines`, `preset_remedy_lines`),
+`shared/calibration_budget.py` (`calculation_limit_message`), `bandpass/bandpass_design.py`
+(`preset_initialization_message`, `preset_calibration_failure_message`,
+`preset_bandwidth_message`), `shared/build_analysis.py`
 (`STRESS_CASE_LIMITATION`), `shared/build_output_formatting.py` (`PARASITIC_PREDICTION`,
 `qualified_range_line`, `highpass_passband_note`, `inductor_tolerance_text`),
 `shared/inductor_display.py` (`format_worst_case`),

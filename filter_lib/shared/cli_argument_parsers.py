@@ -3,6 +3,7 @@
 from argparse import Action, ArgumentParser, Namespace
 from typing import Any
 
+from .band_presets import BAND_FLAG, band_cli_help
 from .capacitor_grades import CAPACITOR_GRADE_HELP, GRADE_NAMES
 from .cli_aliases import (
     DEFAULT_COMPONENTS,
@@ -91,6 +92,13 @@ class _StoreExplicitValue(Action):
         setattr(namespace, f"_{self.dest}_explicit", True)
 
 
+def add_band_arg(parser: ArgumentParser, filter_category: str) -> None:
+    """Add ``--band``, the band-preset frequency method (``shared/band_presets.py``)."""
+    parser.add_argument(
+        BAND_FLAG, dest="band", metavar="BAND", default=None, help=band_cli_help(filter_category)
+    )
+
+
 def add_filter_type_args(parser: ArgumentParser, filter_category: str = "lowpass") -> None:
     """Add response type, topology, and cutoff-frequency arguments."""
     parser.add_argument(
@@ -127,6 +135,8 @@ def add_filter_type_args(parser: ArgumentParser, filter_category: str = "lowpass
         metavar="FREQ",
         help=f"Cutoff frequency, as a flag instead of the positional argument; {FREQ_SUFFIX_HELP}",
     )
+    if filter_category in ("lowpass", "highpass"):
+        add_band_arg(parser, filter_category)
     if filter_category in ("lowpass", "highpass"):
         parser.add_argument(
             "-T",

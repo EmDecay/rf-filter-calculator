@@ -3,8 +3,10 @@
 import math
 from typing import Any
 
+from ..shared.cancellation import CancellationCheck, raise_if_cancelled
 from ..shared.netlist_builders import build_bandpass_top_c_netlist
 from ..shared.netlist_simulation import find_3db_edges, solve_s21
+from ..shared.nodal_solver import solve_transducer_power_gain
 from ..shared.numeric import require_positive_finite
 from ..shared.plot_threshold_analysis import find_threshold_regions
 from ..shared.transfer_functions import MAX_FREQUENCY_POINTS, magnitude_to_db
@@ -23,6 +25,37 @@ def _deviation_grid(f0: float, bw: float, points: int, span: float = 4.0) -> lis
     require_positive_finite(span, "span")
     step = 2.0 * span / (points - 1)
     return [frequency_from_deviation(-span + index * step, f0, bw) for index in range(points)]
+
+
+class NetlistGain:
+    """The exact circuit's gain in dB at one frequency or over a sweep (0 dB: full power).
+
+    Built once per candidate; ``should_cancel`` is polled before every solve, so a crossing
+    or minimum refinement that calls it many times stops promptly.
+    """
+
+    def __init__(self, result: dict[str, Any], should_cancel: CancellationCheck | None = None):
+        self._netlist = build_bandpass_top_c_netlist(result)
+        self._z0 = result["z0"]
+        self._should_cancel = should_cancel
+
+    def sweep(self, freqs: list[float]) -> list[float]:
+        raise_if_cancelled(self._should_cancel)
+        n_nodes, branches, in_node, out_node = self._netlist
+        gains = solve_transducer_power_gain(
+            n_nodes, branches, self._z0, self._z0, in_node, out_node, list(freqs)
+        )
+        return [magnitude_to_db(math.sqrt(gain)) for gain in gains]
+
+    def __call__(self, frequency: float) -> float:
+        return self.sweep([frequency])[0]
+
+
+def netlist_gain_db(
+    result: dict[str, Any], should_cancel: CancellationCheck | None = None
+) -> NetlistGain:
+    """The gain of ``result``'s exact Top-C circuit in dB, as a function of frequency."""
+    return NetlistGain(result, should_cancel)
 
 
 def require_resolvable_bandwidth(f0: float, bw: float) -> None:

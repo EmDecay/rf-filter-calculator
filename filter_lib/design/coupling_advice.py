@@ -14,7 +14,9 @@ trial is the rerun a user makes: the value is written as the text the advice pri
 (``21nH``), read back with the CLI's parser, and recalculated through ``synthesize`` and
 ``resolve_parts`` with every other setting of the request (no advice, so no recursion).
 A trial works when every coupling capacitor gets a part of 1 pF or more and a qualifying
-suggestion supplies the value; the advice keeps that rerun's parts.
+suggestion supplies the value; the advice keeps that rerun's parts. The trials spend the
+design's calibration budget (``shared/calibration_budget.py``): when it runs out the search
+stops there and the advice says so.
 """
 
 from __future__ import annotations
@@ -24,6 +26,12 @@ from bisect import bisect_right
 from dataclasses import dataclass, field, replace
 
 from ..bandpass.coupling_math import TankTooLowError
+from ..shared.band_presets import NOT_CHECKED
+from ..shared.calibration_budget import (
+    CALIBRATION_CEILING,
+    CalibrationBudget,
+    CalibrationLimitReached,
+)
 from ..shared.cancellation import CancellationCheck, raise_if_cancelled
 from ..shared.chip_inductor_data import catalog_parts
 from ..shared.circuit_display_names import display_component_name, format_name_list
@@ -50,6 +58,17 @@ CLI_FLAG = RESONATOR_INDUCTANCE_FLAGS[-1]
 IMPEDANCE_CLI_FLAGS = RESONATOR_IMPEDANCE_FLAGS
 FIELD_LABEL = "Resonator inductance"
 IMPEDANCE_FIELD_LABEL = "Resonator impedance"
+
+
+def advice_stopped_at_limit(ceiling: int = CALIBRATION_CEILING) -> str:
+    """The advice's line when the design's calibration budget ended its search."""
+    return (
+        f"The search stopped at the calculation limit ({ceiling} calibrations per design), "
+        "so it did not try every value it would have."
+    )
+
+
+ADVICE_STOPPED_AT_LIMIT = advice_stopped_at_limit()
 
 
 @dataclass(frozen=True)
@@ -100,6 +119,9 @@ class CouplingAdvice:
     couplers: dict[str, ESeriesMatch] = field(default_factory=dict)
     response_validation_status: str | None = None
     reason_none: str | None = None
+    # The design's calibration budget ran out before the search finished, at this ceiling.
+    stopped_at_limit: bool = False
+    calibration_ceiling: int = CALIBRATION_CEILING
 
     @property
     def advised(self) -> bool:
@@ -188,13 +210,16 @@ def _supplier(parts: ResolvedParts, value_h: float) -> InductorSuggestion | None
 class _Search:
     request: DesignRequest
     should_cancel: CancellationCheck | None
+    budget: CalibrationBudget | None = None
     trials: list[AdviceTrial] = field(default_factory=list)
+    stopped_at_limit: bool = False
     # Each working value's trial and rerun, by its index in the candidate list.
     reruns: dict[int, tuple[AdviceTrial, dict, ResolvedParts, InductorSuggestion]] = field(
         default_factory=dict
     )
 
-    def run(self, index: int, value_h: float) -> AdviceTrial:
+    def run(self, index: int, value_h: float) -> AdviceTrial | None:
+        """Recalculate one value; ``None`` when the calibration budget ran out first."""
         from .design_service import synthesize
         from .part_resolution import resolve_parts
 
@@ -211,13 +236,23 @@ class _Search:
             inductor_suggestions=DEFAULT_INDUCTOR_DETAIL if detail == "none" else detail,
         )
         try:
-            result = synthesize(trial_request, self.should_cancel)
+            result = synthesize(trial_request, self.should_cancel, budget=self.budget)
             parts = resolve_parts(trial_request, result, self.should_cancel)
+        except CalibrationLimitReached:
+            self.stopped_at_limit = True
+            return None
         except TankTooLowError as error:
             trial = AdviceTrial(read, setting, False, False, str(error), error.minimum_inductance_h)
         except ValueError as error:
             trial = AdviceTrial(read, setting, False, False, str(error))
         else:
+            preset = result.get("band_preset") or {}
+            if preset.get("containment", {}).get("status") == NOT_CHECKED:
+                # The budget ran out inside this rerun's band-preset remedies, so its design
+                # is not the one a standalone rerun gives: it is discarded, and the search
+                # stops with what the completed reruns found.
+                self.stopped_at_limit = True
+                return None
             couplers_ok = not short_couplers(parts)
             supplier = _supplier(parts, read)
             trial = AdviceTrial(read, setting, couplers_ok, supplier is not None)
@@ -236,20 +271,27 @@ def _walk(search: _Search, values: list[float], start: int) -> int | None:
     names, and through values whose couplers still get parts, keeping the largest that
     works. When ``start`` recalculated with couplers too small it first tries the value
     above, since near 1 pF the chosen parts need not follow the value (a pair below 1 pF can
-    give way to a 1 pF part as the value rises), and only then goes down.
+    give way to a 1 pF part as the value rises), and only then goes down. The walk ends
+    where the design's calibration budget runs out.
     """
     first = search.run(start, values[start])
+    if first is None:
+        return None
     if first.reason is not None:
         return _walk_up(search, values, _above(values, start, first), None)
     if first.couplers_ok:
         return _walk_up(search, values, start + 1, start if first.works else None)
     if start + 1 < len(values) and _has_budget(search):
         above = search.run(start + 1, values[start + 1])
+        if above is None:
+            return None
         if above.couplers_ok:
             return _walk_up(search, values, start + 2, start + 1 if above.works else None)
     index = start - 1
     while index >= 0 and _has_budget(search):
         trial = search.run(index, values[index])
+        if trial is None:
+            return None
         if trial.works:
             return index
         if trial.reason is not None:
@@ -263,6 +305,8 @@ def _walk_up(search: _Search, values: list[float], index: int, best: int | None)
     couplers get parts, until one's couplers are too small; the largest that works."""
     while index < len(values) and _has_budget(search):
         trial = search.run(index, values[index])
+        if trial is None:
+            break
         if trial.reason is not None:
             index = _above(values, index, trial)
             continue
@@ -283,7 +327,7 @@ def _above(values: list[float], index: int, failed: AdviceTrial) -> int:
 
 
 def _has_budget(search: _Search) -> bool:
-    return len(search.trials) < MAX_COUPLING_ADVICE_TRIALS
+    return not search.stopped_at_limit and len(search.trials) < MAX_COUPLING_ADVICE_TRIALS
 
 
 def advise_coupling(
@@ -291,12 +335,16 @@ def advise_coupling(
     result: dict,
     parts: ResolvedParts,
     should_cancel: CancellationCheck | None = None,
+    *,
+    budget: CalibrationBudget | None = None,
 ) -> CouplingAdvice | None:
     """The coupling advice for a band-pass design, or ``None`` when it does not apply.
 
     It applies to a band-pass design with standard capacitor values in which some
     coupling capacitor has no part of 1 pF or more. ``should_cancel`` is polled before
-    each recalculated design (and by it).
+    each recalculated design (and by it). ``budget`` is the design's calibration budget,
+    which every recalculation spends; without one the trials are limited only by
+    ``MAX_COUPLING_ADVICE_TRIALS``.
     """
     if request.category != "bandpass" or parts.eseries is None:
         return None
@@ -318,9 +366,12 @@ def advise_coupling(
     if not values:
         return CouplingAdvice(trials=(), reason_none=no_candidate_reason(original), **common)
     start = max(bisect_right(values, estimate) - 1, 0)
-    search = _Search(request, should_cancel)
+    search = _Search(request, should_cancel, budget)
     best = _walk(search, values, start)
     trials = tuple(search.trials)
+    common["stopped_at_limit"] = search.stopped_at_limit
+    if budget is not None:
+        common["calibration_ceiling"] = budget.ceiling
     if best is None:
         return CouplingAdvice(trials=trials, reason_none=no_value_works_reason(trials), **common)
     chosen, rerun_result, rerun_parts, supplier = search.reruns[best]
@@ -345,6 +396,12 @@ def no_candidate_reason(inductance_h: float) -> str:
 
 def no_value_works_reason(trials: tuple[AdviceTrial, ...]) -> str:
     """None of the tried values works within the search budget."""
+    if not trials:
+        # Only the calculation limit leaves no trial: the first rerun did not complete.
+        return (
+            "The calculation limit was reached before any recalculated design completed, so "
+            "no tank inductance is advised."
+        )
     tried = ", ".join(format_inductance(trial.inductance_h) for trial in trials)
     return (
         f"None of the {len(trials)} tank inductances tried ({tried}) gives every coupling "
@@ -362,8 +419,11 @@ def advice_lines_text(advice: CouplingAdvice) -> list[str]:
         f"{format_inductance(advice.original_inductance_h)} tanks. A lower tank inductance "
         "raises every coupling capacitor."
     )
+    stopped = (
+        [advice_stopped_at_limit(advice.calibration_ceiling)] if advice.stopped_at_limit else []
+    )
     if not advice.advised:
-        return [opening, advice.reason_none or ""]
+        return [opening, advice.reason_none or "", *stopped]
     clear = f' and clear "{IMPEDANCE_FIELD_LABEL}"' if advice.clears_impedance else ""
     groups: dict[str, list[str]] = {}
     for name, match in advice.couplers.items():
@@ -389,4 +449,5 @@ def advice_lines_text(advice: CouplingAdvice) -> list[str]:
         f"capacitor gets a part of {_floor_text(advice.floor_f)} or more ({values}), "
         f"and {supplier} supplies the inductance.{status} Every capacitor of the design "
         "changes; use the rerun's own output.",
+        *stopped,
     ]

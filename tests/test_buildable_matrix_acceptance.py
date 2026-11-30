@@ -21,7 +21,11 @@ import pytest
 from filter_lib.shared.srf_screen import DESIGN_ALLOWANCE_PCT, DRIFT_ALLOWANCE_PCT
 from tests.cli_parity_helpers import cli_stdout
 
-IMPLEMENTED_THROUGH_PHASE = 3
+# A band-pass preset's values come from a calibration, so a value is compared with the
+# oracle's within this relative tolerance (both calibrations converge far tighter).
+CALIBRATED_REL = 1e-6
+
+IMPLEMENTED_THROUGH_PHASE = 4
 LAST_PHASE = 11
 FIXTURE = Path(__file__).parent / "fixtures" / "buildable_matrix_expectations.json"
 INDUCTOR_KINDS = ("toroid", "air-coil", "chip")
@@ -295,17 +299,40 @@ def _part_level(argv: list[str]) -> list[str]:
     return [arg for arg in argv if arg != "--sim-build"]
 
 
+_JSON_RUNS: dict[tuple[str, ...], dict] = {}
+
+
+def _part_level_json(monkeypatch, capsys, argv: list[str]) -> dict:
+    """The cell's part-level design JSON, run once per command for every field's checker."""
+    key = tuple(_part_level(argv))
+    if key not in _JSON_RUNS:
+        _JSON_RUNS[key] = json.loads(cli_stdout(monkeypatch, capsys, *key, "--format", "json"))
+    return _JSON_RUNS[key]
+
+
+def _calibrated(argv: list[str]) -> bool:
+    """Whether the cell's values come from a band-pass preset's calibration."""
+    return argv[0] == "bp" and "--band" in argv
+
+
+def _value_close(got: float, want: float, argv: list[str]) -> bool:
+    """Within the fixture's six decimals; a calibrated value also within ``CALIBRATED_REL``."""
+    if _calibrated(argv):
+        return got == pytest.approx(want, rel=CALIBRATED_REL, abs=1e-6)
+    return got == pytest.approx(want, abs=1e-6)
+
+
 def _check_inductors(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
     """Each inductor's value, its shown pick, and each kind's first part or the limits it failed.
 
     Like the capacitors, the inductors are resolved from the design alone, so the check runs
     the cell without its build.
     """
-    data = json.loads(cli_stdout(monkeypatch, capsys, *_part_level(argv), "--format", "json"))
+    data = _part_level_json(monkeypatch, capsys, argv)
     inductors = {item["name"]: item for item in data["components"]["inductors"]}
     assert set(inductors) == set(expected)
     for name, want in expected.items():
-        assert inductors[name]["value_henries"] * 1e9 == pytest.approx(want["target_nh"], abs=1e-6)
+        assert _value_close(inductors[name]["value_henries"] * 1e9, want["target_nh"], argv), name
         record = inductors[name]["inductor_suggestions"]
         kinds = {kind["kind"]: kind for kind in record["kinds"]}
         for kind in INDUCTOR_KINDS:
@@ -335,7 +362,7 @@ def _check_capacitors(monkeypatch, capsys, argv: list[str], expected: dict) -> N
     ``every_capacitor`` lists every capacitor of the design; ``couplers_and_ends`` only those.
     A band-pass tank also names the neighbours its need holds at their calculated values.
     """
-    data = json.loads(cli_stdout(monkeypatch, capsys, *_part_level(argv), "--format", "json"))
+    data = _part_level_json(monkeypatch, capsys, argv)
     rows = {
         row["name"]: row
         for group in data["components"].values()
@@ -351,7 +378,7 @@ def _check_capacitors(monkeypatch, capsys, argv: list[str], expected: dict) -> N
         row = rows[name]
         match = row["standard_match"]
         if "target_pf" in want:
-            assert row["value_farads"] * 1e12 == pytest.approx(want["target_pf"], abs=1e-6), name
+            assert _value_close(row["value_farads"] * 1e12, want["target_pf"], argv), name
         if "part" in want:
             assert want["part"] is None
             assert match["selected"] is None, name
@@ -374,7 +401,32 @@ def _check_capacitors(monkeypatch, capsys, argv: list[str], expected: dict) -> N
             assert held == want["tank_need_held_fixed"], name
 
 
-CHECKERS = {"inductors": _check_inductors, "capacitors": _check_capacitors}
+def _check_design(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
+    """A band preset's mask and limit, its cutoff (ladders) or its calibrated design and
+    remedy (band-pass), and its mask check, from the design JSON's ``band_preset``."""
+    preset = _part_level_json(monkeypatch, capsys, argv)["band_preset"]
+    assert preset["mask_hz"] == pytest.approx(expected["mask_hz"], rel=1e-12)
+    assert preset["passband_limit_db"] == expected["passband_limit_db"]
+    assert preset["containment"]["status"] == expected["containment"]
+    if "cutoff_hz" in expected:
+        assert preset["cutoff_hz"] == pytest.approx(expected["cutoff_hz"], rel=1e-12)
+        return
+    assert preset["remedy"]["kind"] == expected["remedy"]
+    assert preset["remedy"]["step"] == expected["remedy_step"]
+    assert preset["calibrations"] == expected["calibrations"]
+    if expected["internal_ripple_db"] is None:
+        assert preset["internal_ripple_db"] is None
+    else:
+        assert preset["internal_ripple_db"] == pytest.approx(expected["internal_ripple_db"])
+    assert preset["half_power_hz"] == pytest.approx(expected["half_power_hz"], rel=CALIBRATED_REL)
+    assert preset["containment"]["min_gain_db"] == pytest.approx(expected["min_gain_db"], abs=2e-4)
+
+
+CHECKERS = {
+    "inductors": _check_inductors,
+    "capacitors": _check_capacitors,
+    "design": _check_design,
+}
 
 
 @pytest.mark.parametrize(("cell_id", "field"), _due())
@@ -408,8 +460,23 @@ def _sub_pf_series_capacitors(item: dict) -> None:
         assert want["part"] is None and want["target_pf"] < 1
 
 
+def _mask_met(item: dict) -> None:
+    """Every named band-pass preset cell meets its mask (its design field)."""
+    names = item["cell"] if isinstance(item["cell"], list) else [item["cell"]]
+    for name in names:
+        cell = next(cell for cell in _cells() if cell["id"] == name)
+        field = cell["expected"]["design"]
+        assert field["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
+        assert field["value"]["containment"] == "mask_met", name
+
+
 # Named outcomes that hold through a cell's own fields; the rest get checkers in their phases.
-NAMED_CHECKERS = {"F2": _every_inductor_has_a_part, "F3": _sub_pf_series_capacitors}
+NAMED_CHECKERS = {
+    "F2": _every_inductor_has_a_part,
+    "F3": _sub_pf_series_capacitors,
+    "S5": _mask_met,
+    "S6": _mask_met,
+}
 
 
 @pytest.mark.parametrize(

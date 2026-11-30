@@ -190,17 +190,20 @@ class DesignInputsMixin:
 
         bandpass = self.category == "bandpass"
         resonator_q = bandpass and LOSS_Q in options
+        # A band preset gives every frequency itself (CLI --band without -f/-b/--fl/--fh).
+        custom = self.band is None
         return DesignRequest(
             category=self.category,
             filter_type=self.filter_type,
             topology=self.topology,
-            frequency_hz=self.frequency_hz,
+            frequency_hz=self.frequency_hz if custom else None,
             impedance=self.impedance,
             order=self.order,
             ripple_db=self.ripple_db,
-            bandwidth_hz=self.bandwidth_hz if bandpass else None,
-            requested_f_low_hz=self.requested_f_low_hz if bandpass else None,
-            requested_f_high_hz=self.requested_f_high_hz if bandpass else None,
+            bandwidth_hz=self.bandwidth_hz if bandpass and custom else None,
+            requested_f_low_hz=self.requested_f_low_hz if bandpass and custom else None,
+            requested_f_high_hz=self.requested_f_high_hz if bandpass and custom else None,
+            band=self.band,
             qu=self.qu if resonator_q else None,
             ql=self.ql if resonator_q else None,
             qc=self.qc if resonator_q else None,

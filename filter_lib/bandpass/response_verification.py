@@ -3,10 +3,12 @@
 import math
 from typing import Any
 
+from ..shared.cancellation import CancellationCheck
 from ..shared.cli_aliases import DEFAULT_RIPPLE_DB
 from ..shared.netlist_builders import build_bandpass_top_c_netlist
 from ..shared.netlist_simulation import solve_s21
 from ..shared.numeric import positive_geometric_mean
+from ..shared.response_refinement import outward_crossings
 from ..shared.transfer_functions import magnitude_to_db
 from .design_constants import (
     BANDPASS_EDGE_CALIBRATION_FBW_MAX,
@@ -21,7 +23,7 @@ from .ideal_response import (
     frequency_from_deviation,
     magnitude_db,
 )
-from .passband_measurement import measure_netlist_passband
+from .passband_measurement import measure_netlist_passband, netlist_gain_db
 
 
 def _sample_prototype_errors(
@@ -74,18 +76,55 @@ def _sample_prototype_errors(
     return passband_errors, ripple_samples, stopband_samples
 
 
+def _level_crossing_errors(
+    result: dict[str, Any],
+    measurement: dict[str, Any],
+    targets_hz: tuple[float, float],
+    level_db: float,
+    should_cancel: CancellationCheck | None = None,
+) -> tuple[float, float, tuple[float, float] | None]:
+    """Where the verification sweep crosses ``level_db`` on each skirt, against the targets."""
+    try:
+        low, high = outward_crossings(
+            netlist_gain_db(result, should_cancel),
+            measurement["freqs"],
+            level_db,
+            values=measurement["response_db"],
+        )
+    except ValueError:
+        return math.inf, math.inf, None
+    return low / targets_hz[0] - 1.0, high / targets_hz[1] - 1.0, (low, high)
+
+
 def validate_netlist_shape(
     result: dict[str, Any],
     target_f0: float,
     target_bw: float,
     *,
     points: int = 2001,
+    level_crossings: tuple[tuple[float, float], float] | None = None,
+    should_cancel: CancellationCheck | None = None,
 ) -> dict[str, Any]:
-    """Verify calibrated edges and ideal-prototype shape independently."""
+    """Verify calibrated edges and ideal-prototype shape independently.
+
+    ``level_crossings`` is a band preset's ``(targets_hz, level_db)``: its edge gate checks
+    that the two outward crossings of the passband limit, measured again on this sweep, land
+    on the calibration targets (plan decision PD12) instead of checking the -3 dB edges. The
+    outer-edge, single-passband and shape gates are the same for every design; the shape is
+    compared with the ideal response at ``target_f0`` and ``target_bw`` and the requested
+    ripple (``result["ripple_db"]``). ``should_cancel`` is polled by the band preset's
+    crossing refinement.
+    """
     measurement = measure_netlist_passband(result, target_f0, target_bw, points=points)
     f_low_target, f_high_target = result["f_low"], result["f_high"]
-    lower_error = measurement["f_low"] / f_low_target - 1.0
-    upper_error = measurement["f_high"] / f_high_target - 1.0
+    if level_crossings is None:
+        lower_error = measurement["f_low"] / f_low_target - 1.0
+        upper_error = measurement["f_high"] / f_high_target - 1.0
+        measured_crossings = None
+    else:
+        lower_error, upper_error, measured_crossings = _level_crossing_errors(
+            result, measurement, *level_crossings, should_cancel
+        )
     outer_lower_error = (
         measurement["outer_f_low"] / f_low_target - 1.0
         if measurement["outer_f_low"] is not None
@@ -158,4 +197,11 @@ def validate_netlist_shape(
     }
     if result["filter_type"] == "chebyshev":
         validation["measured_ripple_db"] = measured_passband_variation
+    if level_crossings is not None:
+        targets_hz, level_db = level_crossings
+        validation["level_db"] = level_db
+        validation["level_crossing_targets_hz"] = list(targets_hz)
+        validation["measured_level_crossings_hz"] = (
+            None if measured_crossings is None else list(measured_crossings)
+        )
     return validation

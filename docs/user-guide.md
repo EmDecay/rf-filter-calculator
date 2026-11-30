@@ -45,6 +45,7 @@ uv run filter-calc lp <FILTER_TYPE> -T pi|t -f <FREQUENCY> [options]
 | `--type` | - | Response type, as a flag instead of the positional argument |
 | `-T, --topology` | - | Topology: `pi` (shunt first) or `t` (series first), as a flag instead of the positional argument |
 | `-f, --frequency, --freq` | - | Cutoff frequency, as a flag instead of the positional argument |
+| `--band` | - | U.S. amateur band preset instead of a frequency; see [Band Presets](#band-presets) |
 | `-n, --components` | 3 | Order: the number of inductors and capacitors, 2-9; Chebyshev needs an odd order. Anything else, including a non-whole number, is refused with `Order must be from 2 to 9` (exit status 1) |
 | `-z, --impedance` | 50 | Source and load impedance in ohms; k and M suffixes allowed (`m` also means mega) |
 | `-r, --ripple` | 0.5 | Chebyshev ripple in dB, `0 < r <= 3.0` (ignored by other types) |
@@ -185,8 +186,9 @@ uv run filter-calc bp <FILTER_TYPE> <COUPLING> [options]
 
 ### Frequency Specification
 
-Give either the center and bandwidth (`-f <center> -b <bandwidth>`) or the lower and upper
-−3 dB edges (`--fl <lower_edge> --fh <upper_edge>`), not both. With edges, the design center is
+Give either the center and bandwidth (`-f <center> -b <bandwidth>`), the lower and upper
+−3 dB edges (`--fl <lower_edge> --fh <upper_edge>`), or a band preset (`--band <name>`, see
+[Band Presets](#band-presets)), only one of them. With edges, the design center is
 the geometric mean `f₀ = √(f_low × f_high)`; JSON `requested_parameters` and the build `target`
 keep the parsed edges exactly, and the reported edges agree with them to floating-point precision.
 
@@ -205,6 +207,7 @@ lowpass. Band-pass adds:
 | `-f, --frequency, --freq` | - | Center frequency |
 | `-b, --bandwidth` | - | Bandwidth between the −3 dB edges, for every response type including Chebyshev |
 | `--fl`, `--fh` | - | Lower and upper −3 dB edges, together, instead of `-f` and `-b` |
+| `--band` | - | U.S. amateur band preset instead of the other frequency options; see [Band Presets](#band-presets) |
 | `-n, --resonators` | 3 | Number of resonators, 2-9; Chebyshev needs an odd number. Anything else is refused with `Number of resonators must be from 2 to 9` |
 | `-z, --impedance` | 50 | Source and load impedance in ohms |
 | `-r, --ripple` | 0.5 | Chebyshev ripple in dB, `0 < r <= 3.0` |
@@ -367,6 +370,94 @@ between tanks or the external Q, so the tuned response is not the design's respo
 uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --tank-inductance 21nH --sim-build
 ```
 
+## Band Presets
+
+`--band <name>` (lowpass, highpass and bandpass) designs for a U.S. amateur band (FCC Part 97)
+instead of frequencies you enter:
+
+```bash
+uv run filter-calc lp ch pi --band 2m -n 5 -r 0.1
+uv run filter-calc hp bw t --band 40m
+uv run filter-calc bp ch top --band 80m -n 3 -r 0.1
+```
+
+A preset sets the **mask**, the band plus 10% of its width on each side, and the **passband
+limit**: the ripple for Chebyshev, 0.5 dB for Butterworth and Bessel. The design keeps the mask
+**inside the passband**: no frequency of the mask loses more than the passband limit (with a
+0.001 dB allowance) in the calculated design, with exact lossless values between equal source
+and load. Chosen parts, losses and tolerances are not part of that check; `--sim-build`
+simulates them.
+The edges come from 47 CFR 97.301 and, for 60 m, 97.303(h)
+([Band Edges](component-data-sources-band-edges.md#band-edges) gives each rule and source):
+
+| Preset | Band | Mask |
+|---|---|---|
+| `160m` | 1.8–2.0 MHz | 1.78–2.02 MHz |
+| `80m` | 3.5–4.0 MHz (the 80 m and 75 m rows combined) | 3.45–4.05 MHz |
+| `60m` | 5330.5–5406.4 kHz | 5322.91–5413.99 kHz |
+| `40m` | 7.0–7.3 MHz | 6.97–7.33 MHz |
+| `30m` | 10.1–10.15 MHz | 10.095–10.155 MHz |
+| `20m` | 14.0–14.35 MHz | 13.965–14.385 MHz |
+| `17m` | 18.068–18.168 MHz | 18.058–18.178 MHz |
+| `15m` | 21.0–21.45 MHz | 20.955–21.495 MHz |
+| `12m` | 24.89–24.99 MHz | 24.88–25.00 MHz |
+| `10m` | 28.0–29.7 MHz | 27.83–29.87 MHz |
+| `6m` | 50–54 MHz | 49.6–54.4 MHz |
+| `2m` | 144–148 MHz | 143.6–148.4 MHz |
+| `1.25m` | 222–225 MHz | 221.7–225.3 MHz |
+| `70cm` | 420–450 MHz | 417–453 MHz |
+
+`60m` is the FCC's 60 m band. Transmitting is allowed only in its 5351.5–5366.5 kHz segment and
+on four channels, which the header's **Allocation** line lists; the filter passes the whole band.
+
+**Low-pass and high-pass.** The preset sets the cutoff. Chebyshev puts its ripple edge on the mask
+edge; Butterworth and Bessel put the −3 dB cutoff beyond it, where the mask edge loses exactly
+the passband limit (`lp bw pi --band 70cm -n 5`: cutoff 559.056 MHz). The `-n` range and
+Chebyshev's odd orders still apply. The header names the band, mask and passband limit and adds
+a **Mask Check** line.
+
+**Band-pass.** The crossings of the passband limit are calibrated onto the mask edges, and then
+the whole mask is checked, since a Chebyshev ripple trough can dip below the limit inside it.
+When the mask is missed, two bounded remedies run in order, and the first trial that meets the
+mask is the design:
+
+1. **Edge headroom**: the target span is widened about the mask's center, 5% at a time, up to
+   40% (header line `Edge Headroom`).
+2. **Internal ripple**, Chebyshev only: the design uses a smaller ripple than requested, 2.5% of
+   it at a time, down to 75% (header line `Internal Ripple`; `bp ch top --band 2m -n 3 -r 0.1`
+   is designed at 0.095 dB).
+
+The header then gives two separate results in place of the Response Check line:
+
+- **Mask Check**: `Mask met`; `Mask missed (by X dB at F)` when the remedies run out (the
+  closest trial is kept); or `Not checked: the calculation limit (40 calibrations per design)
+  was reached first`.
+- **Shape Check**: `Shape confirmed` or `Shape not confirmed; see warnings below`, from the
+  [response check](#bandpass-command) with its usual limits. With 3 resonators `80m` and
+  `160m` are wider than the 10% fractional bandwidth that check was tested to, so they show
+  `Mask met` with `Shape not confirmed`. The outcome depends on the design: the same bands
+  with 9 resonators at 0.1 dB report `Mask missed`.
+
+The −3 dB edges, center and bandwidth printed for a preset are the calculated design's
+half-power points. A starting estimate that the input checks refuse gets a plain message: `80m`
+at 0.000001 dB ripple with 3 resonators estimates a −3 dB bandwidth of 129.66% of the center, so
+the message suggests a larger ripple or more resonators. A band-pass design runs at most 40
+calibrations, shared by the remedies and the [coupling advice](#coupling-advice) reruns (each
+rerun of a preset runs its remedies again); when the advice reaches that limit it says `The
+search stopped at the calculation limit`.
+
+**One frequency method.** A preset is refused beside the ladder `FREQUENCY` argument,
+`-f/--frequency/--freq`, `-b/--bandwidth`, `--fl` or `--fh` (`Give either a band preset or
+frequencies, not both: the preset sets the frequencies itself`), and with `--explain`. `--band`
+no longer abbreviates `--bandwidth`: `-f 144MHz --band 5MHz` used to mean `--bandwidth 5MHz` and
+is now refused; write `-b` or `--bandwidth`.
+
+JSON adds a `band_preset` object (the preset, its source, the mask check and, for band-pass, the
+remedy used); band-pass `requested_parameters.frequency_specification` is `band_preset`. CSV and
+SPICE gain no fields. In the wizard and web UI, **Band preset** lists **Custom** first (the
+default: enter the frequencies), then each preset as `2m (144 MHz to 148 MHz)`; choosing one
+hides the frequency fields.
+
 ## Interactive Wizard (Textual TUI)
 
 Running `uv run filter-calc` with no arguments starts the wizard for guided filter design.
@@ -397,6 +488,8 @@ Under *Choose a filter*, pick **Low-Pass**, **High-Pass**, or **Band-Pass** and 
   resonator inductance, not both; and **Resonator Qu**, or **Resonator inductor Q** and
   **Resonator capacitor Q** (`--qu`, `--ql`, `--qc`). These are disabled, with the reason,
   when the format chosen on the next screen cannot show them (Values only and CSV).
+- **Band preset** (`--band`) opens *Frequency and size* and *Passband*: Custom (default) or a
+  [band preset](#band-presets), which hides the frequency fields.
 
 #### 3. Output options
 
@@ -511,6 +604,7 @@ Field names mirror the CLI flags, so a design can move between the two.
 | Response (`filter_type`) | positional type or `--type` | Aliases such as `bw`, `ch`, `bs` are accepted |
 | Topology (`topology`) | positional or `-T` | Lowpass and highpass |
 | Coupling (`coupling`) | positional `top` | Bandpass; top coupling is the only coupling |
+| Band preset (`band`: `custom` or a preset name) | `--band` | Custom (default) reads the frequency fields; a preset reads none of them, also for `POST /api/design/<category>` |
 | Cutoff / Center frequency (`frequency`) | positional or `-f` | Same unit suffixes as the CLI |
 | Bandwidth (−3 dB) (`bandwidth`) | `-b` | Bandpass, when the band is given by center and width |
 | Lower / Upper edge (−3 dB) (`f_low`, `f_high`) | `--fl`, `--fh` | Bandpass, when `band_spec` is `edges` |

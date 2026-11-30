@@ -14,6 +14,11 @@ from ..design import (
 )
 from ..design.design_request import check_q_safety
 from ..design.render_options import shows_design_warnings
+from ..shared.band_presets import (
+    BAND_EXCLUSIVE_MESSAGE,
+    BANDWIDTH_IS_NOT_BAND_NOTE,
+    require_band,
+)
 from ..shared.cli_aliases import (
     DEFAULT_IMPEDANCE,
     DEFAULT_Q_SAFETY,
@@ -32,6 +37,7 @@ from ..shared.cli_argument_parsers import (
     RESONATOR_IMPEDANCE_FLAGS,
     RESONATOR_INDUCTANCE_FLAGS,
     TYPE_FLAG_HELP,
+    add_band_arg,
     count_help,
     count_type,
     require_count,
@@ -107,7 +113,7 @@ def setup_parser(parser: ArgumentParser) -> None:
         "-b",
         "--bandwidth",
         help="Bandwidth between the -3 dB edges, for every response type including "
-        "Chebyshev; same suffixes as -f",
+        f"Chebyshev; same suffixes as -f ({BANDWIDTH_IS_NOT_BAND_NOTE})",
     )
 
     # Frequency method 2: low/high cutoff
@@ -123,6 +129,9 @@ def setup_parser(parser: ArgumentParser) -> None:
         metavar="FREQ",
         help=f"Upper -3 dB edge; use with --fl instead of -f and -b; {FREQ_SUFFIX_HELP}",
     )
+
+    # Frequency method 3: a band preset
+    add_band_arg(parser, "bandpass")
 
     parser.add_argument("-z", "--impedance", default=DEFAULT_IMPEDANCE, help=IMPEDANCE_HELP)
     parser.add_argument(
@@ -239,6 +248,9 @@ def run(args: Namespace) -> None:
     ripple_db = resolve_ripple_arg(args, filter_type)
 
     f0, bw, requested_f_low, requested_f_high = _validate_frequencies(args)
+    band = getattr(args, "band", None)
+    if band is not None:
+        require_band(band)
     z0 = parse_impedance(args.impedance)
     n_resonators = require_count(args.resonators, RESONATOR_COUNT_MESSAGE)
 
@@ -279,6 +291,7 @@ def run(args: Namespace) -> None:
         qc=qc,
         resonator_impedance=resonator_impedance,
         resonator_inductance=resonator_inductance,
+        band=band,
         **part_policy_args(args),
     )
     if request.run_build_analysis:
@@ -310,10 +323,13 @@ def _table_shows_design_warnings(args: Namespace) -> bool:
     return shows_design_warnings(output_format) and not args.plot_data
 
 
-def _validate_frequencies(args: Namespace) -> tuple[float, float, float | None, float | None]:
+def _validate_frequencies(
+    args: Namespace,
+) -> tuple[float | None, float | None, float | None, float | None]:
     """Validate inputs and return derived f0/BW plus parsed requested edges.
 
-    Returns f0 (geometric center) and bw (passband width). f0 = sqrt(fl*fh)
+    Returns f0 (geometric center) and bw (passband width), or all ``None`` for a band
+    preset, which derives its own frequencies. f0 = sqrt(fl*fh)
     rather than the arithmetic mean because the bandpass transfer function is
     geometrically symmetric about f0. Recomputed realized edges agree with the
     user's ``--fl``/``--fh`` values to floating-point precision; the parsed
@@ -326,10 +342,18 @@ def _validate_frequencies(args: Namespace) -> tuple[float, float, float | None, 
     has_center_bw = all(value is not None for value in center_bw)
     has_low_high = all(value is not None for value in low_high)
 
+    if getattr(args, "band", None) is not None:
+        # A band preset is a complete frequency method of its own.
+        if any_center_bw or any_low_high:
+            usage_error(args, BAND_EXCLUSIVE_MESSAGE)
+        return None, None, None, None
     if any_center_bw and any_low_high:
         usage_error(args, "give either -f and -b, or --fl and --fh, not both")
     if not any_center_bw and not any_low_high:
-        usage_error(args, f"frequency required: (-f + -b) or (--fl + --fh) ({BP_EXAMPLE})")
+        usage_error(
+            args,
+            f"frequency required: (-f + -b), (--fl + --fh) or --band ({BP_EXAMPLE})",
+        )
     if any_center_bw and not has_center_bw:
         usage_error(args, "-f/--frequency and -b/--bandwidth must be supplied together")
     if any_low_high and not has_low_high:

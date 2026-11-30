@@ -101,6 +101,9 @@ class FilterState(DesignInputsMixin):
     # ``bandwidth_hz`` then hold the center and width derived from them.
     requested_f_low_hz: float | None = None
     requested_f_high_hz: float | None = None
+    # "Band preset" (CLI --band): a preset name, or None for "Custom" (the frequencies
+    # above). A preset is a whole frequency method, so the frequencies above are unused.
+    band: str | None = field(default=None, kw_only=True)
 
     # Common parameters
     impedance: float = 50.0

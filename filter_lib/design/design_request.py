@@ -9,8 +9,9 @@ perform (frequency, impedance, order) are not repeated here.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 
+from ..shared.band_presets import BAND_EXCLUSIVE_MESSAGE, require_band
 from ..shared.build_types import BuildConfig
 from ..shared.capacitor_grades import DEFAULT_GRADE, require_grade
 from ..shared.cli_aliases import (
@@ -49,6 +50,7 @@ from .render_options import (
 )
 
 CATEGORIES = ("lowpass", "highpass", "bandpass")
+FREQUENCY_REQUIRED_MESSAGE = "Frequency is required"
 
 
 def band_from_edges(f_low_hz: float, f_high_hz: float) -> tuple[float, float]:
@@ -105,12 +107,17 @@ class DesignRequest:
     Q and its frequency, tolerances, grid); ``None`` uses the CLI's
     defaults. ``run_build_analysis`` runs the build simulation's tolerance cases; a
     SPICE deck uses ``realization`` without running them.
+
+    ``band`` names a band preset (``shared/band_presets.py``), one complete way to give the
+    frequencies: with it, ``frequency_hz``, ``bandwidth_hz`` and the requested edges are all
+    ``None``, and synthesis derives its targets from the preset without writing them back
+    here, so two equal preset requests stay equal after ``design()``.
     """
 
     category: str
     filter_type: str
     topology: str
-    frequency_hz: float
+    frequency_hz: float | None
     impedance: float
     order: int
     ripple_db: float | None = None
@@ -132,17 +139,39 @@ class DesignRequest:
     build_inductors: str = DEFAULT_BUILD_INDUCTORS
     realization: BuildConfig | None = None
     run_build_analysis: bool = False
+    band: str | None = field(default=None, kw_only=True)
 
     def __post_init__(self) -> None:
         if self.category not in CATEGORIES:
             raise ValueError("Unknown filter category")
         self._validate_part_policy()
+        self._validate_frequency_method()
         object.__setattr__(self, "filter_type", resolve_filter_type(self.filter_type))
         if self.category == "bandpass":
             object.__setattr__(self, "topology", resolve_coupling(self.topology))
             self._validate_bandpass()
         else:
             self._validate_ladder()
+
+    def _validate_frequency_method(self) -> None:
+        """A band preset is one complete frequency method: it excludes every frequency field.
+
+        Without a preset the request needs its frequency, as before; a band-pass request then
+        also needs its bandwidth (``_validate_bandpass``).
+        """
+        if self.band is None:
+            if self.frequency_hz is None:
+                raise ValueError(FREQUENCY_REQUIRED_MESSAGE)
+            return
+        require_band(self.band)
+        frequencies = (
+            self.frequency_hz,
+            self.bandwidth_hz,
+            self.requested_f_low_hz,
+            self.requested_f_high_hz,
+        )
+        if any(value is not None for value in frequencies):
+            raise ValueError(BAND_EXCLUSIVE_MESSAGE)
 
     def _validate_part_policy(self) -> None:
         if self.eseries is not None and (
@@ -216,7 +245,7 @@ class DesignRequest:
             raise ValueError(RIPPLE_RANGE_MESSAGE)
 
     def _validate_bandpass(self) -> None:
-        if self.bandwidth_hz is None:
+        if self.band is None and self.bandwidth_hz is None:
             raise ValueError("Bandwidth is required")
         check_q_safety(self.q_safety)
         if (self.requested_f_low_hz is None) != (self.requested_f_high_hz is None):

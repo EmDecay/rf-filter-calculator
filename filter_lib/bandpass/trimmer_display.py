@@ -448,4 +448,6 @@ def coupling_advice_payload(advice) -> dict[str, Any] | None:
         ],
         "advised": advised,
         "reason_none": advice.reason_none,
+        # Present only when the design's calibration budget ended the search.
+        **({"stopped_at_calculation_limit": True} if advice.stopped_at_limit else {}),
     }

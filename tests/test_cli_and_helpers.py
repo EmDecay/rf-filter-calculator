@@ -331,7 +331,7 @@ class TestDesignArgumentUsageErrors:
     @pytest.mark.parametrize("category", _LADDERS)
     def test_ladder_missing_frequency(self, category, capsys):
         err = _usage_error(category, capsys, frequency=None)
-        assert "error: frequency required (try: filter-calc" in err
+        assert "error: frequency or --band required (try: filter-calc" in err
 
     @pytest.mark.parametrize("category", _LADDERS)
     def test_ladder_missing_topology(self, category, capsys):
@@ -420,7 +420,7 @@ class TestBandpassInputs:
             ({"f_high": "15MHz"}, "give either -f and -b, or --fl and --fh, not both"),
             (
                 {"frequency": None, "bandwidth": None},
-                "frequency required: (-f + -b) or (--fl + --fh)",
+                "frequency required: (-f + -b), (--fl + --fh) or --band",
             ),
             ({"bandwidth": None}, "-f/--frequency and -b/--bandwidth must be supplied together"),
             ({"frequency": None}, "-f/--frequency and -b/--bandwidth must be supplied together"),

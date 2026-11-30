@@ -1,6 +1,6 @@
 # Project Changelog
 
-## Unreleased — 3.0.0 (Worst-Case Capacitor Choice, Inductor Suggestions, Chip Inductors, Band-Pass Trimmers, Industry-Standard Filter Terms)
+## Unreleased — 3.0.0 (Worst-Case Capacitor Choice, Inductor Suggestions, Chip Inductors, Band-Pass Trimmers, Band Presets, Industry-Standard Filter Terms)
 
 The next release is 3.0.0: it removes and renames public names (listed below) without
 compatibility aliases.
@@ -411,6 +411,80 @@ only labels changed.
   fixed-part window once per design. Every result is unchanged bit for bit; the nine-resonator
   2 m build with 601 points and 100 random cases runs in about 24 s instead of 34 s.
 
+### U.S. amateur band presets
+
+- **Added `--band <name>`** on `lowpass`, `highpass` and `bandpass`: `160m`, `80m`, `60m`,
+  `40m`, `30m`, `20m`, `17m`, `15m`, `12m`, `10m`, `6m`, `2m`, `1.25m` and `70cm`, the U.S.
+  (FCC Part 97) amateur allocations of 47 CFR 97.301 and 97.303(h). `80m` combines the 80 m and
+  75 m rows; `60m` is the FCC's 5330.5–5406.4 kHz band, and its 5351.5–5366.5 kHz segment and
+  four channels are recorded as its allocation (header **Allocation** line). The edges are
+  packaged as `filter_lib/shared/band_presets.json` and checked against the
+  [band-edge evidence page](component-data-sources-band-edges.md). A preset keeps its **mask**,
+  the band plus 10% of its width on each side, inside the passband: every frequency of the mask
+  loses at most the **passband limit** (the ripple for Chebyshev, 0.5 dB for Butterworth and
+  Bessel, with a 0.001 dB allowance) in the calculated design (exact values, lossless, equal
+  source and load).
+- **Ladders.** Chebyshev puts its ripple edge on the mask edge; Butterworth and Bessel put the
+  −3 dB cutoff beyond it, so the mask edge loses exactly the limit (`lp bw pi --band 70cm -n 5`:
+  559.056 MHz). The header adds **Band Preset**, **Mask**, **Passband Limit** and **Mask Check**
+  lines and prints the calculated cutoff to six digits. The `-n` range and Chebyshev's odd
+  orders still apply.
+- **Band-pass.** The crossings of the passband limit are calibrated onto the mask edges and
+  containment is checked over the whole mask. On a miss, two bounded remedies run in order:
+  edge headroom (the target span widened 5% at a time, up to 40%), then, for Chebyshev only, a
+  smaller internal ripple (2.5% of the requested ripple at a time, down to 75%), each shown on
+  its own header line (**Edge Headroom**, **Internal Ripple**). The Response Check line becomes
+  two results: **Mask Check** (`Mask met`, `Mask missed (by X dB at F)` with the closest trial
+  kept, or `Not checked: the calculation limit (40 calibrations per design) was reached first`)
+  and **Shape Check** (`Shape confirmed` or `Shape not confirmed; see warnings below`, the
+  response check with its limits unchanged). With 3 resonators `80m` and `160m` are wider than
+  the 10% fractional bandwidth the shape check was tested to, so they show `Mask met` with
+  `Shape not confirmed`; with 9 resonators at 0.1 dB both miss the mask.
+  The printed −3 dB edges, center and bandwidth are the calculated design's half-power points.
+  A starting estimate the input checks refuse gets a plain message that suggests a larger ripple
+  or more resonators (`bp ch top --band 80m -n 3 -r 0.000001`: an estimated −3 dB bandwidth of
+  129.66% of the center).
+- **One frequency method.** A preset is refused beside `-f/--frequency/--freq`,
+  `-b/--bandwidth`, `--fl`, `--fh` or the ladder `FREQUENCY` argument ("Give either a band
+  preset or frequencies, not both: the preset sets the frequencies itself"), and with
+  `--explain`.
+- **Changed (breaking): `--band` no longer abbreviates `--bandwidth`.** `bp … -f 144MHz --band
+  5MHz` used to be read as `--bandwidth 5MHz`; `--band` is now the preset option, so that
+  command is refused. `-b/--bandwidth` is unchanged.
+- **JSON** gains a `band_preset` object (absent without a preset): `name`, `label`, `rule`,
+  `source` (`id`, `url`, `revision`, `retrieved`, `sha256`), `band_hz`, `mask_hz`,
+  `passband_limit_db`, `passband_reference_db`, `allocation` (`segments_hz`,
+  `channel_centers_hz`, `max_emission_width_hz`, or `null`) and `containment` (`status`
+  `mask_met`, `mask_missed` or `not_checked`, `min_gain_db`, `min_gain_frequency_hz`,
+  `deficit_db`, `reason`). Ladders add `cutoff_hz`; band-pass adds `internal_ripple_db`,
+  `estimated_half_power_fbw`, `remedy` (`kind` `none`, `edge_headroom` or `internal_ripple`,
+  `step`, `widening`, `targets_hz`), `calibrations` and `half_power_hz`, and its
+  `requested_parameters.frequency_specification` is `band_preset` (with `band`, `band_hz`,
+  `mask_hz` and `passband_limit_db`). CSV and SPICE gain no fields; their values are the
+  preset design's.
+- **Wizard and web.** A **Band preset** choice lists **Custom** first (the default) and then
+  each preset as `2m (144 MHz to 148 MHz)`; choosing a preset hides the frequency fields. The
+  web field is `band` (`custom` for none); with a preset only that field is read, also by
+  `POST /api/design/<category>`.
+- **One calculation budget per design.** `design()` makes one `CalibrationBudget` of 40
+  calibrations, shared by a preset's remedies and the coupling advice reruns (a rerun of a
+  preset design runs its remedies again). When it runs out, the advice search stops and says
+  "The search stopped at the calculation limit (40 calibrations per design), so it did not try
+  every value it would have."; inside a remedy search it makes the mask check "not checked",
+  never "mask missed".
+- **Python API.** New modules `shared/band_presets.py`, `shared/calibration_budget.py`,
+  `design/preset_targets.py` and `bandpass/preset_containment.py`, and
+  `bandpass_design.calculate_bandpass_preset`; `response_refinement` gains `outward_crossings`,
+  `refine_minimum` and `slope_falls_outward`. `DesignRequest` gains `band`, and its
+  `frequency_hz` is `None` with a preset; `synthesize()` and `advise_coupling()` take
+  `budget=`; `CouplingAdvice` gains `stopped_at_limit`; `fbw_untested_warning` takes
+  `preset=`.
+- **Tests.** `tests/band_preset_oracle.py` designs and checks preset filters independently of
+  the product's preset code and gives the preset cells of the buildable acceptance matrix their
+  expected outcomes; `tests/test_design_runtime_budget.py` (`runtime_budget`) holds the costliest
+  preset, a nine-resonator `70cm` band-pass at 0.1 dB that misses its mask after both remedies
+  and spends the whole budget in its advice, inside the web's time limit.
+
 ### Changed
 
 Wording now follows the terms used in the ARRL Handbook (102nd edition, chapter 10) and common
@@ -497,7 +571,8 @@ RF practice. Flags, choice values, JSON keys, and CSV columns are unchanged.
   self-resonance basis, and no self-capacitance model validated for 2–6 turns). The
   [VHF Toroid Core Data](component-data-sources-toroid-cores.md) appendix records each
   toroid datasheet examined. No calculator output changes.
-- Two more evidence appendices, used by no output yet:
+- Two more evidence appendices, whose rows the packaged inductor catalog and the band presets
+  now use:
   - [Inductor Family Data](component-data-sources-inductor-families.md): wirewound chip
     inductors below 10 nH and above 100 nH (including absolute-nH tolerance codes) and
     Coilcraft catalog air-core coils, part by part, with go or no-go per family and the

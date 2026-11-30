@@ -8,6 +8,13 @@ it and the wizard shows it, so the two cannot drift apart.
 import textwrap
 from typing import Any
 
+from ..shared.band_presets import (
+    SHAPE_CONFIRMED_TEXT,
+    SHAPE_NOT_CONFIRMED_TEXT,
+    mask_check_text,
+    preset_header_lines,
+    preset_remedy_lines,
+)
 from ..shared.cli_aliases import DEFAULT_RIPPLE_DB
 from ..shared.display_helpers import eseries_section_lines, format_eseries_match
 from ..shared.formatting import (
@@ -128,10 +135,14 @@ def format_header_lines(result: BandpassResult) -> list[str]:
     100 kHz).
     """
     edge_digits = band_edge_digits(result["f_high"], result["bw"])
+    preset = result.get("band_preset")
+    # A band preset's centre and bandwidth are calculated, so they print like its edges.
+    center_digits = 4 if preset is None else edge_digits
     lines = [
         f"\n{result['filter_type'].title()} Coupled-Resonator Band-Pass Filter",
         "=" * 50,
-        f"Center Frequency f₀: {format_restated_frequency(result['f0'])}",
+        *([] if preset is None else preset_header_lines(preset)),
+        f"Center Frequency f₀: {format_restated_frequency(result['f0'], center_digits)}",
         f"Lower -3 dB Edge fₗ: {format_restated_frequency(result['f_low'], edge_digits)}",
         f"Upper -3 dB Edge fₕ: {format_restated_frequency(result['f_high'], edge_digits)}",
         f"-3 dB Bandwidth:     {format_restated_frequency(result['bw'])}",
@@ -140,11 +151,23 @@ def format_header_lines(result: BandpassResult) -> list[str]:
     ]
     if result["ripple_db"] is not None:
         lines.append(f"Ripple:              {result['ripple_db']} dB")
+    if preset is not None:
+        lines.extend(preset_remedy_lines(preset))
     lines.append(f"Resonators:          {result['n_resonators']}")
     lines.append("Coupling:            Top-coupled (series capacitors)")
-    status_text = _VALIDATION_STATUS_TEXT.get(result.get("response_validation_status"))
-    if status_text:
-        lines.append(f"Response Check:      {status_text}")
+    if preset is not None:
+        # Two independent results: the mask and the response shape.
+        lines.append(f"Mask Check:          {mask_check_text(preset['containment'])}")
+        shape = (
+            SHAPE_CONFIRMED_TEXT
+            if result.get("response_validation_status") == "validated"
+            else SHAPE_NOT_CONFIRMED_TEXT
+        )
+        lines.append(f"Shape Check:         {shape}")
+    else:
+        status_text = _VALIDATION_STATUS_TEXT.get(result.get("response_validation_status"))
+        if status_text:
+            lines.append(f"Response Check:      {status_text}")
     lines.append("=" * 50)
     return lines
 
@@ -222,9 +245,9 @@ def format_validation_scope_lines(result: BandpassResult) -> list[str]:
     """
     if "harmonic_response" not in result:
         return []
+    edges = "mask edges" if result.get("band_preset") else "-3 dB edges"
     lines = [
-        "Response check covers the -3 dB edges, passband shape, and points just outside the "
-        "passband.",
+        f"Response check covers the {edges}, passband shape, and points just outside the passband.",
         f"Farther out, top-coupled rejection can differ from the ideal "
         f"{result['filter_type'].title()} response and is not checked.",
     ]

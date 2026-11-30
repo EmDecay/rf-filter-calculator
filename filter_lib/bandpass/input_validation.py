@@ -42,16 +42,22 @@ def _percent(fraction: float) -> str:
     return f"{fraction * 100:g}%"
 
 
-def fbw_untested_warning(fbw: float) -> str:
+def fbw_untested_warning(fbw: float, *, preset: bool = False) -> str:
     """Caution for a fractional bandwidth above the range the Top-C design was tested for.
 
     Above that range the -3 dB edges are still placed and independently verified (a
-    design whose edges miss is rejected), but the response shape is not confirmed.
+    design whose edges miss is rejected), but the response shape is not confirmed. A band
+    preset places the crossings of its passband limit on the mask instead.
     """
+    placed = (
+        "The passband edges are still placed to keep the band's mask inside"
+        if preset
+        else "The -3 dB edges still match your request"
+    )
     return (
         f"Fractional bandwidth {fbw * 100:.1f}% is above the "
         f"{_percent(BANDPASS_EDGE_CALIBRATION_FBW_MAX)} this design method was tested up to. "
-        "The -3 dB edges still match your request, but the response shape may differ from "
+        f"{placed}, but the response shape may differ from "
         "the ideal response shape; check it before building."
     )
 
@@ -66,11 +72,11 @@ def fbw_impractical_warning(fbw: float) -> str:
     )
 
 
-def _get_fbw_warnings(fbw: float) -> list[str]:
+def _get_fbw_warnings(fbw: float, *, preset: bool = False) -> list[str]:
     """Return cautions beyond the tested and coupled-resonator bandwidth ranges."""
     warnings: list[str] = []
     if fbw > BANDPASS_EDGE_CALIBRATION_FBW_MAX:
-        warnings.append(fbw_untested_warning(fbw))
+        warnings.append(fbw_untested_warning(fbw, preset=preset))
     if fbw > BANDPASS_LUMPED_MODEL_CAUTION_FBW:
         warnings.append(fbw_impractical_warning(fbw))
     return warnings

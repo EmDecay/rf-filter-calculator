@@ -66,6 +66,7 @@ version = {attr = "filter_lib.__version__"}
 
 [tool.setuptools.package-data]
 "filter_lib.shared" = [
+    "band_presets.json",
     "capacitor_grade_data.json",
     "chip_inductor_data.json",
     "toroid_core_data.json",

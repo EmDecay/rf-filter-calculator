@@ -6,9 +6,16 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.types import NoActiveAppError
 from textual.validation import Integer
-from textual.widgets import Button, Footer, Input, RadioButton, RadioSet, Static
+from textual.widgets import Button, Footer, Input, RadioButton, RadioSet, Select, Static
 
 from ...design.option_applicability import LOSS_Q
+from ...shared.band_presets import (
+    BAND_OPTION_HELP,
+    BAND_PRESET_LABEL,
+    CUSTOM_BAND_VALUE,
+    band_choices,
+    band_from_choice,
+)
 from ...shared.cli_bandpass_output_validation import (
     CAPACITOR_Q_LABEL,
     INDUCTOR_Q_LABEL,
@@ -60,6 +67,7 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
         "filter-type",
         "coupling",
         "ripple",
+        "band",
         "band-spec",
         "frequency",
         "bandwidth",
@@ -110,30 +118,39 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
 
             with Vertical(classes="form-section"):
                 yield Static("Passband", classes="form-section-title")
-                yield Static("Specify the band by", classes="field-label")
-                with RadioSet(id="band-spec"):
-                    yield RadioButton("Center and width", value=True, id="center")
-                    yield RadioButton("Band edges", id="edges")
-                with Vertical(id="center-fields"):
-                    yield Static(
-                        f"Center frequency (e.g. {CENTER_EXAMPLE}; blank = {CENTER_EXAMPLE}):"
-                    )
-                    yield Input(placeholder=CENTER_EXAMPLE, id="frequency")
-                    yield Static(
-                        "Bandwidth between the -3 dB edges, less than the center frequency "
-                        f"(e.g. {BANDWIDTH_EXAMPLE}; blank = {BANDWIDTH_EXAMPLE}):"
-                    )
-                    yield Input(placeholder=BANDWIDTH_EXAMPLE, id="bandwidth")
-                with Vertical(id="edge-fields"):
-                    yield Static(
-                        f"Lower edge, -3 dB (e.g. {F_LOW_EXAMPLE}; blank = {F_LOW_EXAMPLE}):"
-                    )
-                    yield Input(placeholder=F_LOW_EXAMPLE, id="f-low")
-                    yield Static(
-                        f"Upper edge, -3 dB (e.g. {F_HIGH_EXAMPLE}; blank = {F_HIGH_EXAMPLE}):"
-                    )
-                    yield Input(placeholder=F_HIGH_EXAMPLE, id="f-high")
-                yield Static("", id="fbw-display", classes="fbw-display")
+                yield Static(BAND_PRESET_LABEL, classes="field-label")
+                yield Select(
+                    [(label, value) for value, label in band_choices()],
+                    value=CUSTOM_BAND_VALUE,
+                    allow_blank=False,
+                    id="band",
+                )
+                yield Static(BAND_OPTION_HELP, classes="field-help")
+                with Vertical(id="custom-band"):
+                    yield Static("Specify the band by", classes="field-label")
+                    with RadioSet(id="band-spec"):
+                        yield RadioButton("Center and width", value=True, id="center")
+                        yield RadioButton("Band edges", id="edges")
+                    with Vertical(id="center-fields"):
+                        yield Static(
+                            f"Center frequency (e.g. {CENTER_EXAMPLE}; blank = {CENTER_EXAMPLE}):"
+                        )
+                        yield Input(placeholder=CENTER_EXAMPLE, id="frequency")
+                        yield Static(
+                            "Bandwidth between the -3 dB edges, less than the center frequency "
+                            f"(e.g. {BANDWIDTH_EXAMPLE}; blank = {BANDWIDTH_EXAMPLE}):"
+                        )
+                        yield Input(placeholder=BANDWIDTH_EXAMPLE, id="bandwidth")
+                    with Vertical(id="edge-fields"):
+                        yield Static(
+                            f"Lower edge, -3 dB (e.g. {F_LOW_EXAMPLE}; blank = {F_LOW_EXAMPLE}):"
+                        )
+                        yield Input(placeholder=F_LOW_EXAMPLE, id="f-low")
+                        yield Static(
+                            f"Upper edge, -3 dB (e.g. {F_HIGH_EXAMPLE}; blank = {F_HIGH_EXAMPLE}):"
+                        )
+                        yield Input(placeholder=F_HIGH_EXAMPLE, id="f-high")
+                    yield Static("", id="fbw-display", classes="fbw-display")
                 yield Static(RESONATOR_COUNT_LABELS[False], id="resonators-label")
                 yield Input(
                     value="3",
@@ -210,10 +227,17 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
     def _band_by_edges(self) -> bool:
         return get_selected_radio(self, "band-spec") == "edges"
 
+    def _band(self) -> str | None:
+        """The chosen band preset, or ``None`` for "Custom" (the band fields)."""
+        return band_from_choice(str(self.query_one("#band", Select).value))
+
     def _is_shown(self, widget_id: str) -> bool:
         """Skip hidden or disabled fields: ripple, the other band entry, disabled Q."""
         if widget_id == "ripple":
             return bool(self.query_one("#ripple-section").display)
+        if widget_id in ("band-spec", "frequency", "bandwidth", "f-low", "f-high"):
+            if self._band() is not None:
+                return False
         if widget_id in ("frequency", "bandwidth"):
             return not self._band_by_edges()
         if widget_id in ("f-low", "f-high"):
@@ -229,6 +253,18 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
         is_chebyshev = event.pressed.id == "chebyshev"
         self.query_one("#ripple-section").display = is_chebyshev
         self.query_one("#resonators-label", Static).update(RESONATOR_COUNT_LABELS[is_chebyshev])
+
+    @on(Select.Changed, "#band")
+    def _on_band_changed(self, event: Select.Changed) -> None:
+        """A band preset gives the frequencies itself, so their fields are hidden.
+
+        Choosing from the list accepts it and moves on, as Enter does in a RadioSet; a
+        value set by Reset leaves the focus where it is.
+        """
+        self._invalidate_previous_result()
+        self.query_one("#custom-band").display = self._band() is None
+        if event.select.has_focus_within:
+            self._focus_after("band")
 
     @on(RadioSet.Changed, "#band-spec")
     def _on_band_spec_changed(self, event: RadioSet.Changed) -> None:
@@ -336,6 +372,7 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
                     qu=self._value("qu"),
                     ql=self._value("ql"),
                     qc=self._value("qc"),
+                    band=str(self.query_one("#band", Select).value),
                 )
             )
         except BandpassFormError as error:
@@ -354,6 +391,7 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
         state.bandwidth_hz = design.bandwidth_hz
         state.requested_f_low_hz = design.requested_f_low_hz
         state.requested_f_high_hz = design.requested_f_high_hz
+        state.band = design.band
         state.impedance = design.impedance
         state.order = design.resonators
         state.ripple_db = design.ripple_db
@@ -381,6 +419,8 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
         self.query_one("#resonators", Input).value = "3"
         self.query_one("#ripple", Input).value = "0.5"
         self.query_one("#fbw-display", Static).update("")
+        self.query_one("#band", Select).value = CUSTOM_BAND_VALUE
+        self.query_one("#custom-band").display = True
         self.query_one("#center", RadioButton).value = True
         self.query_one("#center-fields").display = True
         self.query_one("#edge-fields").display = False

@@ -103,6 +103,8 @@ def format_json(
         ]
     if result.get("ripple_db") is not None:
         output["ripple_db"] = result["ripple_db"]
+    if result.get("band_preset") is not None:
+        output["band_preset"] = result["band_preset"]
     output["tank_trimmers"] = tank_trimmers_payload(parts)
     output["coupling_advice"] = coupling_advice_payload(coupling_advice)
     if build_analysis is not None:

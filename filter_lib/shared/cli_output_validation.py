@@ -101,6 +101,7 @@ def _enabled_explain_design_options(args: Namespace) -> list[str]:
                 "--frequency",
             ),
             (bool(getattr(args, "bandwidth", None)), "--bandwidth"),
+            (getattr(args, "band", None) is not None, "--band"),
             (bool(getattr(args, "f_low", None)), "--fl"),
             (bool(getattr(args, "f_high", None)), "--fh"),
             (getattr(args, "impedance", DEFAULT_IMPEDANCE) != DEFAULT_IMPEDANCE, "--impedance"),

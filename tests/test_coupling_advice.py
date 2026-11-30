@@ -207,9 +207,9 @@ def test_a_cancel_between_trials_stops_the_advice(monkeypatch):
     real_resolve = part_resolution.resolve_parts
     cancelled = False
 
-    def counting_synthesize(trial_request, should_cancel=None):
+    def counting_synthesize(trial_request, should_cancel=None, **kwargs):
         synthesized.append(trial_request.resonator_inductance)
-        return real_synthesize(trial_request, should_cancel)
+        return real_synthesize(trial_request, should_cancel, **kwargs)
 
     def resolve_then_cancel(*args, **kwargs):
         nonlocal cancelled

@@ -13,9 +13,10 @@
 
 {#- A text field with an `option` describes itself by its help and by the option's reason,
     which the caller places once with `reason(option)`. #}
-{% macro text_field(name, label, help="", placeholder="", wide=false, show_for="", band="", inputmode="decimal", option="") -%}
+{#- `custom_band` marks a frequency field that only the "Custom" band preset uses. #}
+{% macro text_field(name, label, help="", placeholder="", wide=false, show_for="", band="", inputmode="decimal", option="", custom_band=false) -%}
 {%- set described = [("f-" ~ name ~ "-help") if help else "", ("reason-" ~ option) if option else ""] | select | join(" ") %}
-<div class="field{% if wide %} field--wide{% endif %}"{% if show_for %} data-show-for="{{ show_for }}"{% endif %}{% if band %} data-band="{{ band }}"{% endif %}>
+<div class="field{% if wide %} field--wide{% endif %}"{% if show_for %} data-show-for="{{ show_for }}"{% endif %}{% if band %} data-band="{{ band }}"{% endif %}{% if custom_band %} data-custom-band{% endif %}>
   <label class="field__label" for="f-{{ name }}">{{ label }}</label>
   <input class="input" id="f-{{ name }}" name="{{ name }}" type="text" inputmode="{{ inputmode }}"
          autocomplete="off" spellcheck="false" value="{{ values.get(name, '') }}"
@@ -27,8 +28,8 @@
 {%- endmacro %}
 
 {#- `option_values` limits `option` to some of the choices (all when empty). #}
-{% macro segmented(name, label, options, wide=true, option="", option_values=()) -%}
-<div class="field{% if wide %} field--wide{% endif %}">
+{% macro segmented(name, label, options, wide=true, option="", option_values=(), custom_band=false) -%}
+<div class="field{% if wide %} field--wide{% endif %}"{% if custom_band %} data-custom-band{% endif %}>
   <span class="field__label" id="f-{{ name }}-label">{{ label }}</span>
   <div class="segmented" role="radiogroup" aria-labelledby="f-{{ name }}-label">
     {% for value, text in options %}
@@ -53,4 +54,17 @@
   </span>
 </label>
 {% if option %}{{ reason(option) }}{% endif %}
+{%- endmacro %}
+
+{#- A drop-down list: `choices` are (value, label) pairs, shown in order. #}
+{% macro select_field(name, label, choices, help="", wide=true) -%}
+<div class="field{% if wide %} field--wide{% endif %}">
+  <label class="field__label" for="f-{{ name }}">{{ label }}</label>
+  <select class="input" id="f-{{ name }}" name="{{ name }}"{% if help %} aria-describedby="f-{{ name }}-help"{% endif %}>
+    {% for value, text in choices %}
+    <option value="{{ value }}"{% if values.get(name) == value %} selected{% endif %}>{{ text }}</option>
+    {% endfor %}
+  </select>
+  {% if help %}<p class="field__help" id="f-{{ name }}-help">{{ help }}</p>{% endif %}
+</div>
 {%- endmacro %}

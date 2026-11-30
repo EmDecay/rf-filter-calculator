@@ -205,7 +205,7 @@ _INVALID = [
     (
         "lp bw pi ''",
         2,
-        "filter-calc lowpass: error: frequency required (try: filter-calc lp bw pi 10MHz)",
+        "filter-calc lowpass: error: frequency or --band required (try: filter-calc lp bw pi 10MHz)",
     ),
     (
         "lp bw pi 10XHz",
