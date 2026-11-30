@@ -10,7 +10,7 @@ from typing import Any
 
 from ..shared.band_presets import (
     SHAPE_CONFIRMED_TEXT,
-    SHAPE_NOT_CONFIRMED_TEXT,
+    header_line,
     mask_check_text,
     preset_header_lines,
     preset_remedy_lines,
@@ -39,6 +39,8 @@ from ..shared.plotting import (
 from ..shared.resolved_parts import ResolvedParts
 from .diagrams import format_top_c_diagram
 from .formatters import RESONATOR_INDUCTOR, capacitor_parts, coupling_capacitor_rows
+from .response_check_text import response_check_findings
+from .response_verification import OUTSIDE_TESTED_RANGE, VALIDATED
 from .transfer import netlist_frequency_sweep
 from .trimmer_display import coupling_advice_lines, tank_trimmer_lines, tank_use_lines
 
@@ -53,13 +55,28 @@ PLOT_POINTS = 601
 # Warning lines wrap at the width the build-simulation bullets use.
 WARNING_WRAP_WIDTH = 96
 
-# Status from response_verification.validate_netlist_shape: "validated" means both
-# -3 dB edges, the passband shape, Chebyshev ripple, and the points just outside the
-# passband are within the tool's limits, in one -3 dB region, at up to 10% FBW.
-_VALIDATION_STATUS_TEXT = {
-    "validated": "Passed (simulated circuit matches the requested response)",
-    "outside_validated_envelope": "Not confirmed; see warnings below",
-}
+# A validated design (response_verification.validate_netlist_shape): both -3 dB edges, one
+# -3 dB region, the passband shape, Chebyshev ripple and the points just outside the passband
+# are within the tool's limits, within the tested range.
+RESPONSE_CHECK_PASSED_TEXT = "Passed (simulated circuit matches the requested response)"
+
+
+def response_check_lines(label: str, result: BandpassResult, passed_text: str) -> list[str]:
+    """The header row of a response check, explained in place.
+
+    A validated design gets ``passed_text``; otherwise each finding (the "Not checked" line
+    above the tested range, then each failed check) starts its own line under the value
+    column, so a failure and a "Not checked" never share a line.
+    """
+    status = result.get("response_validation_status")
+    if status is None:
+        return []
+    if status == VALIDATED:
+        return header_line(label, passed_text)
+    lines = []
+    for index, finding in enumerate(response_check_findings(result)):
+        lines.extend(header_line(label if index == 0 else "", finding))
+    return lines
 
 
 def format_table_lines(
@@ -158,16 +175,9 @@ def format_header_lines(result: BandpassResult) -> list[str]:
     if preset is not None:
         # Two independent results: the mask and the response shape.
         lines.append(f"Mask Check:          {mask_check_text(preset['containment'])}")
-        shape = (
-            SHAPE_CONFIRMED_TEXT
-            if result.get("response_validation_status") == "validated"
-            else SHAPE_NOT_CONFIRMED_TEXT
-        )
-        lines.append(f"Shape Check:         {shape}")
+        lines.extend(response_check_lines("Shape Check", result, SHAPE_CONFIRMED_TEXT))
     else:
-        status_text = _VALIDATION_STATUS_TEXT.get(result.get("response_validation_status"))
-        if status_text:
-            lines.append(f"Response Check:      {status_text}")
+        lines.extend(response_check_lines("Response Check", result, RESPONSE_CHECK_PASSED_TEXT))
     lines.append("=" * 50)
     return lines
 
@@ -246,11 +256,22 @@ def format_validation_scope_lines(result: BandpassResult) -> list[str]:
     if "harmonic_response" not in result:
         return []
     edges = "mask edges" if result.get("band_preset") else "-3 dB edges"
-    lines = [
-        f"Response check covers the {edges}, passband shape, and points just outside the passband.",
+    if result.get("response_validation_status") == OUTSIDE_TESTED_RANGE:
+        lines = [
+            f"Response check covers the {edges} and whether the response is above -3 dB in one "
+            "range.",
+            "The passband shape and points just outside the passband are not checked at this "
+            "bandwidth.",
+        ]
+    else:
+        lines = [
+            f"Response check covers the {edges}, passband shape, and points just outside the "
+            "passband.",
+        ]
+    lines.append(
         f"Farther out, top-coupled rejection can differ from the ideal "
-        f"{result['filter_type'].title()} response and is not checked.",
-    ]
+        f"{result['filter_type'].title()} response and is not checked."
+    )
     parts = []
     for sample in result["harmonic_response"]["samples"]:
         gain = sample["transducer_gain_db"]

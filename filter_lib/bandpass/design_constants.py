@@ -2,7 +2,9 @@
 
 import math
 
-BANDPASS_EDGE_CALIBRATION_FBW_MAX = 0.10
+# The tested range: up to this fractional bandwidth each design's own response-check gates
+# decide whether it is validated; above it the passband shape is not checked.
+BANDPASS_TESTED_FBW_MAX = 0.25
 BANDPASS_LUMPED_MODEL_CAUTION_FBW = 0.40
 
 CALIBRATION_POINTS = 401

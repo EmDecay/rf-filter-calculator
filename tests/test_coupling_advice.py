@@ -19,6 +19,7 @@ from filter_lib.design import DesignCancelled, DesignRequest, design
 from filter_lib.design import coupling_advice as advice_module
 from filter_lib.design.coupling_advice import (
     MAX_COUPLING_ADVICE_TRIALS,
+    advice_lines_text,
     advise_coupling,
     inductance_setting,
     no_candidate_reason,
@@ -59,6 +60,31 @@ def test_the_2m_band_pass_is_advised_21_nh_from_a_chip_inductor():
         "COUT": (4.3e-12,),
     }
     assert advice.response_validation_status == "validated"
+
+
+@pytest.mark.parametrize(
+    ("status", "sentence"),
+    [
+        ("validated", None),
+        ("not_confirmed", "Its response check is not confirmed; see that run's warnings."),
+        (
+            "outside_tested_range",
+            "Its passband shape is not checked (wider than the tested range); see that run's "
+            "warnings.",
+        ),
+    ],
+)
+def test_the_advice_says_how_its_rerun_was_judged(status, sentence):
+    advice = dataclasses.replace(
+        design(_two_metre()).coupling_advice, response_validation_status=status
+    )
+
+    [_, advised] = advice_lines_text(advice)
+
+    assert advised.endswith("use the rerun's own output.")
+    assert ("Its " in advised) is (sentence is not None)
+    if sentence is not None:
+        assert f"supplies the inductance. {sentence} Every capacitor" in advised
 
 
 def test_rerunning_with_the_printed_value_gives_every_coupler_a_part(monkeypatch, capsys):

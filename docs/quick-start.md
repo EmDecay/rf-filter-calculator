@@ -63,7 +63,18 @@ uv run filter-calc bp ch top --band 80m -n 3 -r 0.1
 
 `--band` replaces the frequency options and sets the frequencies itself. A band-pass preset
 prints a **Mask Check** line and a **Shape Check** line instead of the Response Check line.
-See [Band Presets](user-guide.md#band-presets) for the presets and the rules.
+The `80m` band-pass above prints `Mask met`, and its Shape Check names the checks it misses at
+about 24% fractional bandwidth, each with its figure and limit:
+
+```text
+Mask Check:          Mask met
+Shape Check:         Passband shape not confirmed: shape error 0.51 dB (limit 0.30 dB)
+                     Passband ripple not confirmed: ripple 0.46 dB (limit 0.30 dB, the requested
+                     0.1 dB plus 0.2 dB)
+```
+
+See [Band Presets](user-guide.md#band-presets) for the presets, the rules, and what "mask met,
+shape not confirmed" means for a design.
 
 ### Simulate the Built Filter
 

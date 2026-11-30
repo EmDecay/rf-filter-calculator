@@ -26,6 +26,7 @@ from bisect import bisect_right
 from dataclasses import dataclass, field, replace
 
 from ..bandpass.coupling_math import TankTooLowError
+from ..bandpass.response_verification import NOT_CONFIRMED, OUTSIDE_TESTED_RANGE
 from ..shared.band_presets import NOT_CHECKED
 from ..shared.calibration_budget import (
     CALIBRATION_CEILING,
@@ -410,6 +411,15 @@ def no_value_works_reason(trials: tuple[AdviceTrial, ...]) -> str:
     )
 
 
+# What the advice says about the rerun's response check when it did not pass.
+RERUN_STATUS_TEXT = {
+    NOT_CONFIRMED: " Its response check is not confirmed; see that run's warnings.",
+    OUTSIDE_TESTED_RANGE: (
+        " Its passband shape is not checked (wider than the tested range); see that run's warnings."
+    ),
+}
+
+
 def advice_lines_text(advice: CouplingAdvice) -> list[str]:
     """The advice as paragraphs (the table wraps them)."""
     short = format_name_list(display_component_name(name) for name in advice.short_couplers)
@@ -437,11 +447,7 @@ def advice_lines_text(advice: CouplingAdvice) -> list[str]:
         if advice.names_part
         else "a built-in inductor suggestion"
     )
-    status = (
-        ""
-        if advice.response_validation_status == "validated"
-        else " Its response check is not confirmed; see that run's warnings."
-    )
+    status = RERUN_STATUS_TEXT.get(advice.response_validation_status, "")
     return [
         opening,
         f'Rerun with "{FIELD_LABEL}" set to {inductance_setting(inductance, " ")}{clear} '

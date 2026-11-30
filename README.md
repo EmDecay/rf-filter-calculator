@@ -338,7 +338,7 @@ uv run pytest tests/ -v
 uv run pytest tests/ --cov=filter_lib --cov-report=term-missing
 ```
 
-**Test suite:** More than 4,500 collected cases, with a CI coverage floor of 90%, including an exhaustive 128-cell bandpass study, independent response verification, build/tolerance/loss contracts, strict JSON, generic SPICE, the oldest and newest supported Python, wheel/sdist inspection, installed-wheel smoke tests, and real Textual pilot tests. See [docs/testing.md](docs/testing.md) for current details.
+**Test suite:** More than 4,500 collected cases, with a CI coverage floor of 90%, including an exhaustive 224-cell bandpass study up to 25% fractional bandwidth and every band-pass preset, independent response verification, build/tolerance/loss contracts, strict JSON, generic SPICE, the oldest and newest supported Python, wheel/sdist inspection, installed-wheel smoke tests, and real Textual pilot tests. See [docs/testing.md](docs/testing.md) for current details.
 
 ### Linting
 

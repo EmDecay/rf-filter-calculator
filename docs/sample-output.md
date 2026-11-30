@@ -293,8 +293,9 @@ Mask Check:          Mask met
 ```
 
 A band-pass preset reports the mask and the response shape separately. The 80 m design needed 5%
-edge headroom to keep its mask inside; at 24.32% fractional bandwidth it is beyond the 10% the shape
-check was tested to, so the mask is met but the shape is not confirmed (excerpt):
+edge headroom to keep its mask inside. At 24.32% fractional bandwidth it is inside the 25% tested
+range, so its own checks decide: the mask is met, but the passband shape and the ripple miss their
+limits, each named on its own line (excerpt):
 
 ```bash
 uv run filter-calc bp ch top --band 80m -n 3 -r 0.1 --inductor-suggestions none --no-match
@@ -318,16 +319,17 @@ Edge Headroom:       passband limit placed at 3.436 MHz to 4.066 MHz, 5% wider t
 Resonators:          3
 Coupling:            Top-coupled (series capacitors)
 Mask Check:          Mask met
-Shape Check:         Shape not confirmed; see warnings below
+Shape Check:         Passband shape not confirmed: shape error 0.51 dB (limit 0.30 dB)
+                     Passband ripple not confirmed: ripple 0.46 dB (limit 0.30 dB, the requested
+                     0.1 dB plus 0.2 dB)
 ==================================================
 
 Warnings:
-  ⚠ Fractional bandwidth 24.3% is above the 10% this design method was tested up to. The
-    passband edges are still placed to keep the band's mask inside, but the response shape may
-    differ from the ideal response shape; check it before building.
-  ⚠ The passband edges are placed to keep the band's mask inside, but the simulated passband
-    shape, ripple, or the points just outside the passband differ from the ideal Chebyshev
-    response shape by more than this tool's limits. Check the response plot before building.
+  ⚠ Passband shape not confirmed: shape error 0.51 dB (limit 0.30 dB). The passband edges are
+    placed to keep the band's mask inside; check the response plot before building.
+  ⚠ Passband ripple not confirmed: ripple 0.46 dB (limit 0.30 dB, the requested 0.1 dB plus 0.2
+    dB). The passband edges are placed to keep the band's mask inside; check the response plot
+    before building.
 ```
 
 The −3 dB edges, center and bandwidth are the calculated design's half-power points.

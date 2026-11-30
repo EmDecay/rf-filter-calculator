@@ -130,8 +130,11 @@ def test_160m_and_80m_meet_the_mask_with_edge_headroom(band, widening, calibrati
     mask_low, mask_high = preset["mask_hz"]
     assert low * high == pytest.approx(mask_low * mask_high, rel=1e-12)
     assert high - low == pytest.approx((mask_high - mask_low) * (1 + widening), rel=1e-12)
-    # Wider than the 10% the shape check was tested to: shown as found, not hidden.
-    assert result["response_validation_status"] == "outside_validated_envelope"
+    # Inside the 25% tested range, so the measured shape decides: it misses ("mask met,
+    # shape not confirmed"), shown as found, not hidden.
+    assert result["fbw"] < 0.25
+    assert result["response_validation_status"] == "not_confirmed"
+    assert result["synthesis_validation"]["failed_checks"] == ["passband_shape", "ripple"]
     assert result["synthesis_validation"]["max_passband_shape_error_db"] > 0.30
 
 
@@ -374,11 +377,16 @@ def test_the_header_names_the_preset_and_both_results():
     assert "Passband Limit:      0.1 dB loss at most over the whole mask" in text
     assert "Edge Headroom:" in text
     assert "Mask Check:          Mask met" in text
-    assert "Shape Check:         Shape not confirmed; see warnings below" in text
+    # Each failed check on its own line, under the value column.
+    assert (
+        "Shape Check:         Passband shape not confirmed: shape error 0.51 dB (limit 0.30 dB)\n"
+        "                     Passband ripple not confirmed: ripple 0.46 dB (limit 0.30 dB, the "
+        "requested\n                     0.1 dB plus 0.2 dB)\n"
+    ) in text
     assert "Response Check:" not in text
     joined = " ".join(text.split())
     # The edges sit 5% wider than the mask (edge headroom), so the text does not say "on".
-    assert "The passband edges are still placed to keep the band's mask inside" in joined
+    assert "The passband edges are placed to keep the band's mask inside" in joined
     assert "on the band's mask" not in joined
 
 

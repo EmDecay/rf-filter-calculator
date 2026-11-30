@@ -8,8 +8,8 @@ import pytest
 
 from filter_lib.bandpass import calculate_bandpass_filter, compute_bandpass_3db_edges
 from filter_lib.bandpass.calculations import (
-    BANDPASS_EDGE_CALIBRATION_FBW_MAX,
     BANDPASS_LUMPED_MODEL_CAUTION_FBW,
+    BANDPASS_TESTED_FBW_MAX,
     _synthesize_top_c_raw,
     calculate_coupling_capacitors,
     calculate_coupling_coefficients,
@@ -835,24 +835,31 @@ class TestCalibratedBandpassSynthesis:
 
 class TestBandpassFbwGuidance:
     def test_public_guidance_boundaries_match_engine_contract(self):
-        assert BANDPASS_EDGE_CALIBRATION_FBW_MAX == 0.10
+        assert BANDPASS_TESTED_FBW_MAX == 0.25
         assert BANDPASS_LUMPED_MODEL_CAUTION_FBW == 0.40
 
     @pytest.mark.parametrize(
-        "fbw, validation_warning, lumped_warning, percent",
+        "fbw, untested_warning, lumped_warning, percent",
         [
-            (BANDPASS_EDGE_CALIBRATION_FBW_MAX, False, False, None),
-            (BANDPASS_EDGE_CALIBRATION_FBW_MAX + 1e-6, True, False, "Fractional bandwidth 10.0%"),
-            (BANDPASS_LUMPED_MODEL_CAUTION_FBW, True, False, "Fractional bandwidth 40.0%"),
-            (BANDPASS_LUMPED_MODEL_CAUTION_FBW + 1e-6, True, True, "Fractional bandwidth 40.0%"),
+            (0.10 + 1e-6, False, False, None),
+            (BANDPASS_TESTED_FBW_MAX, False, False, None),
+            # Just above a limit the percentage keeps the digits that put it above.
+            (BANDPASS_TESTED_FBW_MAX + 1e-6, True, False, "Fractional bandwidth 25.0001% "),
+            (BANDPASS_LUMPED_MODEL_CAUTION_FBW, True, False, "Fractional bandwidth 40.0% "),
+            (
+                BANDPASS_LUMPED_MODEL_CAUTION_FBW + 1e-6,
+                True,
+                True,
+                "Fractional bandwidth 40.0001% ",
+            ),
         ],
     )
-    def test_warning_boundaries_are_strict(self, fbw, validation_warning, lumped_warning, percent):
+    def test_warning_boundaries_are_strict(self, fbw, untested_warning, lumped_warning, percent):
         result = calculate_bandpass_filter(10e6, 10e6 * fbw, 50, 3, "butterworth", "top")
         warnings = result["warnings"]
         assert (
             any("this design method was tested up to" in warning for warning in warnings)
-            is validation_warning
+            is untested_warning
         )
         assert (
             any(
@@ -866,47 +873,67 @@ class TestBandpassFbwGuidance:
         fbw_warnings = [w for w in warnings if w.startswith("Fractional bandwidth")]
         assert all(warning.startswith(percent) for warning in fbw_warnings)
         assert all(
-            "above the 10% " in warning or "above 40%, " in warning for warning in fbw_warnings
+            "above the 25% " in warning or "above 40%, " in warning for warning in fbw_warnings
         )
-        # Edges are calibrated at every width; only the studied envelope carries the claim.
-        assert result["synthesis_validation"]["edge_validated"] is True
-        assert result["synthesis_validation"]["validated"] is not validation_warning
-        assert result["response_validation_status"] == (
-            "outside_validated_envelope" if validation_warning else "validated"
-        )
-        if not validation_warning:
-            assert warnings == []
+        # Edges are calibrated at every width; above the tested range the shape is not checked,
+        # and up to it the design's own checks decide (here the passband shape at 25%).
+        validation = result["synthesis_validation"]
+        assert validation["edge_validated"] is True
+        assert validation["within_tested_range"] is not untested_warning
+        if untested_warning:
+            assert result["response_validation_status"] == "outside_tested_range"
+            assert validation["failed_checks"] == []
+        else:
+            assert fbw_warnings == []
+            assert result["response_validation_status"] == (
+                "not_confirmed" if validation["failed_checks"] else "validated"
+            )
 
 
 class TestBandpassResponseWarningsAndSolverFailures:
     """Plain warnings name what the check covers; solver failures read as one message."""
 
     @pytest.mark.parametrize(
-        ("filter_type", "kwargs", "named"),
+        ("filter_type", "order", "fbw", "kwargs", "failed"),
         [
-            ("butterworth", {}, "passband shape or the points just outside the passband"),
-            ("chebyshev", {"ripple_db": 0.5}, "passband shape, ripple, or the points just"),
+            ("butterworth", 3, 0.20, {}, ["passband_shape"]),
+            ("chebyshev", 3, 0.20, {"ripple_db": 0.5}, ["passband_shape", "ripple"]),
+            ("chebyshev", 9, 0.15, {"ripple_db": 0.1}, ["near_stopband"]),
         ],
     )
-    def test_shape_warning_names_every_part_of_the_shape_check(self, filter_type, kwargs, named):
-        # 20% FBW fails the shape check for both types.
-        result = calculate_bandpass_filter(10e6, 2e6, 50, 3, filter_type, "top", **kwargs)
+    def test_each_failed_check_gets_its_own_warning(self, filter_type, order, fbw, kwargs, failed):
+        """A check that passed is never given as the reason."""
+        result = calculate_bandpass_filter(
+            10e6, 10e6 * fbw, 50, order, filter_type, "top", **kwargs
+        )
+        validation = result["synthesis_validation"]
+        starts = {
+            "passband_shape": "Passband shape not confirmed: shape error ",
+            "ripple": "Passband ripple not confirmed: ripple ",
+            "near_stopband": "Response just outside the passband not confirmed: ",
+        }
 
-        assert result["synthesis_validation"]["shape_validated"] is False
-        [shape_warning] = [w for w in result["warnings"] if "simulated" in w]
-        assert named in shape_warning
-        assert f"ideal {filter_type.title()} response" in shape_warning
-        assert "passband shape is outside" not in shape_warning
+        assert validation["failed_checks"] == failed
+        warned = [
+            check
+            for check, start in starts.items()
+            for w in result["warnings"]
+            if w.startswith(start)
+        ]
+        assert warned == failed
+        for warning in result["warnings"]:
+            assert warning.endswith(
+                "The -3 dB edges match your request; check the response plot before building."
+            )
 
     def test_split_response_warning_says_only_the_center_edges_were_matched(self):
         result = calculate_bandpass_filter(10e6, 1e6, 50, 9, "chebyshev", "top", ripple_db=3.0)
 
-        assert result["synthesis_validation"]["connected_region_count"] > 1
+        assert result["synthesis_validation"]["connected_region_count"] == 5
         assert (
-            "The simulated response crosses -3 dB more than twice, so it is above -3 dB in "
-            "separate ranges (for example, a ripple dip inside the band). Only the edges of the "
-            "range around the center were matched to your request. Check the response plot "
-            "before building."
+            "Single passband not confirmed: the response is above -3 dB in 5 separate ranges "
+            "(for example, a ripple dip inside the band). Only the edges of the range around the "
+            "center were matched to your request. Check the response plot before building."
         ) in result["warnings"]
 
     def test_chebyshev_solver_failure_is_one_plain_message_with_the_reason_chained(self):
@@ -1140,7 +1167,7 @@ class TestBandpassCompatibilityFacades:
             "math",
             "Any",
             "BandpassResult",
-            "BANDPASS_EDGE_CALIBRATION_FBW_MAX",
+            "BANDPASS_TESTED_FBW_MAX",
             "BANDPASS_LUMPED_MODEL_CAUTION_FBW",
             "STANDARD_QU_VALUES",
             "calculate_coupling_coefficients",
@@ -1171,7 +1198,7 @@ class TestBandpassCompatibilityFacades:
             "lowpass_bessel_response",
             "chebyshev_polynomial",
             "magnitude_to_db",
-            "BANDPASS_EDGE_CALIBRATION_FBW_MAX",
+            "BANDPASS_TESTED_FBW_MAX",
             "THREE_DB_DOWN",
             "EDGE_ERROR_LIMIT_REL",
             "PASSBAND_SHAPE_ERROR_LIMIT_DB",

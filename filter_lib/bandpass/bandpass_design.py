@@ -38,7 +38,7 @@ from .resonator_math import (
     combine_resonator_q,
     compute_bandpass_3db_edges,
 )
-from .response_verification import validate_netlist_shape
+from .response_verification import response_check_status, validate_netlist_shape
 from .top_c_calibration import (
     CalibrationInfeasible,
     TopCCalibrationError,
@@ -90,11 +90,9 @@ def _finish_result(
     result.update(
         {
             "synthesis_validation": validation,
-            "response_validation_status": (
-                "validated" if validation["validated"] else "outside_validated_envelope"
-            ),
+            "response_validation_status": response_check_status(validation),
             "warnings": _validation_warnings(
-                result["fbw"], validation, result["filter_type"], preset=preset
+                result["fbw"], validation, result["ripple_db"], preset=preset
             ),
         }
     )
@@ -180,7 +178,9 @@ def calculate_bandpass_filter(
         )
 
         raise_if_cancelled(should_cancel)
-        validation = validate_netlist_shape(result, f0, bw, points=VALIDATION_POINTS)
+        validation = validate_netlist_shape(
+            result, f0, bw, points=VALIDATION_POINTS, should_cancel=should_cancel
+        )
         _finish_result(
             result,
             validation,

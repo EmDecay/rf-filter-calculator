@@ -323,16 +323,24 @@ class TestFormatBandpassTable:
         assert "│ Cs12: 1.000000e-11 F" in output
         assert "100.00 pF" not in output
 
-    def test_outside_envelope_status_and_warnings_are_shown(self, bandpass_result):
+    def test_a_failed_check_and_the_warnings_are_shown(self, bandpass_result):
         result = {
             **bandpass_result,
-            "response_validation_status": "outside_validated_envelope",
+            "response_validation_status": "not_confirmed",
+            "synthesis_validation": {
+                **bandpass_result.get("synthesis_validation", {}),
+                "failed_checks": ["passband_shape"],
+                "max_passband_shape_error_db": 0.51,
+            },
             "warnings": ["Bandwidth too large", "Q values may be unrealistic"],
         }
 
         lines = format_bandpass_table(result, FilterState(show_plot=False))
 
-        assert "Response Check:      Not confirmed; see warnings below" in lines
+        assert (
+            "Response Check:      Passband shape not confirmed: shape error 0.51 dB (limit 0.30 dB)"
+            in lines
+        )
         assert lines[lines.index("\nWarnings:") + 1 :][:2] == [
             "  ⚠ Bandwidth too large",
             "  ⚠ Q values may be unrealistic",

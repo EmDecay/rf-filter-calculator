@@ -24,10 +24,10 @@ from .coupling_math import (
     calculate_tank_capacitors as calculate_tank_capacitors,
 )
 from .design_constants import (
-    BANDPASS_EDGE_CALIBRATION_FBW_MAX as BANDPASS_EDGE_CALIBRATION_FBW_MAX,
+    BANDPASS_LUMPED_MODEL_CAUTION_FBW as BANDPASS_LUMPED_MODEL_CAUTION_FBW,
 )
 from .design_constants import (
-    BANDPASS_LUMPED_MODEL_CAUTION_FBW as BANDPASS_LUMPED_MODEL_CAUTION_FBW,
+    BANDPASS_TESTED_FBW_MAX as BANDPASS_TESTED_FBW_MAX,
 )
 from .g_values import get_g_values as get_g_values
 from .input_validation import _get_fbw_warnings as _get_fbw_warnings

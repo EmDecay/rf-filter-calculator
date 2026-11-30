@@ -5,17 +5,18 @@ locked in as regression (their math is known-good), and the bandpass Top-C
 acceptance matrix gates the synthesized response against the design spec.
 """
 
+import functools
 import math
+import re
 import time
 
 import pytest
 
+from filter_lib.bandpass.bandpass_design import calculate_bandpass_preset
 from filter_lib.bandpass.calculations import calculate_bandpass_filter
-from filter_lib.bandpass.transfer import (
-    chebyshev_3db_deviation,
-    frequency_from_deviation,
-    magnitude_db,
-)
+from filter_lib.bandpass.response_verification import validate_netlist_shape
+from filter_lib.shared.band_presets import band_preset_names
+from filter_lib.shared.cancellation import DesignCancelled
 from filter_lib.shared.lp_hp_base_calculations import (
     calculate_highpass_bessel,
     calculate_highpass_butterworth,
@@ -41,6 +42,8 @@ from filter_lib.shared.netlist_simulation import (
     solve_transducer_power_gain,
 )
 from filter_lib.shared.nodal_solver import make_transducer_gain_evaluator
+from tests import band_preset_oracle as oracle
+from tests import bandpass_response_oracle as response_oracle
 
 
 def test_netlist_facades_preserve_models_builders_solver_and_measurements():
@@ -620,20 +623,48 @@ class TestLowpassHighpassAcceptance:
         assert f_hi == pytest.approx(fc, rel=0.005)
 
 
-_MATRIX_FBWS = (0.01, 0.02, 0.05, 0.10)
+_MATRIX_F0 = 10e6
+# The original columns, then three wider ones up to the tested range (25% FBW).
+_ORIGINAL_MATRIX_FBWS = (0.01, 0.02, 0.05, 0.10)
+_WIDE_MATRIX_FBWS = (0.15, 0.20, 0.25)
+_MATRIX_FBWS = _ORIGINAL_MATRIX_FBWS + _WIDE_MATRIX_FBWS
 _MATRIX_RIPPLES = (0.1, 0.5, 1.0, 3.0)
 # Each rejected cell maps to (user message pattern, solver reason chained as __cause__).
 _END_COUPLING_TOO_WIDE = "bandwidth is too wide for the end capacitors"
-_NEGATIVE_TANK = "Cannot realize this design: resonator capacitor Cp2 would be negative"
 _EDGES_NOT_PLACED = "^Could not place both -3 dB edges where requested .* Try a smaller ripple"
+
+
+def _negative_tanks(*names: str) -> str:
+    noun = "capacitor" if len(names) == 1 else "capacitors"
+    return f"^Cannot realize this design: resonator {noun} {', '.join(names)} would be negative"
+
+
 _UNSUPPORTED_MATRIX_CELLS = {
     ("bessel", 8, 0.10, None): (_END_COUPLING_TOO_WIDE, None),
-    ("bessel", 9, 0.10, None): (_NEGATIVE_TANK, None),
+    ("bessel", 9, 0.10, None): (_negative_tanks("Cp2"), None),
     ("chebyshev", 5, 0.02, 3.0): (_EDGES_NOT_PLACED, "Top-C calibration"),
     ("chebyshev", 7, 0.01, 3.0): (_EDGES_NOT_PLACED, "Top-C calibration"),
     ("chebyshev", 9, 0.02, 3.0): (_EDGES_NOT_PLACED, "Top-C calibration"),
+    # The wide columns: Bessel ends that cannot couple and resonators that go negative.
+    ("bessel", 6, 0.15, None): (_END_COUPLING_TOO_WIDE, None),
+    ("bessel", 7, 0.15, None): (_negative_tanks("Cp2"), None),
+    ("bessel", 8, 0.15, None): (_negative_tanks("Cp2"), None),
+    ("bessel", 9, 0.15, None): (_negative_tanks("Cp1", "Cp2"), None),
+    ("bessel", 5, 0.20, None): (_END_COUPLING_TOO_WIDE, None),
+    ("bessel", 6, 0.20, None): (_negative_tanks("Cp2"), None),
+    ("bessel", 7, 0.20, None): (_negative_tanks("Cp1", "Cp2"), None),
+    ("bessel", 8, 0.20, None): (_negative_tanks("Cp1", "Cp2"), None),
+    ("bessel", 9, 0.20, None): (_negative_tanks("Cp1", "Cp2", "Cp3"), None),
+    ("bessel", 4, 0.25, None): (_END_COUPLING_TOO_WIDE, None),
+    ("bessel", 5, 0.25, None): (_negative_tanks("Cp2"), None),
+    ("bessel", 6, 0.25, None): (_negative_tanks("Cp1", "Cp2"), None),
+    ("bessel", 7, 0.25, None): (_negative_tanks("Cp1", "Cp2", "Cp3"), None),
+    ("bessel", 8, 0.25, None): (_negative_tanks("Cp1", "Cp2", "Cp3"), None),
+    ("bessel", 9, 0.25, None): (_negative_tanks("Cp1", "Cp2", "Cp3", "Cp4"), None),
 }
-_STOPBAND_SAMPLE_ERROR_LIMIT_DB = 8.0
+# The count per column for today's series synthesis: cells that pass the edge,
+# outer-edge and shape gates, cells returned with a check missed, and rejected cells.
+_SPEC_BASELINE_COUNTS = {0.15: (9, 19, 4), 0.20: (1, 26, 5), 0.25: (0, 26, 6)}
 
 _EXHAUSTIVE_BANDPASS_MATRIX = tuple(
     (filter_type, order, fbw, None)
@@ -654,112 +685,69 @@ def _matrix_case_id(case: tuple[str, int, float, float | None]) -> str:
     return f"{filter_type}-n{order}-fbw{fbw:g}{ripple_suffix}"
 
 
-def _independent_top_c_validation(
-    result: dict, f0: float, bw: float, *, points: int = 2001
-) -> dict:
-    """Dense verifier deliberately independent of production validation helpers."""
-    deltas = [-4.0 + 8.0 * index / (points - 1) for index in range(points)]
-    freqs = [frequency_from_deviation(delta, f0, bw) for delta in deltas]
-    n_nodes, branches, in_node, out_node = build_bandpass_top_c_netlist(result)
-    mags = solve_s21(n_nodes, branches, result["z0"], result["z0"], in_node, out_node, freqs)
+@functools.cache
+def _matrix_outcome(cell: tuple[str, int, float, float | None]) -> tuple[object, dict | None]:
+    """One synthesis per cell, shared by its own test and the column counts.
 
-    local_maxima = [
-        index
-        for index, value in enumerate(mags)
-        if (index == 0 or value >= mags[index - 1])
-        and (index == len(mags) - 1 or value >= mags[index + 1])
-    ]
-    center_index = min(
-        local_maxima,
-        key=lambda index: (abs(freqs[index] - f0), -mags[index]),
-    )
-    peak = mags[center_index]
-    threshold = peak / math.sqrt(2.0)
+    Returns the result and its independent measurement, or the rejection and ``None``.
+    """
+    filter_type, order, fbw, ripple_db = cell
+    f0 = _MATRIX_F0
+    kwargs = {} if ripple_db is None else {"ripple_db": ripple_db}
+    try:
+        result = calculate_bandpass_filter(f0, f0 * fbw, 50, order, filter_type, "top", **kwargs)
+    except ValueError as exc:
+        return exc, None
+    return result, response_oracle.independent_top_c_validation(result, f0, f0 * fbw)
 
-    runs: list[tuple[int, int]] = []
-    index = 0
-    while index < len(mags):
-        if mags[index] < threshold:
-            index += 1
+
+def _column_counts(fbws: tuple[float, ...]) -> tuple[int, int, int]:
+    """Independently validated, returned with a check missed, and rejected cells."""
+    counts = {"validated": 0, "not_confirmed": 0, "rejected": 0}
+    for cell in _EXHAUSTIVE_BANDPASS_MATRIX:
+        if cell[2] not in fbws:
             continue
-        start = index
-        while index + 1 < len(mags) and mags[index + 1] >= threshold:
-            index += 1
-        runs.append((start, index))
-        index += 1
-    selected_start, selected_end = next(run for run in runs if run[0] <= center_index <= run[1])
-
-    def interpolate(outside: int, inside: int) -> float:
-        fraction = (threshold - mags[outside]) / (mags[inside] - mags[outside])
-        return freqs[outside] + fraction * (freqs[inside] - freqs[outside])
-
-    measured_low = interpolate(selected_start - 1, selected_start)
-    measured_high = interpolate(selected_end + 1, selected_end)
-    first_start, last_end = runs[0][0], runs[-1][1]
-    outer_low = freqs[0] if first_start == 0 else interpolate(first_start - 1, first_start)
-    outer_high = freqs[-1] if last_end == len(freqs) - 1 else interpolate(last_end + 1, last_end)
-
-    normalized_db = [20.0 * math.log10(mag / peak) for mag in mags]
-    ripple_limit = 1.0
-    ripple_db = result.get("ripple_db") or 0.5
-    if result["filter_type"] == "chebyshev":
-        ripple_limit = 1.0 / chebyshev_3db_deviation(result["n_resonators"], ripple_db)
-    passband_errors = [
-        abs(
-            actual_db
-            - magnitude_db(
-                freq,
-                f0,
-                bw,
-                result["n_resonators"],
-                result["filter_type"],
-                ripple_db,
-            )
+        result, independent = _matrix_outcome(cell)
+        if independent is None:
+            counts["rejected"] += 1
+            continue
+        status, _ = response_oracle.independent_response_check(
+            result, _MATRIX_F0, _MATRIX_F0 * cell[2], independent
         )
-        for freq, delta, actual_db in zip(freqs, deltas, normalized_db)
-        if abs(delta) <= 1.0 + 1e-12
-    ]
-    ripple_samples = [
-        actual_db
-        for delta, actual_db in zip(deltas, normalized_db)
-        if abs(delta) <= ripple_limit + 1e-12
-    ]
-    stopband_samples = {}
-    for delta in (-2.0, -1.5, 1.5, 2.0):
-        sample_index = round((delta + 4.0) * (points - 1) / 8.0)
-        actual_db = normalized_db[sample_index]
-        ideal_db = magnitude_db(
-            freqs[sample_index],
-            f0,
-            bw,
-            result["n_resonators"],
-            result["filter_type"],
-            ripple_db,
-        )
-        stopband_samples[f"{delta:+g}"] = (actual_db, ideal_db)
-
-    return {
-        "f_low": measured_low,
-        "f_high": measured_high,
-        "outer_f_low": outer_low,
-        "outer_f_high": outer_high,
-        "connected_region_count": len(runs),
-        "max_passband_shape_error_db": max(passband_errors),
-        "measured_ripple_db": max(ripple_samples) - min(ripple_samples),
-        "stopband_samples": stopband_samples,
-    }
+        counts[status] += 1
+    return counts["validated"], counts["not_confirmed"], counts["rejected"]
 
 
 class TestBandpassTopCAcceptance:
     """The Top-C circuit as prescribed must realize the designed response.
 
-    The exhaustive matrix studies edge calibration through 10% FBW, but only
-    individual cells whose independently measured edge, shape, and region
-    gates pass may carry a ``validated`` response claim.
+    The exhaustive matrix runs from 1% to 25% FBW, the tested range. Each cell's own
+    independently measured edge, outer-edge and shape gates decide its status: ``validated``
+    when all pass, ``not_confirmed`` with the failed checks otherwise.
     """
 
-    def test_matrix_definition_has_all_128_requested_cells(self):
-        assert len(_EXHAUSTIVE_BANDPASS_MATRIX) == 128
+    def test_matrix_definition_has_all_224_requested_cells(self):
+        assert len(_EXHAUSTIVE_BANDPASS_MATRIX) == 224
+        assert sum(cell[2] in _WIDE_MATRIX_FBWS for cell in _EXHAUSTIVE_BANDPASS_MATRIX) == 96
+
+    @pytest.mark.parametrize("fbw", _WIDE_MATRIX_FBWS)
+    def test_each_wide_column_matches_the_spec_baseline(self, fbw):
+        """The counts recorded for today's series synthesis before the rule changed, as a
+        cross-check."""
+        assert _column_counts((fbw,)) == _SPEC_BASELINE_COUNTS[fbw]
+
+    def test_the_original_columns_keep_their_outcomes(self):
+        """106 validated, 17 not and 5 rejected with the ripple sampled on the sweep alone;
+        measured at the ripple band's own edges too, three 10% Chebyshev cells (three and five
+        resonators at 1 dB, seven at 0.5 dB) miss the ripple limit by 0.006 to 0.021 dB."""
+        assert _column_counts(_ORIGINAL_MATRIX_FBWS) == (103, 20, 5)
+        for cell in (
+            ("chebyshev", 3, 0.10, 1.0),
+            ("chebyshev", 5, 0.10, 1.0),
+            ("chebyshev", 7, 0.10, 0.5),
+        ):
+            result, _ = _matrix_outcome(cell)
+            assert result["synthesis_validation"]["failed_checks"] == ["ripple"], cell
 
     @pytest.mark.parametrize(
         "filter_type, order, fbw, ripple_db",
@@ -767,20 +755,18 @@ class TestBandpassTopCAcceptance:
         ids=[_matrix_case_id(case) for case in _EXHAUSTIVE_BANDPASS_MATRIX],
     )
     def test_exhaustive_response_matrix(self, filter_type, order, fbw, ripple_db):
-        f0 = 10e6
-        kwargs = {} if ripple_db is None else {"ripple_db": ripple_db}
+        f0 = _MATRIX_F0
         cell = (filter_type, order, fbw, ripple_db)
+        result, independent = _matrix_outcome(cell)
         if cell in _UNSUPPORTED_MATRIX_CELLS:
             message, solver_reason = _UNSUPPORTED_MATRIX_CELLS[cell]
-            with pytest.raises(ValueError, match=message) as excinfo:
-                calculate_bandpass_filter(f0, f0 * fbw, 50, order, filter_type, "top", **kwargs)
+            assert isinstance(result, ValueError), f"{cell} was not rejected"
+            assert re.search(message, str(result)), str(result)
             if solver_reason is not None:
                 # Users see one plain message; the solver's reason stays on the chain.
-                assert solver_reason in str(excinfo.value.__cause__)
+                assert solver_reason in str(result.__cause__)
             return
-
-        result = calculate_bandpass_filter(f0, f0 * fbw, 50, order, filter_type, "top", **kwargs)
-        independent = _independent_top_c_validation(result, f0, f0 * fbw)
+        assert independent is not None, f"{cell} was rejected: {result}"
         validation = result["synthesis_validation"]
 
         lower_error = independent["f_low"] / result["f_low"] - 1.0
@@ -808,25 +794,23 @@ class TestBandpassTopCAcceptance:
         )
         shape_ok = (
             independent["max_passband_shape_error_db"] <= 0.30
-            and max_stopband_error <= _STOPBAND_SAMPLE_ERROR_LIMIT_DB
+            and max_stopband_error <= response_oracle.STOPBAND_SAMPLE_ERROR_LIMIT_DB
         )
         if filter_type == "chebyshev":
             shape_ok = shape_ok and independent["measured_ripple_db"] <= ripple_db + 0.20
-        independently_validated = (
-            shape_ok
-            and independent["connected_region_count"] == 1
-            and max(abs(lower_error), abs(upper_error)) <= 1e-3
-            and max(abs(outer_lower_error), abs(outer_upper_error)) <= 1e-3
+        status, failed_checks = response_oracle.independent_response_check(
+            result, f0, f0 * fbw, independent
         )
         assert validation["shape_validated"] is shape_ok
-        assert validation["validated"] is independently_validated
         assert validation["outer_skirt_edge_validated"] is (
             independent["connected_region_count"] == 1
             and max(abs(outer_lower_error), abs(outer_upper_error)) <= 1e-3
         )
-        assert result["response_validation_status"] == (
-            "validated" if independently_validated else "outside_validated_envelope"
-        )
+        # Each gate separately, then the status they decide.
+        independently_validated = status == "validated"
+        assert validation["failed_checks"] == failed_checks
+        assert result["response_validation_status"] == status
+        assert validation["validated"] is independently_validated
 
         for key, (actual_db, ideal_db) in independent["stopband_samples"].items():
             assert math.isfinite(actual_db)
@@ -838,16 +822,16 @@ class TestBandpassTopCAcceptance:
             max_stopband_error, abs=1e-9
         )
         assert validation["stopband_samples_validated"] is (
-            max_stopband_error <= _STOPBAND_SAMPLE_ERROR_LIMIT_DB
+            max_stopband_error <= response_oracle.STOPBAND_SAMPLE_ERROR_LIMIT_DB
         )
         assert validation["validation_limits"] == {
             "edge_error_rel": 1e-3,
             "passband_shape_error_db": 0.30,
             "chebyshev_ripple_allowance_db": 0.20,
-            "representative_stopband_sample_error_db": _STOPBAND_SAMPLE_ERROR_LIMIT_DB,
+            "representative_stopband_sample_error_db": response_oracle.STOPBAND_SAMPLE_ERROR_LIMIT_DB,
         }
         if independently_validated:
-            assert max_stopband_error <= _STOPBAND_SAMPLE_ERROR_LIMIT_DB
+            assert max_stopband_error <= response_oracle.STOPBAND_SAMPLE_ERROR_LIMIT_DB
 
         assert validation["iterations"] <= 12
         assert validation["calibration_points"] == 401
@@ -856,7 +840,8 @@ class TestBandpassTopCAcceptance:
         if filter_type == "chebyshev" and ripple_db == 3.0:
             assert independent["connected_region_count"] > 1
             assert validation["outer_skirt_edge_validated"] is False
-            assert result["response_validation_status"] == "outside_validated_envelope"
+            assert result["response_validation_status"] == "not_confirmed"
+            assert validation["failed_checks"][0] == "single_passband"
             assert any(
                 "Only the edges of the range around the center were matched" in warning
                 for warning in result["warnings"]
@@ -874,7 +859,7 @@ class TestBandpassTopCAcceptance:
         with its own requested ripple, shape, and true -3 dB edges."""
         f0, bw = 10e6, 0.5e6
         result = calculate_bandpass_filter(f0, bw, 50, 3, "chebyshev", "top", ripple_db=0.25)
-        independent = _independent_top_c_validation(result, f0, bw)
+        independent = response_oracle.independent_top_c_validation(result, f0, bw)
 
         assert result["ripple_db"] == 0.25
         assert independent["connected_region_count"] == 1
@@ -894,6 +879,212 @@ class TestBandpassTopCAcceptance:
         """High-order Bessel at wide FBW needs Rp <= Z0: no real series-C exists."""
         with pytest.raises(ValueError, match="too wide for the end capacitors|would be negative"):
             calculate_bandpass_filter(10e6, 1.5e6, 50, 7, "bessel", "top")
+
+
+class TestBandpassResponseCheckStatus:
+    """Within the tested range (25% FBW) each design's own gates decide its status."""
+
+    def test_the_20_percent_bessel_four_resonator_cell_is_validated(self):
+        """Only the old 10% ceiling kept this cell from passing; its gates all pass."""
+        result, _ = _matrix_outcome(("bessel", 4, 0.20, None))
+        validation = result["synthesis_validation"]
+
+        assert result["response_validation_status"] == "validated"
+        assert validation["failed_checks"] == []
+        assert validation["validated"] is True
+        assert validation["max_passband_shape_error_db"] == pytest.approx(0.1673, abs=5e-5)
+
+    def test_a_measured_shape_failure_inside_the_range_is_a_missed_limit(self):
+        result, _ = _matrix_outcome(("butterworth", 3, 0.20, None))
+        validation = result["synthesis_validation"]
+
+        assert result["response_validation_status"] == "not_confirmed"
+        assert validation["failed_checks"] == ["passband_shape"]
+        assert (
+            validation["max_passband_shape_error_db"]
+            > response_oracle.PASSBAND_SHAPE_ERROR_LIMIT_DB
+        )
+
+    def test_a_30_percent_design_is_outside_the_tested_range(self):
+        """Its shape error is measured, above the limit, but not judged: "Not checked"."""
+        result = calculate_bandpass_filter(10e6, 3e6, 50, 3, "butterworth", "top")
+        validation = result["synthesis_validation"]
+
+        assert result["response_validation_status"] == "outside_tested_range"
+        assert validation["failed_checks"] == []
+        assert validation["validated"] is False
+        assert (
+            validation["max_passband_shape_error_db"]
+            > response_oracle.PASSBAND_SHAPE_ERROR_LIMIT_DB
+        )
+
+    def test_above_the_range_a_split_passband_is_still_a_failure(self):
+        """The one-passband gate observes the circuit directly, so it applies at any width."""
+        result = calculate_bandpass_filter(10e6, 3e6, 50, 3, "chebyshev", "top", ripple_db=3.0)
+
+        assert result["response_validation_status"] == "outside_tested_range"
+        assert result["synthesis_validation"]["failed_checks"] == ["single_passband"]
+
+    def test_the_ripple_is_measured_at_the_band_edges_and_refined_peaks(self):
+        """Sampled on the sweep alone these designs read under their ripple limit: 0.4457 dB of
+        0.45 dB (the band edge, 0.4602 dB down, falls between points) and 1.19999 dB of 1.2 dB
+        (an interior peak does)."""
+        for bw, ripple_db, measured in ((1.2e6, 0.25, 0.46015613), (927.6e3, 1.0, 1.20003329)):
+            result = calculate_bandpass_filter(
+                10e6, bw, 50, 3, "chebyshev", "top", ripple_db=ripple_db
+            )
+            validation = result["synthesis_validation"]
+
+            assert validation["measured_passband_variation_db"] == pytest.approx(measured, abs=1e-7)
+            assert validation["failed_checks"] == ["ripple"]
+
+    def test_the_ripple_refinement_stops_at_the_first_poll_after_the_flag(self):
+        result = calculate_bandpass_filter(10e6, 1.2e6, 50, 3, "chebyshev", "top", ripple_db=0.25)
+        polls = []
+
+        def cancelled() -> bool:
+            polls.append(None)
+            return True
+
+        started = time.perf_counter()
+        with pytest.raises(DesignCancelled):
+            validate_netlist_shape(result, result["f0"], result["bw"], should_cancel=cancelled)
+
+        assert len(polls) == 1
+        assert time.perf_counter() - started < 1.0
+
+    def test_a_hand_entered_design_passes_its_cancellation_to_the_check(self, monkeypatch):
+        from filter_lib.bandpass import bandpass_design
+
+        seen = []
+        real = bandpass_design.validate_netlist_shape
+
+        def recording(*args, **kwargs):
+            seen.append(kwargs.get("should_cancel"))
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(bandpass_design, "validate_netlist_shape", recording)
+
+        def never() -> bool:
+            return False
+
+        calculate_bandpass_filter(10e6, 1e6, 50, 3, "chebyshev", "top", should_cancel=never)
+
+        assert seen == [never]
+
+    def test_the_tested_range_includes_its_25_percent_end(self):
+        result, _ = _matrix_outcome(("butterworth", 2, 0.25, None))
+
+        assert result["fbw"] == 0.25
+        assert result["response_validation_status"] == "not_confirmed"
+
+
+_PRESET_FAMILIES = (("chebyshev", 0.1), ("chebyshev", 0.5), ("butterworth", None), ("bessel", None))
+# Every band at three resonators, at the 0.1 dB and 0.5 dB ripples and at the 0.5 dB limit of
+# Butterworth and Bessel, then the cell whose remedies run out: nine resonators on 70cm try
+# every edge headroom and every internal ripple down to 75% of the request, and miss the mask.
+_PRESET_EXHAUSTION_CELL = ("70cm", "chebyshev", 0.1, 9)
+_PRESET_MATRIX = tuple(
+    (band, filter_type, ripple_db, 3)
+    for band in band_preset_names()
+    for filter_type, ripple_db in _PRESET_FAMILIES
+) + (_PRESET_EXHAUSTION_CELL,)
+_UNSUPPORTED_PRESET_CELLS = {("80m", "bessel", None, 3): _END_COUPLING_TOO_WIDE}
+_CONTAINMENT_ALLOWANCE_DB = 0.001
+_RIPPLE_REMEDY_FLOOR = 0.75
+
+
+def _preset_case_id(case: tuple[str, str, float | None, int]) -> str:
+    band, filter_type, ripple_db, order = case
+    ripple_suffix = "" if ripple_db is None else f"-r{ripple_db:g}"
+    return f"{band}-{filter_type}-n{order}{ripple_suffix}"
+
+
+class TestBandpassPresetAcceptance:
+    """Band-pass presets: the edge gate, containment and the response check, each separately.
+
+    A preset's edge gate: the two crossings of the passband level land on their
+    calibration targets. Containment is the lowest gain over the whole mask. The response
+    check is the same per-gate rule as for a hand-entered design, about the calculated
+    half-power landmarks.
+    """
+
+    @pytest.mark.parametrize(
+        "band, filter_type, ripple_db, order",
+        _PRESET_MATRIX,
+        ids=[_preset_case_id(case) for case in _PRESET_MATRIX],
+    )
+    def test_preset_response_matrix(self, band, filter_type, ripple_db, order):
+        kwargs = {} if ripple_db is None else {"ripple_db": ripple_db}
+        cell = (band, filter_type, ripple_db, order)
+        if cell in _UNSUPPORTED_PRESET_CELLS:
+            with pytest.raises(ValueError, match=_UNSUPPORTED_PRESET_CELLS[cell]):
+                calculate_bandpass_preset(band, 50.0, order, filter_type, "top", **kwargs)
+            return
+
+        result = calculate_bandpass_preset(band, 50.0, order, filter_type, "top", **kwargs)
+        preset = result["band_preset"]
+        validation = result["synthesis_validation"]
+        f0, bw = result["f0"], result["bw"]
+        # The limit, the mask and the targets come from the cell and the band data, never from
+        # the result under test: the mask, or the mask widened by its edge headroom step.
+        limit_db = oracle.passband_limit_db(filter_type, ripple_db)
+        level_db = -limit_db
+        mask_low, mask_high = oracle.mask(*oracle.band_edges(band))
+        targets = (mask_low, mask_high)
+        if preset["remedy"]["kind"] == "edge_headroom":
+            span = (mask_high - mask_low) * (
+                1 + oracle.WIDENING_STEPS[preset["remedy"]["step"] - 1]
+            )
+            t_high = span / 2 + math.sqrt(span**2 / 4 + mask_low * mask_high)
+            targets = (mask_low * mask_high / t_high, t_high)
+        assert preset["passband_limit_db"] == limit_db
+        assert preset["mask_hz"] == pytest.approx([mask_low, mask_high], rel=1e-12)
+        assert preset["remedy"]["targets_hz"] == pytest.approx(list(targets), rel=1e-12)
+        independent = response_oracle.independent_top_c_validation(
+            result, f0, bw, level_db=level_db
+        )
+
+        # Edge gate: the level's two crossings on their targets.
+        for measured, target in zip(independent["level_crossings"], targets):
+            assert abs(measured / target - 1.0) <= response_oracle.EDGE_ERROR_LIMIT_REL
+        assert validation["measured_level_crossings_hz"] == pytest.approx(
+            list(independent["level_crossings"]), rel=1e-5
+        )
+        # The printed -3 dB edges are the circuit's own half-power landmarks.
+        assert independent["f_low"] == pytest.approx(
+            result["f_low"], rel=response_oracle.EDGE_ERROR_LIMIT_REL
+        )
+        assert independent["f_high"] == pytest.approx(
+            result["f_high"], rel=response_oracle.EDGE_ERROR_LIMIT_REL
+        )
+
+        # Containment: the lowest gain over the whole mask, found independently.
+        lowest_db, _ = oracle.minimum_over(oracle.Circuit(result), mask_low, mask_high)
+        met = lowest_db >= level_db - _CONTAINMENT_ALLOWANCE_DB
+        assert preset["containment"]["status"] == ("mask_met" if met else "mask_missed")
+        assert preset["containment"]["min_gain_db"] == pytest.approx(lowest_db, abs=1e-5)
+
+        # Response check: gate by gate, then the status they decide.
+        status, failed_checks = response_oracle.independent_response_check(
+            result, f0, bw, independent
+        )
+        assert validation["failed_checks"] == failed_checks
+        assert result["response_validation_status"] == status
+
+        # The internal-ripple remedy stays within its bound (75% of the request), and the shape
+        # is still judged against the requested ripple: a lower internal ripple validates a
+        # cell only when the circuit demonstrates it.
+        internal = preset["internal_ripple_db"]
+        if internal is not None:
+            assert _RIPPLE_REMEDY_FLOOR * ripple_db - 1e-12 <= internal < ripple_db
+            assert result["ripple_db"] == ripple_db
+        if cell == _PRESET_EXHAUSTION_CELL:
+            # 1 trial, 8 widenings and 10 ripple steps: every remedy ran out, the internal
+            # ripple down to 75%.
+            assert preset["calibrations"] == 19
+            assert preset["containment"]["status"] == "mask_missed"
+            assert (preset["remedy"]["kind"], preset["remedy"]["step"]) == ("edge_headroom", 3)
 
 
 class TestBuilders:

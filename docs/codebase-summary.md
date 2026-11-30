@@ -126,6 +126,14 @@ Bandpass supports Top-C series coupling only. The engine:
 3. independently verifies both −3 dB skirts and response shape;
 4. returns requested, internal-synthesis, Q-model, and validation metadata.
 
+`bandpass/response_verification.py` decides the response check: up to
+`BANDPASS_TESTED_FBW_MAX` (25% FBW) the design's own checks give `validated`, or
+`not_confirmed` with `failed_checks` (`single_passband`, `outer_edges`, `passband_shape`,
+`ripple`, `near_stopband`); above it the status is `outside_tested_range` and only the checks
+that observe the circuit directly (one passband, its outer edges) are judged.
+`bandpass/response_check_text.py` words each failed check from its own measurement; the table
+header (`display.response_check_lines`) and the warnings use it.
+
 A band preset takes its own path, `bandpass_design.calculate_bandpass_preset`: it calibrates the
 outward crossings of the passband limit onto the preset's mask, checks the lowest gain over the
 whole mask, and on a miss tries the bounded remedies of `bandpass/preset_containment.py` (edge
@@ -133,8 +141,9 @@ headroom, then a smaller internal ripple for Chebyshev), each trial one calibrat
 design's budget. The result's `band_preset` record carries the mask check and the remedy; the
 response check still reports the shape.
 
-The 128-cell support study is encoded in tests, but every generated design carries its
-own `response_validation_status`. Bessel's flat-delay property applies only to the
+The 224-cell support study (1% to 25% FBW) and the band-pass preset cells are encoded in tests
+(`tests/test_netlist_simulation.py`, judged by `tests/bandpass_response_oracle.py`), but every
+generated design carries its own `response_validation_status`. Bessel's flat-delay property applies only to the
 lowpass prototype; transformed HP/BP phase is not claimed without external verification.
 
 ## Physical-part realization
