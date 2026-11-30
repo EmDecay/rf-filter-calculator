@@ -566,10 +566,12 @@ only labels changed.
   missed mask (a mask check stopped by the calculation limit gives its own reason); with
   `--sim-build`, a split passband (the response above its half-power level, 3 dB below the
   case's reference peak, in separate ranges, each case after retuning its trimmers) and a
-  trimmer that cannot reach its setting. A case that did not converge, or whose split is shown
-  only with frequencies beyond the qualified range, is "Not checked". A build adds one "Not checked" line for the build limits not assessed yet
-  (band-edge or cutoff displacement, a preset's band per case, band-pass loss), so no result
-  reaches the last headline yet. Toroid windings, every trimmer's assumed series inductance
+  trimmer that cannot reach its setting. A split seen in the simulated points counts even when
+  the measurement did not converge; a case that did not converge and shows one range, or whose
+  split is shown only with frequencies beyond the qualified range, is "Not checked". A build
+  adds one "Not checked" line for the build limits not assessed yet (band-edge or cutoff
+  displacement, a preset's band per case, band-pass loss), so no result reaches the last
+  headline yet. Toroid windings, every trimmer's assumed series inductance
   and the assumed tolerances a trimmer fit rests on are listed as assumptions. An unknown part,
   response-check or mask state raises instead of passing.
 - **JSON** gains a last key, `buildability`: `headline` (`cannot_be_built`,

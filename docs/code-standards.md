@@ -417,8 +417,8 @@ enforces over every constant and builder:
   `"Standard capacitor values" (not --no-match)` (`control_hint`, with the labels from
   `design/render_options.py`, `design/inductor_option_inputs.py` and `shared/eseries.py`).
 - It uses the plain terms above (no "realized", "nominal build", "screened", snake_case).
-- An "Assumes" line is listed but never sets the headline; a measurement that is missing or
-  did not converge is "Not checked", never a pass.
+- An "Assumes" line is listed but never sets the headline; a measurement that is missing, or
+  did not converge without showing a miss, is "Not checked", never a pass.
 
 Whether a wizard or web control applies to the chosen output is decided only by
 `design/option_applicability.py`, which restates the CLI's accept/refuse rules and is tested

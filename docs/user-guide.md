@@ -706,7 +706,8 @@ The headline is the first of these that applies:
 The lines under it list every cause (`Because:`), every missed limit with its value and limit
 or its count of cases (`Missed limit:`), every check that did not run with how to run it or why
 it cannot (`Not checked:`), and every assumption (`Assumes:`). Assumptions never set the
-headline. A measurement that is missing or did not converge is "Not checked", never a pass.
+headline. A measurement that is missing, or did not converge without showing a miss, is "Not
+checked", never a pass.
 
 - **Catalogued** means in the calculator's sourced part data
   ([Component Data Sources](component-data-sources.md)): the Murata capacitors from 0.5 pF to
@@ -720,9 +721,10 @@ headline. A measurement that is missing or did not converge is "Not checked", ne
   band-pass response check, a preset's mask) and says the tolerance spread was not checked
   (without standard values, that the build needs them). **With "Simulate the built filter"**
   (`--sim-build`) it also reports a split passband (each case after retuning its trimmers)
-  and a trimmer that cannot reach its setting. A case whose measurement did not converge, or
-  whose split is shown only with frequencies where a chosen part is not qualified, is "Not
-  checked", not a pass. The build simulation does not yet judge how far tolerances move the
+  and a trimmer that cannot reach its setting. A split seen in the simulated points counts even
+  when the case's measurement did not converge; a case that did not converge and shows one
+  range, or whose split is shown only with frequencies where a chosen part is not qualified,
+  is "Not checked", not a pass. The build simulation does not yet judge how far tolerances move the
   band edges or cutoff, whether every case keeps a preset's band inside the passband, or the
   loss, and one "Not checked" line says so. Until it does, no result with a build gets the
   last headline.

@@ -8068,11 +8068,11 @@
      "holds_from_phase": 6,
      "value": {
       "cases": 25,
-      "split_passband_cases": 24,
+      "split_passband_cases": 25,
       "nominal_split": true,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 1
+      "unresolved_cases": 0
      }
     },
     "verdict": {
@@ -8081,7 +8081,7 @@
       "headline": "H3",
       "because": {},
       "missed": ["split_passband"],
-      "not_checked": ["unresolved_cases", "build_limits_not_assessed"],
+      "not_checked": ["build_limits_not_assessed"],
       "assumes": {}
      }
     }

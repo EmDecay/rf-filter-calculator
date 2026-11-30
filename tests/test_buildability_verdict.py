@@ -499,17 +499,19 @@ def test_build_cases_are_judged_after_retuning_and_unresolved_ones_are_not_check
         ScreeningCase("a", (), _measurement(2), _tuning(1)),
         # Split after retuning: counted.
         ScreeningCase("b", (), _measurement(1), _tuning(2)),
-        # Did not converge: not checked, never counted as split.
-        ScreeningCase("c", (), _measurement(2), _tuning(2, converged=False)),
+        # Did not converge, one range: not checked, never counted as passing.
+        ScreeningCase("c", (), _measurement(2), _tuning(1, converged=False)),
         # A trimmer that cannot reach its setting.
         ScreeningCase("d", (), _measurement(1), _tuning(1, in_range=False)),
+        # Did not converge, but its evaluated points already show the split: counted.
+        ScreeningCase("e", (), _measurement(1), _tuning(2, converged=False)),
     ]
     findings = _with_cases(outcome, cases)
 
     by_code = {line.code: line for line in findings}
-    assert by_code["split_passband"].text == text.split_passband_line(1, 5, False)
-    assert by_code["trimmer_out_of_range"].text == text.trimmer_out_of_range_line(1, 5)
-    assert by_code["unresolved_cases"].text == text.unresolved_cases_line(1, 5)
+    assert by_code["split_passband"].text == text.split_passband_line(2, 6, False)
+    assert by_code["trimmer_out_of_range"].text == text.trimmer_out_of_range_line(1, 6)
+    assert by_code["unresolved_cases"].text == text.unresolved_cases_line(1, 6)
     assert headline(findings) == text.MISSES_A_LIMIT
 
 

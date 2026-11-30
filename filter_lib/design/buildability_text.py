@@ -300,7 +300,8 @@ def unresolved_cases_line(count: int, total: int) -> str:
     """Build cases whose measurement did not converge."""
     return _line(
         NOT_CHECKED,
-        f"the response of {_of_cases(count, total)}. Their measurement did not converge.",
+        f"a single passband in {_of_cases(count, total)}. Their measurement did not converge, "
+        "so a split cannot be ruled out.",
     )
 
 
