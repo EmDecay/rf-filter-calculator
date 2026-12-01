@@ -28,6 +28,7 @@ Calculates LC filter component values for RF engineers and amateur radio operato
   - [3.0.0, Continued](project-changelog-3.0.0-bandpass.md) - The rest of the 3.0.0 entry, from the band-pass response check on
   - [2.3.0 and Earlier](project-changelog-2.x.md) - Entries before 3.0.0
 - [Testing Guide](testing.md) - Test suite documentation and coverage
+- [Versions and Releases](release-process.md) - How version numbers are chosen, when they change, and how a release is made
 - [Textual Wizard Patterns](textual-wizard-patterns.md) - Developer guide to wizard screen architecture
 
 ## Features

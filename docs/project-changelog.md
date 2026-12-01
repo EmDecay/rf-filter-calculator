@@ -10,9 +10,12 @@ The changelog has three pages:
   support and documentation;
 - [2.3.0 and earlier](project-changelog-2.x.md).
 
-## Unreleased — 3.0.0 (Worst-Case Capacitor Choice, Inductor Suggestions, Chip Inductors, Band-Pass Trimmers, Band Presets, Industry-Standard Filter Terms)
+Changes made after the newest release go under an unnumbered `## Unreleased` heading above it;
+[Versions and Releases](release-process.md) says how versions are numbered and released.
 
-The next release is 3.0.0: it removes and renames public names (listed below) without
+## 3.0.0 — 2026-12-01 — Buildable Designs from HF to UHF
+
+The first tagged release. It removes and renames public names (listed below) without
 compatibility aliases.
 
 ### Release summary

@@ -641,4 +641,5 @@ Do not hide a failing gate or reduce coverage to land a change.
 Update documentation only when behavior, setup, architecture, public contracts, or maintainer
 decisions change. Verify commands execute as written, schema examples use real field names, and
 claims match the final test/build evidence. Historical changelog entries remain historical;
-new reality belongs in the newest release entry and current reference documents.
+new reality belongs in the `## Unreleased` changelog entry
+([Versions and Releases](release-process.md)) and current reference documents.

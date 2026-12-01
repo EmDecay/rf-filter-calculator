@@ -55,8 +55,10 @@ For each review round: the reviewer, the commit reviewed, and what was decided.
       CI also requires 90% coverage
       ([Testing Guide](https://github.com/EmDecay/rf-filter-calculator/blob/main/docs/testing.md#quality-gates)).
 - [ ] **Docs and changelog.** A change users can see (output, flags, wizard or web UI
-      controls, JSON keys or CSV columns) updates the affected docs and the newest entry in
-      `docs/project-changelog.md`. Documented `uv run filter-calc` examples still run as
+      controls, JSON keys or CSV columns) updates the affected docs and adds an entry under
+      `## Unreleased` at the top of `docs/project-changelog.md`, starting that heading if
+      there is none
+      ([Versions and Releases](https://github.com/EmDecay/rf-filter-calculator/blob/main/docs/release-process.md)). Documented `uv run filter-calc` examples still run as
       written; the tests run them.
 - [ ] **Command line, wizard and web UI agree.** A new input or rule goes through
       `filter_lib.design`, and `design/option_applicability.py` decides when an option

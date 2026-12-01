@@ -1,7 +1,7 @@
 # System Architecture
 
 **Last updated:** November 30, 2026
-**Applies to:** RF Filter Calculator 3.0.0 (unreleased)
+**Applies to:** RF Filter Calculator 3.0.0
 
 ## Overview
 

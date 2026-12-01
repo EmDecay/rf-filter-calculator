@@ -59,6 +59,12 @@ uv sync --extra web                  # add --group dev for development
 
 For an installed package, the same extra is `pip install "rf-filter-calculator[web]"`.
 
+To install a [release](https://github.com/EmDecay/rf-filter-calculator/releases) as the
+`filter-calc` command, without a clone (leave out `[web]` if you do not need the web UI):
+```bash
+uv tool install "rf-filter-calculator[web] @ git+https://github.com/EmDecay/rf-filter-calculator@v3.0.0"
+```
+
 ## Quick Start
 
 ### Command line
@@ -309,7 +315,7 @@ The deck prints load-node voltage. Its comment gives the transducer-gain express
 
 ## Release Notes
 
-### Worst-case capacitor choice and inductor suggestions (v3.0.0, unreleased)
+### Worst-case capacitor choice and inductor suggestions (v3.0.0)
 
 Version 3.0.0 is a breaking release. It chooses each standard capacitor by its worst case within a sourced tolerance (`--capacitor-grade`, `--capacitor-tolerance`, `--stray-capacitance`), and it replaces the toroid-only options with generic inductor suggestions: `--inductor-suggestions` replaces `--no-toroids`, `--toroid-full`, and `--toroid-compact`, and `--build-inductors` replaces `--no-toroid-build`. The deprecated `--sim-matched` is removed; use `--sim-build`. Old names have no aliases. It also adds sourced chip inductor suggestions for VHF/UHF designs (to about 450 MHz), with their self-capacitance in the build simulation and SPICE. For HF designs the inductor change alters labels only, except where a chip inductor now qualifies for an inductor that had no toroid. It adds U.S. amateur band presets (`--band`, **Band preset** in the wizard and web UI); `--band` no longer abbreviates `--bandwidth`. A band-pass coupler between resonators below 1 pF is now built as a capacitor T of catalogued parts (`--coupler-parts`, **Coupler parts**; `direct` keeps the single part or pair), so many VHF band-pass designs whose couplers had no part now get catalogued ones, and the verdict judges every coupler between resonators against a 10% coupler limit. A band-pass end whose series capacitor would be below 1 pF is now tapped by default, which changes that design's calculated values (`--end-coupling series` keeps the series design), and the verdict judges every end with parts against a 20% end limit. Opt-in adjustable couplers and ends (`--coupler-parts adjustable-tee`, `--end-coupling adjustable-tapped`) add trimmers that alignment sets. A band-pass table now gives the resonator Qu needed for 1, 2 and 3 dB of added loss and the loss with each suggested coil at its stated minimum Q, and the verdict holds band-pass loss against a 1.5 dB limit; `--inductor-q stated` builds with those stated Q values. With `--sim-build` the verdict now judges every tolerance case (how far the passband moves, a single passband, trimmer range, a preset's band), so a build can reach its last headline. The extra random tolerance cases are now drawn per part, so a given `--seed` gives different cases than before. See [Migrating from 2.x](docs/user-guide.md#migrating-from-2x) and [docs/project-changelog.md](docs/project-changelog.md).
 
