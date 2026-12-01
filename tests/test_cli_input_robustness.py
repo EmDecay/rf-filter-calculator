@@ -339,8 +339,9 @@ _INVALID = [
         "filter-calc lowpass: error: There are no inductor suggestions to build with when "
         "Inductor suggestions is None; the build uses the calculated inductances",
     ),
+    # A forced kind needs the parts built; "calculated" there is what leaving it out gives.
     (
-        "hp bw t 10MHz --build-inductors calculated",
+        "hp bw t 10MHz --build-inductors chip",
         2,
         "filter-calc highpass: error: --build-inductors requires --sim-build or --format spice",
     ),

@@ -2,6 +2,7 @@
 
 from argparse import Namespace
 
+from .capacitor_grades import DEFAULT_GRADE
 from .cli_aliases import (
     DEFAULT_COMPONENTS,
     DEFAULT_IMPEDANCE,
@@ -9,8 +10,8 @@ from .cli_aliases import (
     DEFAULT_RESONATORS,
 )
 from .cli_validation_error import usage_error
-from .coupler_tee import COUPLER_PARTS_FLAG
-from .end_coupling import END_COUPLING_FLAG
+from .coupler_tee import COUPLER_PARTS_FLAG, DEFAULT_COUPLER_PARTS
+from .end_coupling import DEFAULT_END_COUPLING, END_COUPLING_FLAG
 from .eseries import (
     CAPACITOR_GRADE_FLAG,
     CAPACITOR_TOLERANCE_FLAG,
@@ -19,6 +20,7 @@ from .eseries import (
 )
 from .inductor_suggestion import (
     BUILD_INDUCTORS_FLAG,
+    CALCULATED,
     DEFAULT_BUILD_INDUCTORS,
     DEFAULT_INDUCTOR_DETAIL,
     INDUCTOR_SUGGESTIONS_FLAG,
@@ -276,26 +278,48 @@ def _validate_build_mode(args: Namespace) -> None:
         usage_error(args, f"--loss-reference-frequency needs a Q option: {q_options}")
 
 
-# Options whose ``auto`` choice is what leaving the option out means. As the wizard and web
-# do, the CLI counts an explicit ``auto`` as left out, so it is never refused where the option
+# Each option's default choice: given explicitly, it is what leaving the option out means. As
+# the wizard and web do, the CLI counts it as left out, so it is never refused where the option
 # cannot apply.
-AUTO_MEANS_LEFT_OUT = ("coupler_parts", "end_coupling", "build_inductors")
-AUTO = "auto"
+DEFAULT_CHOICES = {
+    "coupler_parts": DEFAULT_COUPLER_PARTS,
+    "end_coupling": DEFAULT_END_COUPLING,
+    "build_inductors": DEFAULT_BUILD_INDUCTORS,
+    "capacitor_grade": DEFAULT_GRADE,
+    "inductor_suggestions": DEFAULT_INDUCTOR_DETAIL,
+}
 
 
-def treat_auto_as_left_out(args: Namespace) -> None:
-    """Clear each option of ``AUTO_MEANS_LEFT_OUT`` given as ``auto`` (``None``: left out)."""
-    for name in AUTO_MEANS_LEFT_OUT:
-        if getattr(args, name, None) == AUTO:
+def _builds_parts(args: Namespace) -> bool:
+    """Whether the build simulation or a chosen-parts SPICE deck runs (where the inductors
+    in the build apply)."""
+    if getattr(args, "sim_build", False):
+        return True
+    realization = getattr(args, "spice_realization", None) or "nominal-build"
+    return getattr(args, "format", "table") == "spice" and realization == "nominal-build"
+
+
+def treat_defaults_as_left_out(args: Namespace) -> None:
+    """Clear each option given as its default (``DEFAULT_CHOICES``; ``None`` is left out).
+
+    ``--build-inductors calculated`` is cleared too where no build or chosen-parts deck runs:
+    there the calculated values are what leaving it out gives, as in the wizard and web,
+    while a build keeps it.
+    """
+    for name, default in DEFAULT_CHOICES.items():
+        if getattr(args, name, None) == default:
             setattr(args, name, None)
+    if getattr(args, "build_inductors", None) == CALCULATED and not _builds_parts(args):
+        args.build_inductors = None
 
 
 def validate_output_mode_args(args: Namespace) -> None:
     """Reject supplied output options that the selected mode cannot honor.
 
-    An explicit ``auto`` is first counted as the option left out (``treat_auto_as_left_out``).
+    An option given as its default is first counted as left out
+    (``treat_defaults_as_left_out``).
     """
-    treat_auto_as_left_out(args)
+    treat_defaults_as_left_out(args)
     _validate_primary_output_mode(args)
     _validate_plot_data_mode(args)
     _validate_build_mode(args)

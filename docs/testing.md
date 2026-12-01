@@ -222,9 +222,11 @@ measured field of `synthesis_validation`.
   ([test_design_render_and_export.py](../tests/test_design_render_and_export.py),
   [test_wizard_cli_parity.py](../tests/test_wizard_cli_parity.py), whose helper removes only
   that one line feed)
-- an explicit `auto` for `--coupler-parts`, `--end-coupling` or `--build-inductors` prints
-  what the command prints without it, also where the option cannot apply, while any other
-  choice is still refused there ([test_cli_explicit_auto.py](../tests/test_cli_explicit_auto.py))
+- an option given as its default (every `auto`, `--capacitor-grade standard`,
+  `--inductor-suggestions best`, and `--build-inductors calculated` where nothing builds the
+  parts) prints what the command prints without it, also where the option cannot apply, while
+  any other choice is still refused there and `calculated` still applies to a build or
+  chosen-parts deck ([test_cli_explicit_defaults.py](../tests/test_cli_explicit_defaults.py))
 - a representative grid that touches every CLI option for each filter kind: valid commands
   exit 0 with well-formed output, and invalid or extreme input exits 1 or 2 with a one-line
   message and no traceback ([test_cli_input_robustness.py](../tests/test_cli_input_robustness.py))

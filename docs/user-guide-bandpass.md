@@ -274,7 +274,7 @@ total shunt and the lowest values ([coupler_tee.py](../filter_lib/shared/coupler
 `--end-coupling`) sets how the source and load connect to the end resonators. It changes the
 calculated design, so unlike the capacitor choices it needs no E-series and every output uses
 it: the table, values only, raw units, JSON, CSV, both SPICE decks and the response data. Only
-`--explain` refuses it.
+`--explain` refuses it (a choice other than `auto`, which is what leaving it out means).
 
 | Wizard and web | CLI | Each end |
 |---|---|---|
