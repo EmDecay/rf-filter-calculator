@@ -247,7 +247,7 @@ It prints its address (by default `http://127.0.0.1:8765/`) and serves until you
 - A result panel showing exactly the text the command line prints for the same settings, with a **Copy** button.
 - An optional **response graph**, drawn from the same frequency data as `--plot-data`.
 - **Downloads**: Design (JSON), Components (CSV), SPICE – calculated values, SPICE – chosen parts, and response data (JSON or CSV), each identical to the matching command-line output.
-- The **Allow capacitors below 1 pF** option and the optional build simulation (**Simulate the built filter**). A calculation that runs longer than 60 seconds is stopped.
+- The **Allow capacitors below 1 pF** option and the optional build simulation (**Simulate the built filter**). A calculation that runs longer than 180 seconds is stopped.
 - The same options, labels, defaults, and order as the wizard. An option that cannot apply to the chosen format is disabled with the reason under it, and downloads use the inputs of the result shown; a notice says when the form has changed since.
 
 **Local by design.** The web UI is meant for use on your own computer. It listens only on the loopback address unless you pass `--host`, warns when you do, and has no login. It accepts form submissions only from its own page, so other websites you visit cannot make your browser use it. Only use `--host 0.0.0.0` on a network you trust.

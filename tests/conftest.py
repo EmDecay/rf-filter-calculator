@@ -8,6 +8,25 @@ calculators directly.
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _cases_in_this_process(request, monkeypatch):
+    """Build cases are measured in this process unless a test asks for worker processes.
+
+    The suite already runs on every core (pytest-xdist), and a test that patches a function
+    a case calls must see its patch, which a worker process would not. The runtime-budget
+    tests keep the default (workers on a multi-core machine), since they time what the CLI
+    and web do; ``tests/test_parallel_build_cases.py`` checks that workers give the same
+    cases.
+    """
+    if request.node.get_closest_marker("runtime_budget") or request.node.get_closest_marker(
+        "case_workers"
+    ):
+        return
+    from filter_lib.shared import tolerance_screening
+
+    monkeypatch.setattr(tolerance_screening, "MAX_CASE_WORKERS", 1)
+
+
 @pytest.fixture
 def lowpass_result():
     """Lowpass Pi result shape (order 5: C-L-C-L-C) with synthetic values."""

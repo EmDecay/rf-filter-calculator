@@ -215,7 +215,7 @@ Provide RF engineers and amateur radio operators with a fast, accurate tool to c
 **FR-1.7.2: Safe Local Defaults**
 - Loopback bind by default, with a warning for any other address
 - Only the page's own origin may submit work; requests must be addressed to this server
-- Calculations are bounded (two workers, 60 s timeout that stops the build simulation)
+- Calculations are bounded (two workers, 180 s timeout that stops the build simulation)
 - Without the extra, `filter-calc web` exits 1 with an install hint
 
 ---

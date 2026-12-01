@@ -193,8 +193,8 @@ data** downloads leave out every standard-capacitor field, as if disabled.
 
 ### Long calculations
 
-A request waits up to 60 seconds. When that runs out, the page reports "Calculation stopped
-after 60 s. Try fewer resonators, or with the build simulation, fewer extra random tolerance
+A request waits up to 180 seconds. When that runs out, the page reports "Calculation stopped
+after 180 s. Try fewer resonators, or with the build simulation, fewer extra random tolerance
 cases or frequency points." and the calculation
 stops at its next check: a band-pass calibration or response check before its next circuit
 evaluation, part resolution before its next part, and the build simulation before its next

@@ -127,6 +127,11 @@ uses the chosen parts: the standard capacitor values and the inductor suggestion
 The build simulation is a simulation, not a measurement, and the tolerance cases do not
 guarantee the true worst case.
 
+A build with 24 or more tolerance cases, on a machine with more than one CPU, measures its
+cases in worker processes, one per CPU. Each case is measured exactly as it would be in one
+process, so the output is the same; only the time changes (a nine-resonator band-pass with 100
+extra random cases took 83 s in one process and 7 s with 14 workers).
+
 ### Stated inductor Q
 
 ```bash

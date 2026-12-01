@@ -31,9 +31,11 @@ under two minutes instead of about ten, and on CI's four cores about a third of 
 time. Coverage from every worker is combined. Tests marked `runtime_budget` assert
 wall-clock limits on the application itself. Coverage tracing and other workers would slow
 them down, so they run in their own pass, on one core and without `--cov`; every other test
-runs under the coverage gate. The nine-resonator band-pass build check scales the web's 60 s limit
-by how long the machine takes for a fixed pure-Python workload (relative to the machine its
-budget was measured on), so a slow CI runner does not fail it, but a slower build does. `--strict-markers` is on, so a misspelled marker fails collection.
+runs under the coverage gate. The nine-resonator band-pass build checks scale the web's 180 s
+limit by how long the machine takes for a fixed pure-Python workload (relative to the machine
+its budget was measured on), so a slow CI runner does not fail them, but a slower build does:
+with worker processes against the whole limit, and in one process against half of it (a
+single-CPU machine about twice as slow). `--strict-markers` is on, so a misspelled marker fails collection.
 
 For a quick count without executing tests:
 
@@ -217,6 +219,13 @@ measured field of `synthesis_validation`.
 - CLI rejection of accepted-but-ignored or contradictory flags
 - JSON, CSV, quiet, raw, and table output carrying the calculation API's values for the same
   design ([test_output_value_agreement.py](../tests/test_output_value_agreement.py))
+- a build's tolerance cases measured in worker processes equal the cases measured in one
+  process (a ladder with random cases, capacitor Ts, tapped ends, both adjustable options, a
+  preset's measured band, stated Q), the worker count follows its threshold, a cancel stops
+  every worker at once, and a case's error is raised unchanged
+  ([test_parallel_build_cases.py](../tests/test_parallel_build_cases.py)). Every other test
+  measures cases in one process (an autouse fixture in `tests/conftest.py`): the suite already
+  runs on every core, and a test that patches a function a case calls must see the patch
 - no document ends with a blank line, so every surface ends it alike: the CLI with the one
   line feed `print` adds, the web and wizard with none
   ([test_design_render_and_export.py](../tests/test_design_render_and_export.py),
