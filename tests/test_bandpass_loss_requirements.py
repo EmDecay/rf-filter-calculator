@@ -76,6 +76,12 @@ def test_r1_loses_13_478_db_at_a_uniform_q_of_38(r1):
     assert added_center_loss_db(r1.result, 38.0) == pytest.approx(13.478, abs=5e-4)
 
 
+@pytest.mark.parametrize("qu", [None, 0.0, 1e10, math.nan, True, "100"])
+def test_the_added_loss_takes_only_a_q_in_the_published_range(r1, qu):
+    with pytest.raises(ValueError, match="^Qu must be between 0.01 and 1e9$"):
+        added_center_loss_db(r1.result, qu)
+
+
 @pytest.mark.parametrize(
     "argv",
     [

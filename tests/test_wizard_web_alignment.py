@@ -173,6 +173,27 @@ def test_shared_choice_controls_have_the_web_label_and_help(template, name, labe
     assert _web_label(f"{key}_help") == help_text
 
 
+@pytest.mark.parametrize(
+    ("help_text", "choices"),
+    [
+        (COUPLER_PARTS_HELP, COUPLER_CHOICES),
+        (END_COUPLING_HELP, END_COUPLING_CHOICES_SHOWN),
+    ],
+    ids=["coupler-parts", "end-coupling"],
+)
+def test_each_choice_is_explained_and_the_adjustable_one_points_to_the_alignment_guide(
+    help_text, choices
+):
+    """The wizard and web help names every choice, and the adjustable one says where the
+    alignment guide is, as the CLI help does."""
+    from filter_lib.shared.coupling_tuning import ALIGNMENT_GUIDE
+
+    for value, label in choices:
+        if value != "auto":
+            assert label in help_text, label
+    assert ALIGNMENT_GUIDE in help_text
+
+
 def test_inductor_q_from_follows_the_inductor_q_field_on_both_interfaces():
     """The CLI's one --inductor-q option is the number field and, right after it, the
     choice of where the Q comes from; the choice names the field by its shared label."""

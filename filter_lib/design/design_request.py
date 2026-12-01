@@ -205,13 +205,19 @@ class DesignRequest:
         require_build_with_suggestions(self.inductor_suggestions, self.build_inductors)
         if self.realization is not None and not isinstance(self.realization, BuildConfig):
             raise ValueError("realization must be a BuildConfig or None")
+        realization = self.realization
         if (
-            self.realization is not None
-            and self.realization.inductor_q_mode is not None
+            realization is not None
+            and (
+                realization.inductor_q is not None
+                or realization.inductor_q_mode is not None
+                or realization.capacitor_q is not None
+            )
             and any(value is not None for value in (self.qu, self.ql, self.qc))
         ):
-            # Each part's stated Q replaces the resonator Q model; the CLI refuses the two
-            # together (--inductor-q with --qu/--ql/--qc), and so does the web and wizard.
+            # A part Q (a number or each part's stated Q) and the resonator Q model are two
+            # loss models; the CLI refuses them together (--inductor-q or --capacitor-q with
+            # --qu/--ql/--qc), and so do the web and wizard.
             raise ValueError(RESONATOR_AND_COMPONENT_Q_MESSAGE)
         if not isinstance(self.run_build_analysis, bool):
             raise ValueError("run_build_analysis must be on or off")

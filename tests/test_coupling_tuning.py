@@ -418,3 +418,56 @@ def test_a_narrow_peak_whose_two_crossings_lie_close_together_is_still_reached()
 
     assert setting.in_range and setting.residual <= REACHED_RELATIVE
     assert setting.setting_f == pytest.approx(1.0e-12, rel=0.02)
+
+
+def test_a_clamped_adjustable_tee_reports_the_coupling_it_reaches(monkeypatch):
+    """A build whose coupling trimmer stops at the end of its range: the T's nominal value is
+    the coupling the trimmer reaches (achieved transfer susceptance over omega), not the
+    calculated coupler it was asked for, in the realization and its JSON record."""
+    import json
+    from dataclasses import replace
+
+    from filter_lib.design import DesignRequest, RenderOptions, design, render_lines
+    from filter_lib.shared import nominal_realization
+    from filter_lib.shared.build_types import BuildConfig
+
+    real = nominal_realization.realize_adjustable_tee
+
+    def unreachable(*args, **kwargs):
+        physical, substitution, plan = real(*args, **kwargs)
+        if plan.name == "CK1":
+            plan = replace(plan, target=plan.target * 5)  # five times the coupling
+        return physical, substitution, plan
+
+    monkeypatch.setattr(nominal_realization, "realize_adjustable_tee", unreachable)
+    request = DesignRequest(
+        "bandpass",
+        "chebyshev",
+        "top",
+        144e6,
+        50.0,
+        3,
+        0.1,
+        bandwidth_hz=5e6,
+        eseries="E24",
+        coupler_parts="adjustable-tee",
+        run_build_analysis=True,
+        realization=BuildConfig(grid_points=101),
+    )
+    outcome = design(request)
+    analysis = outcome.build_analysis
+    rows = {item.logical_name: item for item in analysis.nominal_realization.substitutions}
+
+    clamped, aligned = rows["CK1"], rows["CK2"]
+    setting = clamped.trimmer.setting
+    assert not setting.in_range
+    omega = 2 * math.pi * clamped.trimmer.tuning_frequency_hz
+    assert clamped.nominal_value == pytest.approx(setting.achieved_s / omega, rel=1e-12, abs=0)
+    assert abs(clamped.nominal_value / clamped.calculated_value - 1) > 0.1
+    assert aligned.trimmer.setting.in_range
+    assert aligned.nominal_value == aligned.calculated_value
+    payload = json.loads(render_lines(outcome, RenderOptions(output_format="json"))[0])
+    [record] = [
+        item for item in payload["nominal_build"]["substitutions"] if item["logical_name"] == "CK1"
+    ]
+    assert record["nominal_value_si"] == clamped.nominal_value

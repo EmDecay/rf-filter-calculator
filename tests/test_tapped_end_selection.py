@@ -375,6 +375,20 @@ def test_no_catalogued_pair_is_headline_1_and_the_build_holds_the_calculated_val
     assert held["CIN1"].value == outcome.result["c_end_in"]
     # The Ts between the resonators are kept: a failed end never discards them.
     assert outcome.parts.coupler("CK1").kind == "tee"
+    # Every output of the build reports the held parts as calculated values, never as parts.
+    from filter_lib.design import render_lines
+    from filter_lib.shared.build_output_model import realization_summary
+
+    summary = realization_summary(outcome.build_analysis.nominal_realization)
+    ends = ["CIN1", "CIN2", "COUT1", "COUT2"]
+    assert summary["has_calculated_exact_fallbacks"]
+    assert set(ends) <= set(summary["calculated_exact_fallback_elements"])
+    table = "\n".join(render_lines(outcome, RenderOptions(output_format="table")))
+    for name in ("Ce_in1", "Ce_in2", "Ce_out1", "Ce_out2"):
+        [row] = [line for line in table.splitlines() if line.startswith(f"  {name}:")]
+        assert row.endswith("calculated value used (no catalogued tapped pair; no part chosen)")
+    count = len(summary["calculated_exact_fallback_elements"])
+    assert f"calculated value used for {count} of " in table
 
 
 def test_an_adjustable_end_with_no_pair_either_names_only_the_missing_pair(monkeypatch):

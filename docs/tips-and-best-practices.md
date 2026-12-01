@@ -194,7 +194,7 @@ trimmer at its simulated setting.
 coupling trimmer, then every end trimmer, then every tank trimmer, each set exactly at the tank
 frequency (a coupling so the T couples its tanks as the calculated coupler does, an end so the
 port takes the calculated design's loading from the end tank); a bench alignment is not. See
-[Adjustable coupling](user-guide.md#adjustable-coupling) and the
+[Adjustable coupling](user-guide-bandpass.md#adjustable-coupling) and the
 [caveats](caveats-and-known-issues.md#build-simulation).
 
 ---

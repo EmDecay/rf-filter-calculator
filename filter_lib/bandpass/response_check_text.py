@@ -40,7 +40,7 @@ NEAR_STOPBAND_TEXT = (
 )
 SHAPE_NOT_CHECKED_TEXT = (
     "Not checked: passband shape. The bandwidth is wider than the range the calculator has "
-    f"validated ({BANDPASS_TESTED_FBW_MAX * 100:g}%)."
+    f"tested ({BANDPASS_TESTED_FBW_MAX * 100:g}%)."
 )
 
 

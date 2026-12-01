@@ -76,7 +76,7 @@ Shape Check:         Passband shape not confirmed: shape error 0.51 dB (limit 0.
                      0.1 dB plus 0.2 dB)
 ```
 
-See [Band Presets](user-guide.md#band-presets) for the presets, the rules, and what "mask met,
+See [Band Presets](user-guide-presets-and-verdict.md#band-presets) for the presets, the rules, and what "mask met,
 shape not confirmed" means for a design.
 
 The `2m` band-pass needs 0.661 pF couplers between resonators, so by default each is built as a
@@ -84,7 +84,7 @@ capacitor T: two equal 4.7 pF arms and 24 pF to ground, all catalogued parts. It
 their worst case, 13.3%, against the 10% coupler limit. `--coupler-parts direct` (**Coupler
 parts** in the wizard and web UI) builds each as one capacitor or a parallel pair instead, below
 1 pF only with `--allow-sub-pf`; see
-[Couplers between resonators](user-guide.md#couplers-between-resonators).
+[Couplers between resonators](user-guide-bandpass.md#couplers-between-resonators).
 
 ### A Narrow 70 cm Band-Pass
 
@@ -103,7 +103,7 @@ Auto in the wizard and web UI) each end is tapped instead: a header line, `End C
 (4.17 pF, to the end resonator) and Ce_in2 (27.99 pF, to ground). The chosen pair, 3.30 pF and 22.00 pF, sets the
 external Q to within 27.0%, which the verdict reports against the 20% end limit. Tapping changes
 the calculated design, so every output shows it, values only and the calculated-values SPICE
-deck included; see [End coupling](user-guide.md#end-coupling).
+deck included; see [End coupling](user-guide-bandpass.md#end-coupling).
 
 ### Adjustable Couplers and Ends
 
@@ -122,7 +122,7 @@ each coupler is two 2.00 pF arms and a trimmer to ground that alignment sets, at
 more trimmer per coupler. `--end-coupling adjustable-tapped` (**End coupling**: Adjustable
 tapped capacitors) uses the tapped design and puts a trimmer in each end's part to ground, two
 more trimmers. The table's **Adjustable Coupling** section lists each trimmer; see
-[Adjustable coupling](user-guide.md#adjustable-coupling) and
+[Adjustable coupling](user-guide-bandpass.md#adjustable-coupling) and
 [aligning adjustable couplers and ends](tips-and-best-practices.md#aligning-adjustable-couplers-and-ends).
 
 ### Simulate the Built Filter
@@ -163,8 +163,8 @@ passband moves (at most 10% of the bandwidth, or of a ladder's calculated −3 d
 single passband, trimmers within their range and a preset's band. The 30 MHz low-pass meets
 every check, so its verdict reads `Can be built with catalogued parts; every check the
 calculator runs passed`. See
-[Loss and resonator Q](user-guide.md#loss-and-resonator-q) and
-[Build simulation lines](user-guide.md#build-simulation-lines).
+[Loss and resonator Q](user-guide-bandpass.md#loss-and-resonator-q) and
+[Build simulation lines](user-guide-presets-and-verdict.md#build-simulation-lines).
 
 The build simulation is a circuit simulation, not a measurement, a guaranteed worst case,
 a yield prediction, or a substitute for a VNA check, and the verdict's limits are advisory,
@@ -190,7 +190,7 @@ uv run filter-calc web [--port <port>]
 Open the printed address (default `http://127.0.0.1:8765/`), pick a tab, and select
 **Design filter**. The result is the CLI's own text for the same settings, with an optional
 response graph and download buttons; downloads use the inputs of the result shown. See the
-[user guide](user-guide.md#web-ui) for how each field maps to a CLI flag.
+[user guide](user-guide-wizard-and-web.md#web-ui) for how each field maps to a CLI flag.
 
 ## Common Options
 

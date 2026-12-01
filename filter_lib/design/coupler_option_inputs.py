@@ -24,7 +24,10 @@ COUPLER_PARTS_HELP = (
     "to ground, each a catalogued part of 1 pF or more) and a larger one as a direct part. "
     "Direct part always uses one capacitor or a parallel pair (below 1 pF only with "
     '"Allow capacitors below 1 pF"). Capacitor T always uses a T. A T that leaves a tank '
-    "without a trimmer fit falls back to the direct part, and the output says which tank."
+    "without a trimmer fit falls back to the direct part, and the output says which tank. "
+    "Adjustable capacitor T always uses a T whose part to ground is a fixed part plus a "
+    "trimmer, or the trimmer alone: aligning the trimmers sets the coupling (one more trimmer "
+    f"per coupler; see {ALIGNMENT_GUIDE})."
 )
 COUPLER_PARTS_CLI_HELP = (
     "How the couplers between resonators are built: auto (default) uses a capacitor T below "

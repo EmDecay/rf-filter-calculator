@@ -75,7 +75,9 @@ filter_lib/
   1 pF or more available (a capacitor T counts when its tanks keep a demonstrated fit), the tank
   inductance closest to the design's whose rerun gives every coupler catalogued parts and has
   a qualifying inductor suggestion, naming the part the rerun's build uses, if any; each trial
-  reruns `synthesize` and `resolve_parts` with the printed value read back (at most
+  reruns `synthesize` and `resolve_parts` with the printed value read back and every option
+  kept (with suggestions off, a second `resolve_parts` with them on checks that one qualifies)
+  (at most
   `MAX_COUPLING_ADVICE_TRIALS`, polling `should_cancel` between them); the trials spend the
   design's calibration budget and the search stops, saying so, when it runs out
 - `design_service.py` — `design(request, should_cancel=None)` and `synthesize()`;

@@ -285,6 +285,24 @@ def test_a_run_with_suggestions_off_is_advised_a_supplied_value_without_naming_i
     assert advised["inductor_part"] is None and advised["inductor_kind"] is None
 
 
+@pytest.mark.parametrize("coupler_parts", ["direct", "auto"])
+def test_with_suggestions_off_the_advice_is_the_rerun_s_own_build(coupler_parts):
+    """The advised build and couplers are what a standalone rerun with suggestions off
+    gives: calculated inductors (no part), and that rerun's couplers."""
+    request = _two_metre(inductor_suggestions="none", coupler_parts=coupler_parts)
+    advice = design(request).coupling_advice
+    if advice is None:
+        # A T that fits needs no advice (test_a_tee_that_fits_needs_no_advice).
+        assert coupler_parts == "auto"
+        return
+    rerun = design(dataclasses.replace(request, resonator_inductance=advice.inductance_h))
+
+    assert advice.part is None
+    assert rerun.parts.inductor("LT1").build_pick is None
+    for name, coupler in advice.couplers.items():
+        assert coupler.parts_f == rerun.parts.coupler_parts(name).parts_f, name
+
+
 def test_toroid_candidates_reach_each_core_s_winding_capacity():
     # 400 µH tanks at 2 MHz need values above 200 turns of T68-2 (228 µH); its winding
     # table holds 950 turns, and the advice reaches 312.1092 µH.
@@ -568,3 +586,17 @@ def test_a_rerun_cut_before_its_tapped_ends_is_discarded():
     assert search.stopped_at_limit and search.trials == []
     # Discarded before its parts were chosen.
     assert resolved == []
+
+
+@pytest.mark.parametrize("inductance_h", [21e-9, 1e-9], ids=["a-part-qualifies", "none-qualifies"])
+def test_the_qualification_check_is_the_one_part_resolution_makes(inductance_h):
+    """With suggestions off the advice asks ``tank_inductor_qualifies``; it agrees with the
+    suggestions a full resolution lists for the same design (1 nH is below every catalogue)."""
+    from filter_lib.design.part_resolution import tank_inductor_qualifies
+
+    request = _two_metre(resonator_inductance=inductance_h)
+    result = synthesize(request)
+    listed = resolve_parts(request, result).inductor("LT1").suggestions
+
+    assert tank_inductor_qualifies(result) is bool(listed)
+    assert bool(listed) is (inductance_h == 21e-9)

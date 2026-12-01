@@ -321,8 +321,10 @@ the tolerance cases, so making a SPICE deck never runs them:
   ground `CIN2` (`COUT1`, `COUT2`), each its catalogued value at its own tolerance, with the
   port node as the tap and no stray (`component_realization.realize_tapped_part`, method
   `tapped_end_part`); with no catalogued pair, both hold the calculated values `fixed` with the
-  reason (method `tapped_end_calculated`), never a series part. Tank sizing takes the pair and
-  the port as one branch (`size_tanks(…, ends=)`);
+  reason (method `tapped_end_calculated`, status `no_catalogued_pair`), never a series part;
+  like `exact_fallback` it is in `component_realization.CALCULATED_VALUE_METHODS`, so the JSON
+  fallback list, the Parts used rows and their count report it as a calculated value used. Tank
+  sizing takes the pair and the port as one branch (`size_tanks(…, ends=)`);
 - an adjustable T or tapped end (`CouplerRealization.adjustable`, `EndRealization.adjustable`)
   adds a `fixed` trimmer `CTRIM_CK<i>` or `CTRIM_CIN`/`CTRIM_COUT` (with its series inductance,
   `LTRIM_…` in SPICE) beside its fixed part to ground, if any (methods

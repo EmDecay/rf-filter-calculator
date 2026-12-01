@@ -93,6 +93,7 @@ def _added_loss(circuit, z0: float, f0: float) -> Callable[[float], float]:
 
 def added_center_loss_db(result: dict, qu: float) -> float:
     """The exact design's added centre loss (dB) at uniform resonator Qu ``qu``."""
+    require_component_q(qu, "Qu")
     circuit = build_named_circuit(result, "bandpass")
     return _added_loss(circuit, result["z0"], result["f0"])(qu)
 

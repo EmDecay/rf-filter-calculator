@@ -159,6 +159,20 @@ def _kind_suggestions(
     )
 
 
+def tank_inductor_qualifies(result: dict) -> bool:
+    """Whether a built-in inductor suggestion qualifies for a band-pass design's tank
+    inductance (``LT1``), screened as ``resolve_parts`` screens it with suggestions on.
+
+    The coupling advice asks this of a run with suggestions off, whose own parts list none.
+    """
+    circuit = build_named_circuit(result, "bandpass")
+    [tank] = [element for element in circuit.elements if element.name == "LT1"]
+    kinds = _kind_suggestions(
+        tank.value, _design_frequency(result, "bandpass"), _check_window(result, "bandpass")
+    )
+    return any(group.suggestions for group in kinds)
+
+
 def _build_pick(
     kinds: tuple[KindSuggestions, ...], build_inductors: str
 ) -> tuple[InductorSuggestion | None, str, str | None]:

@@ -33,8 +33,9 @@ TOLERANCE_FIELD_HELP = (
 SUB_PF_HELP = f"{SUB_PF_OPTION_HELP}. Needs E12, E24, or E96."
 STRAY_FIELD_LABEL = "Stray capacitance per extra part"
 STRAY_FIELD_HELP = (
-    "Assumed layout capacitance across the second part of a parallel pair, e.g. 0.2pF; "
-    "0 to 10 pF. Blank = 0.2 pF. An assumption, not a sourced value."
+    "Assumed layout capacitance across the second part of a parallel pair, and from a "
+    "band-pass capacitor T's junction to ground, e.g. 0.2pF; 0 to 10 pF. Blank = 0.2 pF. An "
+    "assumption, not a sourced value."
 )
 
 assert tuple(value for value, _label in GRADE_CHOICES) == GRADE_NAMES

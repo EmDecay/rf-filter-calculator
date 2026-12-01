@@ -20,8 +20,10 @@ from .circuit_display_names import display_component_name
 from .component_realization import (
     ADJUSTABLE_END_METHOD,
     ADJUSTABLE_TEE_METHOD,
+    CALCULATED_VALUE_METHODS,
     CAPACITOR_TEE_METHOD,
     FIXED_PLUS_TRIMMER_METHOD,
+    NO_CATALOGUED_PAIR_STATUS,
     inductor_case_tolerance_pct,
 )
 from .coupler_tee import tee_parts_text
@@ -64,6 +66,7 @@ _FALLBACK_REASONS = {
     BELOW_SMALLEST_SOURCED_STATUS: f"below {SMALLEST_SOURCED_TEXT}; no part chosen",
     NO_QUALIFYING_SUGGESTION: "no inductor suggestion used",
     SUGGESTIONS_NOT_USED: "inductor suggestions not used",
+    NO_CATALOGUED_PAIR_STATUS: "no catalogued tapped pair; no part chosen",
 }
 
 PASSBAND_NOTES = {
@@ -291,7 +294,7 @@ def _format_substitution(substitution: ComponentSubstitution, eseries: str | Non
                 "(assumed)"
             )
         return f"  {name}: {detail}; {format_capacitance(substitution.nominal_value)} coupling"
-    if substitution.method == "exact_fallback":
+    if substitution.method in CALCULATED_VALUE_METHODS:
         reason = _FALLBACK_REASONS.get(substitution.status, "no part chosen")
         return (
             f"  {name}: {formatter(substitution.nominal_value)}, calculated value used ({reason})"
@@ -343,7 +346,9 @@ def _stray_note(analysis: BuildAnalysisResult) -> str | None:
     every pair lost (or the stray is zero); a row shows it only when a pair carries it.
     """
     substitutions = analysis.nominal_realization.substitutions
-    chosen = any(item.kind == "C" and item.method != "exact_fallback" for item in substitutions)
+    chosen = any(
+        item.kind == "C" and item.method not in CALCULATED_VALUE_METHODS for item in substitutions
+    )
     if not chosen or any(item.stray_capacitance_f for item in substitutions):
         return None
     stray = analysis.match_policy.stray_capacitance_f
@@ -355,7 +360,7 @@ def _stray_note(analysis: BuildAnalysisResult) -> str | None:
 
 def _fallback_note(analysis: BuildAnalysisResult) -> str | None:
     substitutions = analysis.nominal_realization.substitutions
-    fallbacks = sum(item.method == "exact_fallback" for item in substitutions)
+    fallbacks = sum(item.method in CALCULATED_VALUE_METHODS for item in substitutions)
     if not fallbacks:
         return None
     return (

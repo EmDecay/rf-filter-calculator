@@ -26,7 +26,8 @@ from filter_lib.design import (
 )
 from filter_lib.shared.build_types import BuildAnalysisCancelled, BuildAnalysisResult, BuildConfig
 from filter_lib.shared.eseries import DEFAULT_MATCH_POLICY
-from tests.cli_parity_helpers import cli_error_message
+from filter_lib.shared.q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE
+from tests.cli_parity_helpers import cli_error_message, cli_stderr
 
 FAST_BUILD = BuildConfig(grid_points=51)
 
@@ -364,3 +365,29 @@ def test_band_edges_give_geometric_center_and_width():
 
     assert center == pytest.approx(math.sqrt(14e6 * 14.35e6), rel=1e-15)
     assert width == pytest.approx(0.35e6, rel=1e-9)
+
+
+@pytest.mark.parametrize("resonator_q", [{"qu": 200.0}, {"ql": 150.0}, {"qc": 900.0}])
+@pytest.mark.parametrize(
+    ("part_q", "flags"),
+    [
+        (BuildConfig(inductor_q=100.0), ("--inductor-q", "100")),
+        (BuildConfig(inductor_q_mode="stated"), ("--inductor-q", "stated")),
+        (BuildConfig(capacitor_q=500.0), ("--capacitor-q", "500")),
+    ],
+    ids=["inductor-q", "stated", "capacitor-q"],
+)
+def test_a_part_q_with_a_resonator_q_is_refused_as_by_the_cli(
+    monkeypatch, capsys, resonator_q, part_q, flags
+):
+    """Two loss models at once: the request refuses them as the CLI, web and wizard do."""
+    [(name, value)] = resonator_q.items()
+    argv = ("bp", "ch", "top", "-f", "14MHz", "-b", "500kHz", "-r", "0.5", "--sim-build")
+    # The CLI refuses the pair as a usage error, with the shared message.
+    stderr = cli_stderr(monkeypatch, capsys, *argv, *flags, f"--{name}", f"{value:g}")
+    assert stderr.rstrip().endswith(f"error: {RESONATOR_AND_COMPONENT_Q_MESSAGE}")
+
+    with pytest.raises(ValueError) as excinfo:
+        _bandpass("ch", realization=part_q, run_build_analysis=True, **resonator_q)
+
+    assert str(excinfo.value) == RESONATOR_AND_COMPONENT_Q_MESSAGE

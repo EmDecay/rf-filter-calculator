@@ -10,6 +10,7 @@ from .build_types import (
     CancellationCheck,
     ComponentSubstitution,
     NominalRealization,
+    TrimmerSetting,
     resolve_build_config,
 )
 from .circuit_builders import build_named_circuit
@@ -31,6 +32,7 @@ from .coupling_tuning import ALIGNMENT_GUIDE, ROLE_TANK
 from .end_coupling import end_coupler_of
 from .formatting import format_frequency
 from .resolved_parts import PARTS_FROM_ANOTHER_DESIGN_MESSAGE, ResolvedParts
+from .tank_susceptance import TWO_PI
 from .tank_trimmers import tank_nodes, tank_ports, tuning_frequency
 from .tank_tuning import TuningPlan, tune
 
@@ -379,12 +381,8 @@ def realize_nominal_build(
         substitutions = [
             item
             if item.trimmer is None
-            else replace(
-                item,
-                trimmer=replace(
-                    item.trimmer,
-                    setting=by_name[end_coupler_of(item.logical_name) or item.logical_name],
-                ),
+            else _with_setting(
+                item, by_name[end_coupler_of(item.logical_name) or item.logical_name]
             )
             for item in substitutions
         ]
@@ -397,3 +395,21 @@ def realize_nominal_build(
         trimmer_settings=settings,
         inductor_qs=losses.inductor_qs,
     )
+
+
+def _with_setting(item: ComponentSubstitution, setting: TrimmerSetting) -> ComponentSubstitution:
+    """The substitution with its trimmer's nominal setting.
+
+    An adjustable T aligned to its target couples as the calculated coupler (its nominal
+    value); one whose trimmer stops at the end of its range couples as far as the trimmer
+    reaches, so its nominal value is the coupling achieved (transfer susceptance over omega).
+    """
+    updated = replace(item, trimmer=replace(item.trimmer, setting=setting))
+    if (
+        item.method == ADJUSTABLE_TEE_METHOD
+        and not setting.in_range
+        and setting.achieved_s is not None
+    ):
+        omega = TWO_PI * item.trimmer.tuning_frequency_hz
+        updated = replace(updated, nominal_value=setting.achieved_s / omega)
+    return updated
