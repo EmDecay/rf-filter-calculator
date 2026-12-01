@@ -667,9 +667,10 @@ class TestBandpassEndCoupling:
             parser.parse_args([*self.BP_ARGV, "--end-coupling", "shunt"])
 
         assert exc_info.value.code == 2
-        assert "invalid choice: 'shunt' (choose from auto, series, tapped)" in (
-            capsys.readouterr().err
-        )
+        # argparse quotes the rejected value and the choices differently by Python release
+        # (see test_cli_input_robustness._without_choice_quotes); the choices are the contract.
+        err = capsys.readouterr().err.replace("'", "")
+        assert "--end-coupling: invalid choice: shunt (choose from auto, series, tapped)" in err
 
     @pytest.mark.parametrize("setup", [lowpass_setup, highpass_setup])
     def test_the_ladder_commands_have_no_such_option(self, setup, capsys):
