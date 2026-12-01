@@ -100,7 +100,6 @@ class LpHpRenderOptions:
     raw: bool = False
     show_plot: bool = False
     match: MatchConfig | None = None
-    trailing_blank: bool = True
     # The buildability verdict, shown after the header (``design/buildability.py``).
     verdict: Verdict | None = None
 
@@ -201,8 +200,6 @@ def render_results_lines(result: dict, options: LpHpRenderOptions) -> list[str]:
     if options.show_plot:
         lines.extend(_plot_lines(result, config))
 
-    if options.trailing_blank:
-        lines.append("")
     return lines
 
 

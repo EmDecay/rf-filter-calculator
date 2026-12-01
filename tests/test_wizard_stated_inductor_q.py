@@ -85,10 +85,10 @@ def _wizard_output(state: FilterState) -> str:
 
 
 def _screen_text(cli_table: str) -> str:
-    """The CLI's table with a build as the wizard shows it: no trailing blank line, and
-    ``BUILD_TARGET_NOTE`` between the ideal design and the build simulation."""
+    """The CLI's table with a build as the wizard shows it: without the one line feed
+    ``print`` adds, and with ``BUILD_TARGET_NOTE`` between the ideal design and the build."""
     text = cli_table.removesuffix("\n")
-    cli_gap = f"\n\n\n{BUILD_SIMULATION_HEADING}\n"
+    cli_gap = f"\n\n{BUILD_SIMULATION_HEADING}\n"
     assert text.count(cli_gap) == 1
     return text.replace(cli_gap, f"\n\n{BUILD_TARGET_NOTE}\n\n{BUILD_SIMULATION_HEADING}\n")
 

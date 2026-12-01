@@ -133,8 +133,7 @@ GOLDENS = {
         "  Nearest single: 330.00 pF (+3.7%)\n"
         "C2 calculated 318.31 pF\n"
         "  Use:            47.00 pF || 270.00 pF (-0.4%)\n"
-        "  Nearest single: 330.00 pF (+3.7%)\n"
-        "\n",
+        "  Nearest single: 330.00 pF (+3.7%)\n",
         "json": "{\n"
         '  "filter_type": "butterworth",\n'
         '  "cutoff_frequency_hz": 10000000.0,\n'
@@ -247,8 +246,7 @@ GOLDENS = {
         "\n"
         "C1 calculated 636.62 pF\n"
         "  Use:            75.00 pF || 560.00 pF (-0.3%)\n"
-        "  Nearest single: 620.00 pF (-2.6%)\n"
-        "\n",
+        "  Nearest single: 620.00 pF (-2.6%)\n",
         "json": "{\n"
         '  "filter_type": "butterworth",\n'
         '  "cutoff_frequency_hz": 10000000.0,\n'
@@ -346,8 +344,7 @@ GOLDENS = {
         "C1 calculated 508.11 pF\n"
         "  Use:            510.00 pF (+0.4%)\n"
         "C2 calculated 508.11 pF\n"
-        "  Use:            510.00 pF (+0.4%)\n"
-        "\n",
+        "  Use:            510.00 pF (+0.4%)\n",
         "json": "{\n"
         '  "filter_type": "chebyshev",\n'
         '  "cutoff_frequency_hz": 10000000.0,\n'
@@ -465,8 +462,7 @@ GOLDENS = {
         "\n"
         "C1 calculated 349.09 pF\n"
         "  Use:            150.00 pF || 200.00 pF (+0.3%)\n"
-        "  Nearest single: 360.00 pF (+3.1%)\n"
-        "\n",
+        "  Nearest single: 360.00 pF (+3.1%)\n",
         "json": "{\n"
         '  "filter_type": "chebyshev",\n'
         '  "cutoff_frequency_hz": 10000000.0,\n'
@@ -560,8 +556,7 @@ GOLDENS = {
         "Stray: 0.2 pF across the second part of a pair (an assumption).\n"
         "\n"
         "C1 calculated 1.59 nF\n"
-        "  Use:            1.60 nF (+0.5%)\n"
-        "\n",
+        "  Use:            1.60 nF (+0.5%)\n",
         "json": "{\n"
         '  "filter_type": "butterworth",\n'
         '  "cutoff_frequency_hz": 1000000.0,\n'
@@ -658,8 +653,7 @@ GOLDENS = {
         "  Nearest single: 3.30 nF (+3.7%)\n"
         "C2 calculated 3.18 nF\n"
         "  Use:            470.00 pF || 2.70 nF (-0.4%)\n"
-        "  Nearest single: 3.30 nF (+3.7%)\n"
-        "\n",
+        "  Nearest single: 3.30 nF (+3.7%)\n",
         "json": "{\n"
         '  "filter_type": "butterworth",\n'
         '  "cutoff_frequency_hz": 1000000.0,\n'
@@ -776,8 +770,7 @@ GOLDENS = {
         "\n"
         "C1 calculated 2.90 nF\n"
         "  Use:            1.30 nF || 1.60 nF (-0.1%)\n"
-        "  Nearest single: 3.00 nF (+3.4%)\n"
-        "\n",
+        "  Nearest single: 3.00 nF (+3.4%)\n",
         "json": "{\n"
         '  "filter_type": "chebyshev",\n'
         '  "cutoff_frequency_hz": 1000000.0,\n'
@@ -876,8 +869,7 @@ GOLDENS = {
         "C1 calculated 1.99 nF\n"
         "  Use:            2.00 nF (+0.3%)\n"
         "C2 calculated 1.99 nF\n"
-        "  Use:            2.00 nF (+0.3%)\n"
-        "\n",
+        "  Use:            2.00 nF (+0.3%)\n",
         "json": "{\n"
         '  "filter_type": "chebyshev",\n'
         '  "cutoff_frequency_hz": 1000000.0,\n'

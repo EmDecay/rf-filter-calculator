@@ -262,10 +262,11 @@ total shunt and the lowest values ([coupler_tee.py](../filter_lib/shared/coupler
   `tee`, the T in `RecommendedStdValues` and the reason `capacitor_tee`. The build simulation and the chosen-parts SPICE deck build the T as
   `CK<i>A`, `CK<i>B` and `CK<i>G` on its own junction node, with `CSTRAY_CK<i>G` beside the
   shunt; each part varies by its own tolerance, the stray never.
-- **Where it applies.** Like the other capacitor choices, the CLI flag needs an E-series and is
-  refused, whatever its value (`auto` included), with `--no-match`, `-q`, `--raw` without
-  `--sim-build`, `--plot-data`, `--explain` and `--spice-realization exact`; leaving it out
-  means `auto`. In the wizard and web UI every choice but Auto needs an E-series.
+- **Where it applies.** Like the other capacitor choices, every choice but `auto` needs an
+  E-series: the CLI refuses `direct`, `tee` or `adjustable-tee` with `--no-match`, `-q`,
+  `--raw` without `--sim-build`, `--plot-data`, `--explain` and `--spice-realization exact`.
+  `auto` is what leaving the flag out means, so it is never refused, on the CLI as in the
+  wizard and web UI.
 
 ### End coupling
 

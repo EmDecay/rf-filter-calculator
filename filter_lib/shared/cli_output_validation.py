@@ -276,8 +276,26 @@ def _validate_build_mode(args: Namespace) -> None:
         usage_error(args, f"--loss-reference-frequency needs a Q option: {q_options}")
 
 
+# Options whose ``auto`` choice is what leaving the option out means. As the wizard and web
+# do, the CLI counts an explicit ``auto`` as left out, so it is never refused where the option
+# cannot apply.
+AUTO_MEANS_LEFT_OUT = ("coupler_parts", "end_coupling", "build_inductors")
+AUTO = "auto"
+
+
+def treat_auto_as_left_out(args: Namespace) -> None:
+    """Clear each option of ``AUTO_MEANS_LEFT_OUT`` given as ``auto`` (``None``: left out)."""
+    for name in AUTO_MEANS_LEFT_OUT:
+        if getattr(args, name, None) == AUTO:
+            setattr(args, name, None)
+
+
 def validate_output_mode_args(args: Namespace) -> None:
-    """Reject supplied output options that the selected mode cannot honor."""
+    """Reject supplied output options that the selected mode cannot honor.
+
+    An explicit ``auto`` is first counted as the option left out (``treat_auto_as_left_out``).
+    """
+    treat_auto_as_left_out(args)
     _validate_primary_output_mode(args)
     _validate_plot_data_mode(args)
     _validate_build_mode(args)
