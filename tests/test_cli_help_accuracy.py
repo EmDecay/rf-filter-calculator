@@ -10,6 +10,7 @@ import pytest
 
 from filter_lib import cli
 from filter_lib.cli import bandpass_cmd, highpass_cmd, lowpass_cmd
+from filter_lib.design.end_coupling_option_inputs import END_COUPLING_CLI_HELP
 from filter_lib.highpass.calculations import calculate_chebyshev as hp_chebyshev
 from filter_lib.lowpass.calculations import calculate_chebyshev as lp_chebyshev
 from filter_lib.shared.cli_aliases import (
@@ -17,6 +18,7 @@ from filter_lib.shared.cli_aliases import (
     FILTER_EXPLANATIONS_BANDPASS,
     FILTER_EXPLANATIONS_HIGHPASS,
 )
+from filter_lib.shared.end_coupling import END_COUPLING_CHOICES
 
 
 def _main(*arguments: str) -> None:
@@ -155,6 +157,34 @@ def test_explain_rejects_machine_output_mode_instead_of_ignoring_it(command: str
         "--explain prints only a description of the response type; remove --format json"
         in capsys.readouterr().err
     )
+
+
+@pytest.mark.parametrize("mode", END_COUPLING_CHOICES)
+def test_explain_refuses_the_end_coupling_like_every_design_input(mode: str, capsys) -> None:
+    """A given choice is refused, Auto included: --explain designs nothing."""
+    with pytest.raises(SystemExit) as exc_info:
+        _main("bp", "bw", "--explain", "--end-coupling", mode)
+
+    assert exc_info.value.code == 2
+    assert capsys.readouterr().err.endswith(
+        "error: --explain prints only a description of the response type; remove --end-coupling\n"
+    )
+
+
+def test_explain_names_the_end_coupling_among_the_other_design_inputs(capsys) -> None:
+    with pytest.raises(SystemExit):
+        _main("bp", "bw", "-f", "14MHz", "--explain", "--end-coupling", "series", "-z", "75")
+
+    assert capsys.readouterr().err.endswith("remove --frequency, --impedance, --end-coupling\n")
+
+
+def test_only_the_bandpass_help_describes_the_end_coupling(capsys) -> None:
+    help_text = " ".join(_help("bp", capsys=capsys).split())
+
+    assert "--end-coupling {auto,series,tapped}" in help_text
+    assert " ".join(END_COUPLING_CLI_HELP.split()) in help_text
+    for command in ("lp", "hp"):
+        assert "--end-coupling" not in _help(command, capsys=capsys)
 
 
 @pytest.mark.parametrize("command", ["lp", "hp"])

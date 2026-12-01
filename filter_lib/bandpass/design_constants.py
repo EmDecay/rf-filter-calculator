@@ -25,3 +25,7 @@ PASSBAND_SHAPE_ERROR_LIMIT_DB = 0.30
 CHEBYSHEV_RIPPLE_ALLOWANCE_DB = 0.20
 STOPBAND_SAMPLE_ERROR_LIMIT_DB = 8.0
 THREE_DB_DOWN = 10.0 * math.log10(2.0)
+
+# A tapped end supplies this fraction of its end node's capacitance (the divider rule's phi,
+# spec section 7 and its open question 1).
+TAP_FRACTION = 0.5

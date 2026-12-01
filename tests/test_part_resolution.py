@@ -730,6 +730,9 @@ SELECTORS = {
     "keep_candidates": {"shared/coupler_tee.py"},
     "tee_candidates": set(),
     "select_chain": set(),
+    # The tapped ends: every pair within the bounds, and the kept list.
+    "tapped_options": {"shared/tapped_end_parts.py"},
+    "tapped_candidates": set(),
 }
 
 

@@ -51,6 +51,12 @@ BUILDERS = {
         (("L1",), "chip", False),
     ],
     "coupler_error_line": [(ONE, "16.3%", 10.0), (MANY, "14.5%", 10.0), (ONE, "10.04%", 10.0)],
+    "end_error_line": [
+        (("Ce_in",), 1, "34.0%", 20.0),
+        (("Ce_in1", "Ce_in2"), 1, "27.0%", 20.0),
+        (("Ce_in", "Ce_out"), 2, "20.4%", 20.0),
+    ],
+    "no_tapped_pair_line": [(("Ce_in1", "Ce_in2"),), (("Ce_in1", "Ce_in2", "Ce_out1", "Ce_out2"),)],
     "coupler_fallback_line": [(ONE, "Cp2", False), (MANY, "Cp1, Cp2", True), (ONE, None, True)],
     "missed_check_line": [("passband shape not confirmed: shape error 0.51 dB (limit 0.30 dB)",)],
     "mask_missed_line": [(MASK, 0.1)],
@@ -102,6 +108,7 @@ CONTROLS = (
     INDUCTOR_DETAIL_LABEL,
     BUILD_INDUCTORS_LABEL,
     COUPLER_PARTS_LABEL,
+    text.RESONATOR_IMPEDANCE_LABEL,
 )
 BANNED = ("realized", "nominal build", "screened", "expert override", "tolerance corners")
 SNAKE_CASE = re.compile(r"\b[a-z]+_[a-z_]+\b")

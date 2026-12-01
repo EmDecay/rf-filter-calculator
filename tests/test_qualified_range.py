@@ -49,6 +49,10 @@ def _untrimmed_build(request: DesignRequest):
     return outcome, analyze_build(outcome.result, "bandpass", request.realization, parts=parts)
 
 
+# The band-pass designs here keep series ends: with 91 nH tanks at VHF and UHF their end
+# capacitors are below 1 pF, so "auto" would tap them, and their figures were recorded on the
+# series design.
+
 # 25.2 nH shunt inductors at 125 MHz: LQW15AN25NG80D, within its allowances to 900 MHz.
 HP_CHIPS = DesignRequest(
     "highpass",
@@ -246,6 +250,7 @@ def test_every_reported_frequency_of_a_chosen_parts_result_is_classified():
         3,
         bandwidth_hz=bandwidth_hz,
         resonator_inductance=91e-9,
+        end_coupling="series",
         realization=FAST,
         run_build_analysis=True,
     )
@@ -410,6 +415,7 @@ def test_a_detuned_band_pass_case_is_measured_from_its_true_peak():
         3,
         bandwidth_hz=12e6,
         resonator_inductance=91e-9,
+        end_coupling="series",
         realization=FAST,
         run_build_analysis=True,
         coupler_parts="direct",
@@ -438,6 +444,7 @@ def test_a_narrow_band_pass_finds_its_peak_and_both_edges():
         3,
         bandwidth_hz=100.0,
         resonator_inductance=91e-9,
+        end_coupling="series",
         build_inductors="chip",
         realization=FAST,
         run_build_analysis=True,
@@ -527,6 +534,7 @@ def test_a_dip_the_grid_missed_splits_the_range_and_is_not_converged():
         ripple_db=0.5,
         bandwidth_hz=800e3,
         resonator_inductance=91e-9,
+        end_coupling="series",
         realization=BuildConfig(source_resistance_ohm=0.5, load_resistance_ohm=0.5),
         run_build_analysis=True,
         coupler_parts="direct",
@@ -553,6 +561,7 @@ def test_a_band_of_microhertz_finds_both_peaks_around_its_dip():
         2,
         bandwidth_hz=0.0003,
         resonator_inductance=91e-9,
+        end_coupling="series",
         realization=BuildConfig(
             grid_points=51, source_resistance_ohm=10.0, load_resistance_ohm=10.0
         ),

@@ -20,7 +20,6 @@ from filter_lib.bandpass.transfer import (
     frequency_from_deviation,
     magnitude_db,
 )
-from filter_lib.shared.netlist_builders import build_bandpass_top_c_netlist
 from filter_lib.shared.netlist_simulation import solve_s21
 
 STOPBAND_SAMPLE_ERROR_LIMIT_DB = 8.0
@@ -29,6 +28,60 @@ PASSBAND_SHAPE_ERROR_LIMIT_DB = 0.30
 CHEBYSHEV_RIPPLE_ALLOWANCE_DB = 0.20
 # The tested range: the gates decide up to and including 25% FBW.
 TESTED_FBW_MAX = 0.25
+
+
+def independent_top_c_netlist(result: dict) -> tuple[int, list, int, int]:
+    """The Top-C circuit of ``result`` as solver branches, built without the product builder.
+
+    Tanks are nodes 1 to n (capacitor and inductor to ground), couplers join neighbours. Each
+    end is a series capacitor from its port node (n + 1 at the input, n + 2 at the output) to
+    the end tank, or, when the result carries the end's tap capacitor (``c_tap_in``,
+    ``c_tap_out``), a tapped divider: the port node is the tap, the series part runs from it to
+    the end tank and the tap part from it to ground.
+    """
+    n = result["n_resonators"]
+    branches: list = []
+    for node, capacitance in enumerate(result["c_tank"], start=1):
+        branches.append((node, 0, "C", capacitance))
+        branches.append((node, 0, "L", result["L_resonant"]))
+    for node, capacitance in enumerate(result["c_coupling"], start=1):
+        branches.append((node, node + 1, "C", capacitance))
+    source, load = n + 1, n + 2
+    for port, tank, series_key, tap_key in (
+        (source, 1, "c_end_in", "c_tap_in"),
+        (load, n, "c_end_out", "c_tap_out"),
+    ):
+        branches.append((port, tank, "C", result[series_key]))
+        if result.get(tap_key) is not None:
+            branches.append((port, 0, "C", result[tap_key]))
+    return n + 2, branches, source, load
+
+
+def check_tapped_divider(result: dict) -> bool:
+    """Each tapped end of ``result`` against spec section 7's closed form, by hand: its
+    conductance gives the external Q and it supplies half the end node (``True`` when it
+    holds; a series end passes)."""
+    omega = 2.0 * math.pi * result["f_tank_hz"]
+    resistance, inductance = result["z0"], result["L_resonant"]
+    c_node = 1.0 / (omega * omega * inductance)
+    h = 1.0 / (omega * resistance)
+    for series_key, tap_key, qe_key in (
+        ("c_end_in", "c_tap_in", "qe_in"),
+        ("c_end_out", "c_tap_out", "qe_out"),
+    ):
+        if result.get(tap_key) is None:
+            continue
+        a, b = result[series_key], result[tap_key]
+        s = a + b
+        conductance = (a * a / (h * h + s * s)) / resistance
+        shunt = a - a * a * s / (h * h + s * s)
+        rp = result[qe_key] * omega * inductance
+        if not (
+            math.isclose(conductance * rp, 1.0, rel_tol=1e-9)
+            and math.isclose(shunt, c_node / 2, rel_tol=1e-9)
+        ):
+            return False
+    return True
 
 
 def independent_top_c_validation(
@@ -41,7 +94,7 @@ def independent_top_c_validation(
     """
     deltas = [-4.0 + 8.0 * index / (points - 1) for index in range(points)]
     freqs = [frequency_from_deviation(delta, f0, bw) for delta in deltas]
-    n_nodes, branches, in_node, out_node = build_bandpass_top_c_netlist(result)
+    n_nodes, branches, in_node, out_node = independent_top_c_netlist(result)
     mags = solve_s21(n_nodes, branches, result["z0"], result["z0"], in_node, out_node, freqs)
 
     local_maxima = [
@@ -174,7 +227,7 @@ def _ripple_band_extremes(
     -3 dB deviation) and the positive root of f^2 - delta*bw*f - f0^2 = 0; the response is
     lowest there and highest at its peaks, which seldom fall on the sweep.
     """
-    n_nodes, branches, in_node, out_node = build_bandpass_top_c_netlist(result)
+    n_nodes, branches, in_node, out_node = independent_top_c_netlist(result)
 
     def gain_db(frequency: float) -> float:
         (mag,) = solve_s21(

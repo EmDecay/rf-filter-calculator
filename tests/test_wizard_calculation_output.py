@@ -348,10 +348,12 @@ class TestFormatBandpassTable:
 
     def test_sub_pf_switch_reaches_the_e_series_rows(self):
         """The wizard's sub-pF switch reaches the E-series rows through the Results path."""
-        # 500 MHz, 10 MHz wide: the coupling and end capacitors are below 1 pF.
+        # 500 MHz, 10 MHz wide: the coupling and end capacitors are below 1 pF (series ends,
+        # which "auto" would tap).
         state = _state(
             "bandpass", frequency_hz=500e6, bandwidth_hz=10e6, eseries="E24", show_plot=False
         )
+        state.end_coupling = "series"
 
         default = calculate_and_format(state).output_text
         state.allow_sub_pf = True

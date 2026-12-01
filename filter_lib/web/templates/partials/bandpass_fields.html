@@ -11,6 +11,9 @@
     <p class="field__help field--wide" data-custom-band>Units: Hz, kHz, MHz, GHz.</p>
     {{ text_field("resonators", "Number of resonators", help="2 to 9; odd (3, 5, 7, 9) for Chebyshev.", inputmode="numeric") }}
     {{ text_field("impedance", "Impedance (Ω)", help="Equal source and load impedance; k and M allowed (e.g. 1k).") }}
+    {#- A design input: every output uses it, so no rule disables it. #}
+    {{ segmented("end_coupling", labels.end_coupling, labels.end_coupling_choices) }}
+    <p class="field__help field--wide">{{ labels.end_coupling_help }}</p>
   </div>
 </fieldset>
 

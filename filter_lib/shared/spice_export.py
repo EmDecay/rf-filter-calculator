@@ -24,7 +24,11 @@ from .circuit_display_names import (
     spice_names_comment,
 )
 from .circuit_model import CircuitElement
-from .component_realization import CAPACITOR_TEE_METHOD, FIXED_PLUS_TRIMMER_METHOD
+from .component_realization import (
+    CAPACITOR_TEE_METHOD,
+    FIXED_PLUS_TRIMMER_METHOD,
+    TAPPED_END_METHOD,
+)
 from .eseries import BELOW_FLOOR_STATUS, BELOW_SMALLEST_SOURCED_STATUS, TOLERANCE_NOT_SOURCED
 from .inductor_suggestion import (
     KIND_LABELS,
@@ -107,6 +111,7 @@ def _element_lines(element: CircuitElement) -> list[str]:
 
 # Plain words for the substitution method/status values; JSON keeps the enum values.
 _FALLBACK_REASONS = {
+    "no_catalogued_pair": "(no catalogued tapped pair)",
     BELOW_FLOOR_STATUS: "(below 1 pF)",
     BELOW_SMALLEST_SOURCED_STATUS: f"(below {SMALLEST_SOURCED_TEXT})",
     NO_QUALIFYING_SUGGESTION: "(no inductor suggestion used)",
@@ -124,6 +129,8 @@ def _part_description(substitution: ComponentSubstitution, eseries: str) -> str:
         return KIND_LABELS[substitution.inductor_kind].lower()
     if substitution.method == CAPACITOR_TEE_METHOD:
         return f"{eseries} capacitor T"
+    if substitution.method == TAPPED_END_METHOD:
+        return f"{eseries} part of a tapped pair"
     if substitution.method == FIXED_PLUS_TRIMMER_METHOD:
         return (
             f"{eseries} fixed part{fine} plus trimmer"

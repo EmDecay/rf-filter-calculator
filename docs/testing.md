@@ -101,7 +101,11 @@ sweep of the circuit: `validated`, `not_confirmed` with the checks that failed, 
 its plain message; the column counts are asserted too. `TestBandpassPresetAcceptance` runs
 every band-pass preset (Chebyshev 0.1 and 0.5 dB, Butterworth, Bessel) and asserts its edge
 gate, its containment over the mask and its response check separately. Each result must report
-its own status.
+its own status. `TestForcedTappedMatrix` runs the same cells with tapped ends forced: each
+cell's gates are asserted against an independent verifier that builds the tapped circuit
+without the product builder, each rejection is justified independently (the existence
+condition recomputed by hand, a calibration failure only where the response is
+ill-conditioned, or the series design's own rejection), and the column counts are asserted.
 
 The matrix verifier shares the production netlist builder and solver, and the calibration
 loop can absorb a first-order synthesis error. For both reasons, it is not the only check
@@ -161,6 +165,18 @@ measured field of `synthesis_validation`.
   lower-position rule, unfittable tanks, the state bound and cancellation
   ([test_coupler_chain.py](../tests/test_coupler_chain.py)); the web control against the CLI
   ([test_web_coupler_parts_option.py](../tests/test_web_coupler_parts_option.py))
+- tapped end coupling: the divider rule, its existence test at, below and above equality, the
+  distinct refusal messages, `auto` from the calibrated series design and its fallbacks, the
+  calibration count, and the same tapped design for every part policy
+  ([test_tapped_end_divider.py](../tests/test_tapped_end_divider.py)); each pair's external-Q
+  worst case, its loading and the candidate rule against an independent oracle that keeps every
+  catalogued pair and scores all four corners, the worked examples, and a tapped end with no
+  pair ([test_tapped_end_selection.py](../tests/test_tapped_end_selection.py),
+  [tapped_end_oracle.py](../tests/tapped_end_oracle.py), which also fixes the matrix cells'
+  ends and couplers, chosen together); the chain search with ends
+  ([test_coupler_chain.py](../tests/test_coupler_chain.py)); the web control against the CLI on
+  every output and download, and a ladder request carrying it refused
+  ([test_web_end_coupling_option.py](../tests/test_web_end_coupling_option.py))
 
 ### Circuit and build analysis
 

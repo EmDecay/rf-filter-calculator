@@ -879,7 +879,11 @@ class TestFractionalBandwidthFeedback:
 
 
 def _bp_form(
-    monkeypatch, filter_type: str = "butterworth", band_spec: str = "center", **inputs: str
+    monkeypatch,
+    filter_type: str = "butterworth",
+    band_spec: str = "center",
+    end_coupling: str = "auto",
+    **inputs: str,
 ) -> SimpleNamespace:
     """Band-pass screen stub; ``inputs`` use field names with ``_`` for ``-`` in widget ids."""
     values = {
@@ -906,6 +910,8 @@ def _bp_form(
         {
             "#filter-type": _radio_set(filter_type),
             "#coupling": _radio_set("top"),
+            "#end-coupling": _radio_set(f"end-{end_coupling}"),
+            "#end-auto": Mock(spec=RadioButton),
             "#band": _band_select(),
             "#custom-band": Mock(display=True),
             "#band-spec": _radio_set(band_spec),
@@ -1043,6 +1049,7 @@ class TestBandpassScreen:
             "#resonator-inductance": "",
         }
         assert {selector: form.w[selector].value for selector in expected} == expected
+        assert form.w["#end-auto"].value is True
         form.w["#fbw-display"].update.assert_called_once_with("")
         form.w["#frequency"].focus.assert_called_once_with()
 
@@ -1062,7 +1069,7 @@ class TestBandpassScreen:
             ("f-low", "edges", "#f-high"),
             ("f-high", "edges", "#resonators"),
             ("resonators", "center", "#impedance"),
-            ("impedance", "center", "#resonator-impedance"),
+            ("impedance", "center", "#end-coupling"),
             ("resonator-impedance", "center", "#resonator-inductance"),
             ("resonator-inductance", "center", "#qu"),
             ("qu", "center", "#ql"),
@@ -1087,6 +1094,24 @@ class TestBandpassScreen:
         form.screen.on_key(_key("enter"))
 
         form.w[focused].focus.assert_called_once_with()
+
+    def test_enter_on_the_end_coupling_reaches_the_resonator_size(self, monkeypatch):
+        form = _bp_form(monkeypatch)
+        form.w["#end-coupling"].has_focus = True
+
+        form.screen.on_key(_key("enter"))
+
+        form.w["#resonator-impedance"].focus.assert_called_once_with()
+
+    @pytest.mark.parametrize("mode", ["auto", "series", "tapped"])
+    def test_end_coupling_is_stored_and_reaches_the_design_request(self, monkeypatch, mode):
+        form = _bp_form(monkeypatch, end_coupling=mode)
+        form.state.end_coupling = "tapped" if mode != "tapped" else "series"  # an earlier pass
+
+        form.screen._validate_and_continue()
+
+        assert form.state.end_coupling == mode
+        assert form.state.to_design_request().end_coupling == mode
 
     def test_disabled_resonator_q_fields_are_skipped(self, monkeypatch):
         form = _bp_form(monkeypatch)

@@ -183,7 +183,7 @@ uv run filter-calc bp <FILTER_TYPE> <COUPLING> [options]
 | Argument | Description |
 |----------|-------------|
 | `FILTER_TYPE` | Response type: `butterworth`, `chebyshev`, `bessel` (or aliases) |
-| `COUPLING` | Coupling between resonators: `top` or `t` (series capacitors Ce_in/Ce_out and Cs12/Cs23; the only supported type) |
+| `COUPLING` | Coupling between resonators: `top` or `t` (series capacitors Cs12/Cs23; the only supported type). The ends are set by [`--end-coupling`](#end-coupling) |
 
 ### Frequency Specification
 
@@ -217,6 +217,7 @@ lowpass. Band-pass adds:
 | `--resonator-impedance` (alias `--tank-impedance`) | `-z` | Resonator (L–C tank) impedance `sqrt(L/C)`; it can differ from the source and load impedance |
 | `--resonator-inductance` (alias `--tank-inductance`) | - | Inductance of every resonator, e.g. `1.2uH`; cannot be combined with `--resonator-impedance` |
 | `--coupler-parts` | auto | How each coupler between resonators (Cs12 …) is built: `auto`, `direct` or `tee`; see [Couplers between resonators](#couplers-between-resonators) |
+| `--end-coupling` | auto | How the source and load connect to the end resonators: `auto`, `series` or `tapped`; it changes the calculated design. See [End coupling](#end-coupling) |
 
 ### Examples
 
@@ -268,7 +269,7 @@ Use `--sim-build` for separate inductor and capacitor Q or the chosen parts. Q k
 At VHF a coupler between resonators (Cs12, Cs23, …) is often below 1 pF, where no part is chosen
 automatically, or below 0.5 pF, where none is sourced. **Coupler parts** (wizard and web: in the
 output options after the capacitor choices, band-pass only; CLI `--coupler-parts`) sets how each
-is built. The end couplers Ce_in and Ce_out always use their own part.
+is built. The end couplers are set by [End coupling](#end-coupling).
 
 | Wizard and web | CLI | How each coupler between resonators is built |
 |---|---|---|
@@ -297,9 +298,10 @@ Cs12 calculated 507.10 fF
 The worst case takes every part at either end of its tolerance and the junction stray anywhere
 from 0 to the assumed stray. A T also adds most of an arm to each tank beside it, which the
 [tank trimmers](#tank-trimmers) must absorb, so the calculator chooses every coupler of a design
-together: every tank must keep a trimmer fit, then as few couplers as possible are built other
-than asked, then the smallest worst case, the smallest total shunt and the lowest values
-([coupler_tee.py](../filter_lib/shared/coupler_tee.py),
+together, and its [ends](#end-coupling) with them: every tank must keep a trimmer fit, then as
+few couplers as possible are built other than asked, then the smallest worst case (when some
+choice keeps every end and coupler within its limit, the ends' worst case first), the smallest
+total shunt and the lowest values ([coupler_tee.py](../filter_lib/shared/coupler_tee.py),
 [coupler_chain.py](../filter_lib/shared/coupler_chain.py)).
 
 - **Fallback.** When the best T would leave a tank beside it without a trimmer fit, the coupler
@@ -348,13 +350,126 @@ than asked, then the smallest worst case, the smallest total shunt and the lowes
   Auto and is refused with `--no-match`, `-q`, `--raw` without `--sim-build`, `--plot-data`,
   `--explain` and `--spice-realization exact`.
 
+### End coupling
+
+**End coupling** (wizard and web: under *Passband* after the impedance, band-pass only; CLI
+`--end-coupling`) sets how the source and load connect to the end resonators. It changes the
+calculated design, so unlike the capacitor choices it needs no E-series and every output uses
+it: the table, values only, raw units, JSON, CSV, both SPICE decks and the response data. Only
+`--explain` refuses it.
+
+| Wizard and web | CLI | Each end |
+|---|---|---|
+| Auto (default) | `auto` | Tapped where its series capacitor would be below 1 pF, otherwise a series capacitor |
+| Series capacitor | `series` | One capacitor from the port to the end resonator (Ce_in, Ce_out) |
+| Tapped capacitors | `tapped` | The port connects to a tap between two capacitors: one to the end resonator (Ce_in1, Ce_out1) and one to ground (Ce_in2, Ce_out2) |
+
+At UHF a series end capacitor is often below 1 pF, where no part is chosen automatically. A
+tapped end takes half the end resonator's capacitance instead, as two larger capacitors (the
+divider rule, [filter theory](filter-theory.md#tapped-capacitor-end-coupling-bandpass)), and
+leaves the rest to the resonator's own capacitor:
+
+```bash
+uv run filter-calc bp ch top --fl 430MHz --fh 440MHz -n 3 -r 0.1
+```
+
+```text
+End Coupling:        Tapped capacitors at both ends
+...
+│ Ce_in1: 4.17 pF        │
+│ Ce_in2: 27.99 pF       │
+│ Cs12: 111.16 fF        │
+│ Cs23: 111.16 fF        │
+│ Ce_out1: 4.17 pF       │
+│ Ce_out2: 27.99 pF      │
+└────────────────────────┘
+
+External Q (input):  62.43 (set by Ce_in1 and Ce_in2)
+External Q (output): 62.43 (set by Ce_out1 and Ce_out2)
+```
+
+With `--end-coupling series` the same filter needs 934.13 fF end capacitors, and its verdict
+is "Cannot be built with catalogued parts".
+
+- **How Auto decides.** Auto calculates the series design first. An end whose series capacitor
+  there is below 1 pF (a fixed threshold of the design, plan decision PD8, whatever **Allow
+  capacitors below 1 pF** says) is tapped, and the design is calculated again from the series
+  design's solution: two of the design's 40 calibrations for a hand-entered design; a band
+  preset runs its whole search twice, each with its own retries and remedies. When the tapped
+  design has no exact solution, does not converge, or reaches the calculation limit before its
+  first calibration, Auto keeps the series design and warns: `Tapped end coupling was not used, although a series end capacitor is below
+  1 pF: … The ends use series capacitors.` Tapped capacitors taps both ends whatever their
+  value and refuses a design with no tapped solution (`No exact tapped-end design exists for
+  this filter: …`, naming the condition that fails and what to change); a calibration that
+  does not converge has its own message (`Could not calibrate this design with tapped end
+  coupling: …`).
+  A tap needs a resonator impedance below about R·Qe/4 (R the source or load resistance, Qe the
+  external Q), so a high **Resonator impedance** can rule it out. The standard-value options
+  never change a tapped design, and its response check is its own.
+- **Chosen parts.** With an E-series a tapped end is a pair of catalogued single parts of that
+  series, each 1 pF to 10 nF. The pair is chosen for the external Q it gives, not part by part:
+  each candidate is scored by the exact worst case of that external Q with both parts at either
+  end of their tolerance, and the ends are chosen together with the
+  [couplers between resonators](#couplers-between-resonators), so that every tank keeps a
+  trimmer fit ([tapped_end_parts.py](../filter_lib/shared/tapped_end_parts.py)). A pair can
+  therefore differ from the calculated values; the end resonator's trimmer absorbs its
+  different loading:
+
+  ```text
+  Ce_in1 calculated 4.17 pF
+    Use:            3.30 pF (the tapped pair: Ce_in1 3.30 pF and Ce_in2 22.00 pF;
+                    external Q worst case ±27.0%)
+  Ce_in2 calculated 27.99 pF
+    Use:            22.00 pF (the tapped pair with Ce_in1)
+  ```
+
+- **No catalogued pair.** A series part never replaces a tapped end, because it would change
+  the design. With no pair the rows say so, the verdict reads "Cannot be built with catalogued
+  parts" (`Because: no catalogued pair of parts fits the tapped end Ce_in1, Ce_in2 at its
+  calculated values, and a series part would change the design. A lower "Resonator impedance"
+  (--resonator-impedance) gives the tap larger values.`), the build simulation holds the
+  calculated values in every case and says so, and the [coupling advice](#coupling-advice)
+  runs. Capacitor Ts elsewhere are kept.
+- **The end limit.** Every end with parts, series or tapped, whose external Q worst case is
+  above 20% adds a line to the [verdict](#buildability-verdict) (plan decision PD24):
+  `Missed limit: the external Q set by Ce_in1, Ce_in2 may be off by up to 27.0% (limit 20%),
+  with every part at either end of its tolerance; the passband's shape and its match to the
+  source and load follow it.` The limit is advisory
+  ([its basis](component-data-sources-band-edges.md#policy-references)). A series end near
+  1 pF misses it too: the 2.20 pF end capacitors of the 70 cm band-pass preset are off by up
+  to 23.0%.
+
+  ```bash
+  uv run filter-calc bp ch top --band 70cm -n 3 -r 0.1
+  ```
+
+- **Outputs.** A design with a tapped end adds an `End Coupling:` header line, draws the tap
+  in the diagram, lists `Ce_in1`, `Ce_in2`, … in the component table, names both parts on the
+  External Q lines, and adds a note that tapped ends change the response far above the band
+  (each tap's part to ground shunts high frequencies). With an E-series a note under the
+  standard-values heading explains the pair. JSON always has an `end_coupling` object
+  (`requested`; `input` and `output`, each `series` or `tapped`; `series_reference_f`, the
+  series design's end capacitors Auto decided from, `null` unless Auto; `series_kept_reason`,
+  why Auto kept series ends, else `null`), and with an E-series each end capacitor gets
+  `end_parts`: `end`, `kind`, `worst_case_pct`, `limit_pct`, and for a tapped end `part`
+  (`to_tank` or `to_ground`), `pair` (`to_tank`, `to_ground`, `tank_loading_farads`; `null`
+  without a pair), `no_catalogued_pair`, `tank_beside_fits`, `kept_without_fit` and the
+  candidates searched. Its `standard_match` keeps the plain choice for the calculated value. In
+  CSV a tapped end's `RecommendedStd*` columns give its part of the pair
+  (`RecommendedStdKind` `tapped`, reason `tapped_end`), and every end's `CouplerParts` and
+  `CouplerWorstCasePct` give its kind and its external Q worst case. Both SPICE decks and the
+  build name a tapped end's parts `CIN1`, `CIN2`, `COUT1`, `COUT2`, with the port node as the
+  tap (`* part used: CIN1 E24 part of a tapped pair …`); the build JSON method is
+  `tapped_end_part`, or `tapped_end_calculated` with status `no_catalogued_pair`.
+
 ### Coupling advice
 
 A Top-C coupling capacitor shrinks as the tank inductance grows (about as `1/L`; an end
 capacitor about as `1/√L`). When some coupling capacitor (`Ce_in`, `Cs12`, …, `Ce_out`) has no
 catalogued part of 1 pF or more that fits beside its tanks (a
-[capacitor T](#couplers-between-resonators) counts when every tank beside it keeps a
-demonstrated trimmer fit; a direct part below 1 pF does not), the table adds a **Coupling Advice** section after the standard values,
+[capacitor T](#couplers-between-resonators) or a [tapped end](#end-coupling) counts when it has
+catalogued parts and every tank beside it keeps a demonstrated trimmer fit; a direct part below
+1 pF does not), the table adds a **Coupling Advice** section after the standard values,
 and JSON a `coupling_advice` object (`null` otherwise; CSV, values-only and SPICE leave it out).
 It needs standard values (an E-series).
 
@@ -365,8 +480,8 @@ tanks. It tries only values a built-in inductor suggestion can supply: the catal
 chip inductor or catalog air coil, or a whole-turn winding of a verified toroid core. It starts
 at the inverse-`L` estimate and recalculates at most 8 designs. Each one is the rerun you would
 make: the value is written as the text it prints, read back, and recalculated with every other
-setting of the run, **Coupler parts** (`--coupler-parts`) included. So the printed value is
-exactly the one checked.
+setting of the run, **Coupler parts** (`--coupler-parts`) and **End coupling**
+(`--end-coupling`) included. So the printed value is exactly the one checked.
 With Auto the 2 m design below builds its 0.386 pF couplers as capacitor Ts and needs no
 advice; with direct parts it gets one:
 
@@ -382,15 +497,16 @@ Part availability: Cs12, Cs23 get no catalogued part of 1 pF or more that fits b
   capacitor.
 Rerun with "Resonator inductance" set to 21 nH (--tank-inductance 21nH). Recalculated
   with that value, every coupling capacitor gets catalogued parts of 1 pF or more
-  (Ce_in, Ce_out: 4.30 pF; Cs12, Cs23: 1.00 pF, worst case ±25.2%), and its tanks are
-  built with air-core coil B07TFLC. Every capacitor of the design changes; use the
-  rerun's own output.
+  (Ce_in, Ce_out: 4.30 pF, worst case ±14.3%; Cs12, Cs23: 1.00 pF, worst case ±25.2%),
+  and its tanks are built with air-core coil B07TFLC. Every capacitor of the design
+  changes; use the rerun's own output.
 ```
 
 The advice names the part the rerun's build uses for its tanks (here a 22 nH air coil that
 qualifies for 21 nH; when the build uses calculated inductances it says only that a built-in
-suggestion qualifies) and each coupler's worst case; ±25.2% is above the
-[coupler limit](#couplers-between-resonators), which the rerun's verdict reports. JSON lists
+suggestion qualifies) and each coupling capacitor's worst case (an end's is its external Q's);
+±25.2% is above the [coupler limit](#couplers-between-resonators), which the rerun's verdict
+reports. JSON lists
 each advised coupler's `built_as` and `worst_case_pct`, and for each trial
 `inductor_suggestion_qualifies`, `parts_not_in_sourced_data`, `coupler_worst_case_pct` and the
 rerun's `response_validation_status`.
@@ -424,8 +540,10 @@ susceptance matches the calculated design's.
   capacitor (a [capacitor T](#couplers-between-resonators) with its whole loading of the tank,
   its near arm in series with the far arm and the shunt), and each end capacitor in series with the design's
   source or load impedance (its effective shunt `Ce/(1 + (ωRCe)²)`, which is largest at
-  `Ce = 1/(ωR)`; both ends and that point are used). The design's resonator Q (`--qu`, `--ql`,
-  `--qc`) is included. The tolerances add in pF.
+  `Ce = 1/(ωR)`; both ends and that point are used). A [tapped end](#end-coupling), its two
+  parts and the port, is one branch, taken over both parts' tolerances; without loss it adds
+  least where the two parts sum to `1/(ωR)`, and that point is used when it lies inside them.
+  The design's resonator Q (`--qu`, `--ql`, `--qc`) is included. The tolerances add in pF.
 - **The design alone decides the split.** The build's own source and load resistances, part
   Q, inductor tolerance and inductor choice never change it, so the table, JSON, CSV and the
   chosen-parts SPICE deck of a design always list the same trimmer. The build simulates that
@@ -610,7 +728,9 @@ Under *Choose a filter*, pick **Low-Pass**, **High-Pass**, or **Band-Pass** and 
   ripple for Chebyshev. *Passband*: *Specify the band by* **Center and width** (`14.175MHz`,
   `350kHz`) or **Band edges** (lower and upper −3 dB edges, `14MHz` and `14.35MHz`, the same as
   `--fl`/`--fh`), with a fractional bandwidth note shown as you type; number of resonators
-  (2-9) and impedance. *Resonators and losses (optional)*: resonator impedance `sqrt(L/C)` or
+  (2-9), impedance, and **End coupling**: Auto (default), Series capacitor, or Tapped capacitors
+  (`--end-coupling auto|series|tapped`; see [End coupling](#end-coupling)), which every format
+  uses. *Resonators and losses (optional)*: resonator impedance `sqrt(L/C)` or
   resonator inductance, not both; and **Resonator Qu**, or **Resonator inductor Q** and
   **Resonator capacitor Q** (`--qu`, `--ql`, `--qc`). These are disabled, with the reason,
   when the format chosen on the next screen cannot show them (Values only and CSV).
@@ -714,6 +834,7 @@ CSV and Qu, Design (JSON) and SPICE – chosen parts use `--qu`. Raw units, the 
 table-only inductor suggestion choices never reach a download; Inductor suggestions None does.
 **Allow capacitors below 1 pF** and **Coupler parts** are used by the Design, Components, and
 SPICE – chosen parts downloads; SPICE – calculated values and the response data ignore them.
+**End coupling** changes the calculated design, so every download uses it.
 
 Components (CSV) and SPICE – calculated values refuse resonator Q (Qu, or the inductor and
 capacitor Q) that the result shown used, as the CLI does. The response data downloads leave the
@@ -738,6 +859,7 @@ Field names mirror the CLI flags, so a design can move between the two.
 | Lower / Upper edge (−3 dB) (`f_low`, `f_high`) | `--fl`, `--fh` | Bandpass, when `band_spec` is `edges` |
 | Order / Number of resonators (`components`, `resonators`) | `-n` | |
 | Impedance (`impedance`) | `-z` | |
+| End coupling (`end_coupling`: auto, series, tapped) | `--end-coupling` | Bandpass form only; a lowpass or highpass request that sends it is refused, Auto included. Auto (default) / Series capacitor / Tapped capacitors; never disabled, since every output shows the calculated design |
 | Passband ripple (`ripple`) | `-r` | Shown and used for Chebyshev only |
 | Resonator impedance / inductance (`resonator_impedance`, `resonator_inductance`) | `--resonator-impedance`, `--resonator-inductance` | Bandpass |
 | Resonator Qu, Resonator inductor Q, Resonator capacitor Q (`qu`, `ql`, `qc`) | `--qu`, `--ql`, `--qc` | Bandpass; disabled with Values only and CSV |
@@ -806,9 +928,9 @@ The headline is the first of these that applies:
 
 | Headline | When |
 |---|---|
-| Cannot be built with catalogued parts | A part has no catalogued choice: a capacitor below 1 pF (without "Allow capacitors below 1 pF") or below 0.5 pF, a chosen part that is not in the sourced data, a capacitor whose tolerance cannot be given, a band-pass tank that no trimmer fits or whose fit is not demonstrated, an inductor with no qualifying part, or a forced inductor kind with no part |
+| Cannot be built with catalogued parts | A part has no catalogued choice: a capacitor below 1 pF (without "Allow capacitors below 1 pF") or below 0.5 pF, a chosen part that is not in the sourced data, a capacitor whose tolerance cannot be given, a band-pass [tapped end](#end-coupling) with no catalogued pair, a band-pass tank that no trimmer fits or whose fit is not demonstrated, an inductor with no qualifying part, or a forced inductor kind with no part |
 | Buildability was not checked: part selection is turned off | "Standard capacitor values" is None (`--no-match`), "Raw units (F, H)" (`--raw`) hides the capacitor parts of a table without a build, "Inductor suggestions (table detail)" is None, or "Inductors in the build" is Calculated values |
-| Can be built with catalogued parts, but misses a limit | Every part is catalogued, and a check that ran failed: a band-pass response check, a band preset's mask, a band-pass [coupler between resonators](#couplers-between-resonators) whose worst case is above 10%, a split passband in the build simulation (the response above its half-power level, 3 dB below the case's reference peak, in separate ranges), or a trimmer that cannot reach its setting |
+| Can be built with catalogued parts, but misses a limit | Every part is catalogued, and a check that ran failed: a band-pass response check, a band preset's mask, a band-pass [coupler between resonators](#couplers-between-resonators) whose worst case is above 10%, a band-pass [end](#end-coupling) whose external Q worst case is above 20%, a split passband in the build simulation (the response above its half-power level, 3 dB below the case's reference peak, in separate ranges), or a trimmer that cannot reach its setting |
 | Can be built with catalogued parts; some checks did not run | Every part is catalogued, nothing failed, and something was not checked |
 | Can be built with catalogued parts; every check the calculator runs passed | Every check ran and passed |
 
@@ -824,7 +946,8 @@ checked", never a pass.
   inductors. It does not mean a part is in stock, still made, or sold in the package you need;
   the sources do not record availability, lifecycle or packaging.
 - **The limits are advisory.** They are the calculator's own limits (the response check's, a
-  preset's passband limit, the 10% coupler limit, one passband in every simulated case), not a
+  preset's passband limit, the 10% coupler limit, the 20% end limit, one passband in every
+  simulated case), not a
   promise that a built filter will meet them.
 - **Without a build** the verdict judges the parts, the calculated design's own checks (the
   band-pass response check, a preset's mask) and says the tolerance spread was not checked
@@ -916,7 +1039,7 @@ relationship. Comment lines say which values it uses (`* values: calculated, los
 or `* values: chosen parts (nominal-build)`), list each part of a chosen-parts deck
 (`* part used: … part=T50-2 turns=18`), and, for bandpass, map SPICE names to table names
 (`* names: CT1=Cp1 LT1=L1 … CK1=Cs12 … CIN=Ce_in COUT=Ce_out`; a pair is `CT2A+CT2B=Cp2`, a
-capacitor T `CK1A,CK1B,CK1G=Cs12`).
+capacitor T `CK1A,CK1B,CK1G=Cs12`, a tapped end `CIN1=Ce_in1 CIN2=Ce_in2`).
 As in the build simulation block, each warning appears once with its parts, and the toroid
 limitation only when a toroid was used. BP decks sweep linearly with at least 128 intervals per
 resonator per requested bandwidth, LP/HP with 200 points per decade, over the build-simulation
@@ -1009,7 +1132,9 @@ from 0.5 to 0.9 pF, the sourced fine steps, as singles and as pair members, what
 E-series. It applies to the same outputs, needs an E-series, and is refused with the same
 options. A band-pass coupler between resonators below 1 pF is built as a capacitor T by default
 instead; `--coupler-parts` (**Coupler parts**) follows the same rule
-([Couplers between resonators](#couplers-between-resonators)).
+([Couplers between resonators](#couplers-between-resonators)). A band-pass end whose series
+capacitor would be below 1 pF is tapped by default instead, which changes the calculated
+design rather than the part choice ([End coupling](#end-coupling)).
 
 JSON gives each choice's `status` (`recommended`, `tolerance_not_sourced`,
 `expert_override_required` below 1 pF, or `below_smallest_sourced_value` below 0.5 pF),

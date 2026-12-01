@@ -83,6 +83,8 @@ def _bandpass_argv(state: FilterState) -> list[str]:
         argv += ["--resonator-impedance", f"{state.resonator_impedance:g}"]
     if state.resonator_inductance is not None:
         argv += ["--resonator-inductance", f"{state.resonator_inductance:g}H"]
+    if state.end_coupling != "auto":
+        argv += ["--end-coupling", state.end_coupling]
     return argv
 
 
@@ -768,3 +770,108 @@ def test_a_disabled_coupler_parts_choice_reaches_the_saved_json(monkeypatch, cap
 
     assert _document(state.output_text) == _document(quiet)
     assert format_component_json(state) == json_doc
+
+
+# --- "End coupling" (--end-coupling), a band-pass design input --------------------------
+# The 20 m designs above keep series ends under Auto, so Tapped capacitors changes them; a
+# 70 cm design whose series end capacitors would be below 1 pF taps both ends under Auto,
+# so Series capacitor changes it. A design input applies to every output and saved file.
+_UHF_ARGV = ("bp", "ch", "top", "--fl", "432MHz", "--fh", "434MHz", "-n", "3", "-r", "0.1")
+
+
+def _uhf_state(end_coupling: str, **overrides) -> FilterState:
+    from filter_lib.design import band_from_edges
+
+    frequency_hz, bandwidth_hz = band_from_edges(432e6, 434e6)
+    values = dict(
+        category="bandpass",
+        filter_type="chebyshev",
+        topology="top",
+        frequency_hz=frequency_hz,
+        bandwidth_hz=bandwidth_hz,
+        requested_f_low_hz=432e6,
+        requested_f_high_hz=434e6,
+        order=3,
+        ripple_db=0.1,
+        show_plot=False,
+        end_coupling=end_coupling,
+    )
+    values.update(overrides)
+    return FilterState(**values)
+
+
+@pytest.mark.parametrize(
+    "state, flags",
+    [
+        (_bandpass("chebyshev", 5, eseries="E24", end_coupling="tapped"), ()),
+        (
+            _bandpass("chebyshev", 5, eseries="E12", output_format="json", end_coupling="tapped"),
+            ("--format", "json"),
+        ),
+        (
+            _bandpass("butterworth", 3, eseries="none", output_format="csv", end_coupling="tapped"),
+            ("--format", "csv"),
+        ),
+        # Values only shows no standard values (the CLI refuses -e with -q).
+        (_bandpass("chebyshev", 5, eseries="none", quiet=True, end_coupling="tapped"), ("-q",)),
+        (
+            _bandpass("chebyshev", 5, eseries="none", raw_units=True, end_coupling="tapped"),
+            ("--raw",),
+        ),
+    ],
+    ids=["table", "json", "csv-no-match", "values-only", "raw-no-match"],
+)
+def test_tapped_end_coupling_is_the_cli_design_in_every_output(monkeypatch, capsys, state, flags):
+    expected = _cli_stdout(
+        monkeypatch, capsys, *_bandpass_argv(state), *_eseries_argv(state), *flags
+    )
+
+    assert _document(_wizard_output(state)) == _document(expected)
+
+
+def test_tapped_end_coupling_changes_the_design(monkeypatch, capsys):
+    """So the comparisons here notice a dropped choice."""
+    state = _bandpass("chebyshev", 5, quiet=True, end_coupling="tapped")
+    series = _cli_stdout(
+        monkeypatch, capsys, *_bandpass_argv(replace(state, end_coupling="auto")), "-q"
+    )
+
+    assert _document(_wizard_output(state)) != _document(series)
+
+
+@pytest.mark.parametrize(
+    "output_format, flags", [("table", ()), ("json", ("--format", "json"))], ids=["table", "json"]
+)
+def test_series_end_coupling_is_the_cli_design_where_auto_taps(
+    monkeypatch, capsys, output_format, flags
+):
+    expected = _cli_stdout(monkeypatch, capsys, *_UHF_ARGV, "--end-coupling", "series", *flags)
+    auto = _cli_stdout(monkeypatch, capsys, *_UHF_ARGV, *flags)
+
+    wizard = _wizard_output(_uhf_state("series", output_format=output_format))
+
+    assert _document(wizard) == _document(expected)
+    assert _document(_wizard_output(_uhf_state("auto", output_format=output_format))) == (
+        _document(auto)
+    )
+    assert expected != auto
+
+
+def test_every_saved_file_uses_the_end_coupling_of_a_values_only_result(monkeypatch, capsys):
+    """Unlike the part options, Values only leaves nothing out: the shown values, the saved
+    JSON and CSV and the response data all come from the tapped design."""
+    from filter_lib.wizard.export_formatting import format_component_csv, format_component_json
+
+    state = _saved(_bandpass("chebyshev", 5, eseries="E24", quiet=True, end_coupling="tapped"))
+    argv = (*_bandpass_argv(state), "-e", "E24")
+    quiet = _cli_stdout(monkeypatch, capsys, *_bandpass_argv(state), "-q")
+
+    assert _document(state.output_text) == _document(quiet)
+    assert format_component_json(state) == _cli_stdout(
+        monkeypatch, capsys, *argv, "--format", "json"
+    )
+    assert format_component_csv(state) == _cli_stdout(monkeypatch, capsys, *argv, "--format", "csv")
+    for fmt in ("json", "csv"):
+        assert _document(format_response_export(state, fmt)) == _document(
+            _cli_stdout(monkeypatch, capsys, *_bandpass_argv(state), "--plot-data", fmt)
+        )

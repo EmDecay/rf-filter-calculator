@@ -52,7 +52,7 @@ GRADES = ("standard", "tight")
 
 # Couplers between resonators stay direct parts here, as phase 2 judged them; capacitor Ts
 # are tested in tests/test_coupler_tee.py.
-DIRECT = ("--coupler-parts", "direct")
+DIRECT = ("--coupler-parts", "direct", "--end-coupling", "series")
 
 
 def _pf(value_f: float) -> Fraction:
@@ -237,8 +237,10 @@ def _hf_stress(**overrides) -> DesignRequest:
     """The 28 MHz, 500 Hz band-pass: 0.00134 pF couplers and 0.401 pF end capacitors."""
     fields = {
         "category": "bandpass",
-        # The direct parts these tests judge (a capacitor T would replace them).
+        # The direct parts and series ends these tests judge (a capacitor T and a tapped end
+        # would replace them).
         "coupler_parts": "direct",
+        "end_coupling": "series",
         "filter_type": "chebyshev",
         "topology": "top",
         "frequency_hz": 28e6,

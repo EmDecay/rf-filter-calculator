@@ -18,6 +18,7 @@ from ..shared.display_common import (
     json_component,
 )
 from ..shared.display_helpers import format_component_value, split_value_unit
+from ..shared.end_coupling import end_capacitor_items
 from ..shared.formatting import format_capacitance, format_inductance
 from ..shared.inductor_display import CSV_INDUCTOR_HEADER, inductor_csv_columns
 from ..shared.resolved_parts import ResolvedParts
@@ -28,6 +29,7 @@ from .coupler_display import (
     coupler_payload,
     tee_recommendation,
 )
+from .end_display import end_csv_columns, end_payload, tapped_recommendation
 from .trimmer_display import (
     CSV_TRIMMER_HEADER,
     coupling_advice_payload,
@@ -65,6 +67,14 @@ def format_json(
 
     def component(name: str, value: float, circuit_name: str) -> dict[str, Any]:
         return json_component(name, value, parts, circuit_name)
+
+    def end_component(name: str, value: float, circuit_name: str) -> dict[str, Any]:
+        # How the end is built (its kind, a tapped end's pair, the external-Q worst case).
+        item = component(name, value, circuit_name)
+        payload = end_payload(parts, circuit_name)
+        if payload is not None:
+            item["end_parts"] = payload
+        return item
 
     def coupler_component(name: str, value: float, circuit_name: str) -> dict[str, Any]:
         # How the coupler is built (a capacitor T or its direct part), with standard values.
@@ -113,15 +123,18 @@ def format_json(
         },
         "external_q": {"input": result["qe_in"], "output": result["qe_out"]},
     }
-    # Top-C results carry series end-coupling capacitors that realize the
-    # external Q. JSON schema: components.end_coupling_capacitors is a list of
-    # {"name": "Ce_in"|"Ce_out", "value_farads": float, "standard_match": {...}}
+    # Top-C results carry end-coupling capacitors that realize the external Q.
+    # JSON schema: components.end_coupling_capacitors is a list of
+    # {"name": "Ce_in"|"Ce_out" (a series end) or "Ce_in1"|"Ce_in2"|... (a tapped end),
+    #  "value_farads": float, "standard_match": {...}, "end_parts": {...}}
     # present whenever the synthesis emits end caps.
-    if result.get("c_end_in") is not None and result.get("c_end_out") is not None:
+    end_items = end_capacitor_items(result)
+    if end_items:
         output["components"]["end_coupling_capacitors"] = [
-            component("Ce_in", result["c_end_in"], "CIN"),
-            component("Ce_out", result["c_end_out"], "COUT"),
+            end_component(name, value, circuit_name) for name, circuit_name, value in end_items
         ]
+    if result.get("end_coupling") is not None:
+        output["end_coupling"] = result["end_coupling"]
     if result.get("ripple_db") is not None:
         output["ripple_db"] = result["ripple_db"]
     if result.get("band_preset") is not None:
@@ -156,8 +169,7 @@ def format_csv(result: BandpassResult, parts: ResolvedParts, verdict=None) -> st
             "tank_capacitors": result["c_tank"],
             "inductance_henries": result["L_resonant"],
             "coupling_capacitors": result["c_coupling"],
-            "end_capacitor_input": result.get("c_end_in"),
-            "end_capacitor_output": result.get("c_end_out"),
+            "end_capacitors": [value for _name, _circuit, value in end_capacitor_items(result)],
         }
     )
     output = io.StringIO(newline="")
@@ -192,8 +204,11 @@ def format_csv(result: BandpassResult, parts: ResolvedParts, verdict=None) -> st
             match = plain.match
         fields = csv_match_fields(match, format_capacitance, eseries)
         tee = tee_recommendation(parts, circuit_name) if eseries else None
+        if tee is None and eseries:
+            tee = tapped_recommendation(parts, circuit_name)
         if tee is not None:
-            # A coupler built as a T: its recommendation is the T, not the direct part.
+            # A coupler built as a T, or a tapped end's part: its recommendation is that part,
+            # not the plain choice.
             fields = [tee.get(name, value) for name, value in zip(ESERIES_CSV_HEADER, fields)]
         row.extend(fields)
         if emit_inductors:
@@ -201,7 +216,10 @@ def format_csv(result: BandpassResult, parts: ResolvedParts, verdict=None) -> st
         if emit_trimmers:
             row.extend(trimmer_csv_columns(parts.tank(circuit_name)))
         if emit_couplers:
-            row.extend(coupler_csv_columns(parts, circuit_name))
+            end_columns = end_csv_columns(parts, circuit_name)
+            row.extend(
+                coupler_csv_columns(parts, circuit_name) if end_columns is None else end_columns
+            )
         row.extend(verdict_csv_columns(verdict, name))
         writer.writerow(row)
 
@@ -220,16 +238,9 @@ def format_csv(result: BandpassResult, parts: ResolvedParts, verdict=None) -> st
         writer.writerow(row)
     for i, v in enumerate(result["c_coupling"]):
         write_capacitor(f"Cs{i + 1}{i + 2}", f"CK{i + 1}", v)
-    for name, circuit_name, value in _end_cap_items(result):
+    for name, circuit_name, value in end_capacitor_items(result):
         write_capacitor(name, circuit_name, value)
     return output.getvalue().removesuffix("\n")
-
-
-def _end_cap_items(result: BandpassResult) -> list[tuple[str, str, float]]:
-    """End-coupling capacitors as (name, circuit name, value); empty when absent."""
-    if result.get("c_end_in") is None or result.get("c_end_out") is None:
-        return []
-    return [("Ce_in", "CIN", result["c_end_in"]), ("Ce_out", "COUT", result["c_end_out"])]
 
 
 def capacitor_parts(result: BandpassResult) -> list[tuple[str, str, float]]:
@@ -245,21 +256,19 @@ def capacitor_parts(result: BandpassResult) -> list[tuple[str, str, float]]:
 def _coupling_capacitor_parts(result: BandpassResult) -> list[tuple[str, str, float]]:
     """Coupling capacitors in table order as (table name, circuit name, value).
 
-    Ce_in (when present), Cs12…, then Ce_out (when present).
+    The input end's capacitors (Ce_in, or Ce_in1 and Ce_in2 for a tapped end), Cs12…, then
+    the output end's (when the result has ends).
     """
-    rows = []
-    if result.get("c_end_in") is not None:
-        rows.append(("Ce_in", "CIN", result["c_end_in"]))
-    rows.extend(
+    ends = end_capacitor_items(result)
+    half = len([item for item in ends if item[1].startswith("CIN")])
+    couplers = [
         (f"Cs{i + 1}{i + 2}", f"CK{i + 1}", cs) for i, cs in enumerate(result["c_coupling"])
-    )
-    if result.get("c_end_out") is not None:
-        rows.append(("Ce_out", "COUT", result["c_end_out"]))
-    return rows
+    ]
+    return ends[:half] + couplers + ends[half:]
 
 
 def coupling_capacitor_rows(result: BandpassResult) -> list[tuple[str, float]]:
-    """Coupling capacitors in table order: Ce_in (when present), Cs12…, then Ce_out."""
+    """Coupling capacitors in table order: the input end's, Cs12…, then the output end's."""
     return [(label, value) for label, _circuit_name, value in _coupling_capacitor_parts(result)]
 
 

@@ -233,6 +233,10 @@ def test_the_preset_preview_states_the_results():
     assert stated == len(records)
 
 
+# Hand-entered cells whose inductance moved when auto tapped their ends (phase 8).
+TAPPED_SINCE_THE_EVIDENCE = {"narrow-bp-430-440"}
+
+
 def test_the_matrix_expectations_follow_the_results():
     by_cell: dict[str | None, list[dict]] = {}
     for record in _results()["targets"]:
@@ -260,6 +264,11 @@ def test_the_matrix_expectations_follow_the_results():
                 # The preview read the Bessel -0.5 dB point from the calculator's circuit
                 # (0.4175888); the preset uses the exact Bessel polynomial's (0.4175895).
                 assert record["target_nh"] == pytest.approx(want["target_nh"], rel=2e-6), where
+            elif cell["id"] in TAPPED_SINCE_THE_EVIDENCE:
+                # The evidence screened the series design; under auto this cell's ends are tapped
+                # (phase 8), which moves its calibrated tank frequency and so its inductance by
+                # 33 ppm. The parts below must still be the same.
+                assert record["target_nh"] == pytest.approx(want["target_nh"], rel=5e-5), where
             else:
                 assert record["target_nh"] == want["target_nh"], where
             toroid = {"part": record["toroid"]} if record["toroid"] else {"none": True}

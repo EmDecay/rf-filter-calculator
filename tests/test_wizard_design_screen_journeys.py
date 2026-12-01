@@ -273,6 +273,19 @@ def test_bandpass_journey_updates_fbw_feedback_and_stores_tank_inductance() -> N
             assert fbw.has_class("fbw-display")
             assert not fbw.has_class("fbw-warning")
 
+            # End coupling follows the source and load impedance, as on the web form.
+            screen.query_one("#impedance", Input).focus()
+            await pilot.press("enter")
+            assert screen.query_one("#end-coupling", RadioSet).has_focus
+            assert _radio_labels(screen, "end-coupling") == {
+                "end-auto": "Auto (default)",
+                "end-series": "Series capacitor",
+                "end-tapped": "Tapped capacitors",
+            }
+            await pilot.press("down", "down", "space", "enter")
+            assert _pressed(screen, "end-coupling") == "end-tapped"
+            assert screen.query_one("#resonator-impedance", Input).has_focus
+
             inductance = screen.query_one("#resonator-inductance", Input)
             inductance.focus()
             inductance.value = "1uH"
@@ -298,6 +311,7 @@ def test_bandpass_journey_updates_fbw_feedback_and_stores_tank_inductance() -> N
             assert state.resonator_inductance == 1e-6
             assert state.resonator_impedance is None
             assert (state.qu, state.ql, state.qc) == (200.0, None, None)
+            assert state.end_coupling == "tapped"
 
             # Ctrl+C exits from any screen whose focused widget does not claim it.
             assert app.return_code is None

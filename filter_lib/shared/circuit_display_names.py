@@ -2,9 +2,10 @@
 
 The bandpass named circuit (``circuit_builders``) uses SPICE-style element names:
 ``CT{i}`` (resonator capacitor), ``LT{i}`` (resonator inductor), ``CK{i}`` (coupling
-capacitor between resonators i and i+1), ``CIN`` and ``COUT`` (end capacitors). The
-bandpass component table calls the same parts ``Cp{i}``, ``L{i}``, ``Cs{i}{i+1}``,
-``Ce_in`` and ``Ce_out``. Readable text (build simulation block, warnings, limitation
+capacitor between resonators i and i+1), ``CIN`` and ``COUT`` (series end capacitors), and
+``CIN1``/``CIN2`` and ``COUT1``/``COUT2`` (a tapped end's part to the end tank and part to
+ground). The bandpass component table calls the same parts ``Cp{i}``, ``L{i}``,
+``Cs{i}{i+1}``, ``Ce_in`` and ``Ce_out`` (``Ce_in1``, ``Ce_in2``, ``Ce_out1``, ``Ce_out2``). Readable text (build simulation block, warnings, limitation
 prose) uses the table names. SPICE element names and JSON ``logical_name`` values keep
 the circuit names; the SPICE deck carries a ``* names:`` comment that maps them.
 
@@ -26,7 +27,7 @@ from collections.abc import Iterable
 from .circuit_model import NamedCircuit
 
 _INDEXED = re.compile(r"^(CT|LT|CK)(\d+)([A-Z]?)$")
-_END = re.compile(r"^(CIN|COUT)([A-Z]?)$")
+_END = re.compile(r"^(CIN|COUT)([12]?)([A-Z]?)$")
 _END_NAMES = {"CIN": "Ce_in", "COUT": "Ce_out"}
 _NUMBERED = re.compile(r"^([A-Za-z_]+?)(\d+)$")
 # Name prefix of the assumed stray capacitor across a parallel pair.
@@ -88,8 +89,8 @@ def display_component_name(name: str) -> str:
         return _with_part_suffix(f"Cs{index}{index + 1}", suffix)
     match = _END.match(name)
     if match:
-        base, suffix = match.groups()
-        return _with_part_suffix(_END_NAMES[base], suffix)
+        base, tap, suffix = match.groups()
+        return _with_part_suffix(f"{_END_NAMES[base]}{tap}", suffix)
     return name
 
 

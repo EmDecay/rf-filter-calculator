@@ -32,6 +32,11 @@ from ..design.coupler_option_inputs import (
     COUPLER_PARTS_LABEL,
     COUPLER_PARTS_OPTION_CHOICES,
 )
+from ..design.end_coupling_option_inputs import (
+    END_COUPLING_HELP,
+    END_COUPLING_LABEL,
+    END_COUPLING_OPTION_CHOICES,
+)
 from ..design.inductor_option_inputs import (
     BUILD_INDUCTORS_CHOICES,
     BUILD_INDUCTORS_HELP,
@@ -100,6 +105,9 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
         "coupler_parts": COUPLER_PARTS_LABEL,
         "coupler_parts_choices": COUPLER_PARTS_OPTION_CHOICES,
         "coupler_parts_help": COUPLER_PARTS_HELP,
+        "end_coupling": END_COUPLING_LABEL,
+        "end_coupling_choices": END_COUPLING_OPTION_CHOICES,
+        "end_coupling_help": END_COUPLING_HELP,
         "q_frequency": Q_FREQUENCY_LABEL,
         "inductor_q": INDUCTOR_Q_LABEL,
         "capacitor_q": CAPACITOR_Q_LABEL,

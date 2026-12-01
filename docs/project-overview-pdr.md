@@ -28,7 +28,7 @@ Provide RF engineers and amateur radio operators with a fast, accurate tool to c
 - Python 3.11+ compatible (3.11 through 3.14 supported)
 - Automated CI with GitHub Actions
 - Code quality enforced via ruff linting
-- Bandpass external Q set by series end-coupling capacitors; shunt-C coupling removed
+- Bandpass external Q set by the end couplers: a series capacitor or a tapped capacitor pair per end (`--end-coupling`); shunt-C coupling removed
 - Bandpass top-coupled design calibrated to the requested −3 dB edges, with a per-design response check; 224-cell maintained acceptance matrix up to 25% fractional bandwidth
 - Chebyshev g-values computed by formula for arbitrary ripple; capacitors-only E-series matching
 - Graph enhancements (GH-7): dB threshold tables + zoomed plots
@@ -71,7 +71,7 @@ Provide RF engineers and amateur radio operators with a fast, accurate tool to c
 
 **FR-1.1.3: Bandpass Filters**
 - **Definition**: Coupled-resonator bandpass design
-- **Coupling Types**: Top-coupled series capacitors only (Ce_in/Ce_out for external Q, Cs for inter-resonator coupling)
+- **Coupling Types**: Top-coupled series capacitors only (Cs for inter-resonator coupling); the external Q is set by series end capacitors (Ce_in/Ce_out) or tapped end pairs (Ce_in1/Ce_in2, Ce_out1/Ce_out2)
 - **Response Types**: Butterworth, Chebyshev (odd resonator counts only), Bessel
 - **Resonators**: 2-9 LC tanks
 - **Acceptance Criteria**:

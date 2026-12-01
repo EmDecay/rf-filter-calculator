@@ -36,6 +36,7 @@ from filter_lib.shared.build_types import BuildConfig
 from filter_lib.shared.capacitor_grades import DEFAULT_GRADE
 from filter_lib.shared.cli_aliases import DEFAULT_ESERIES
 from filter_lib.shared.coupler_tee import DEFAULT_COUPLER_PARTS
+from filter_lib.shared.end_coupling import DEFAULT_END_COUPLING
 from filter_lib.shared.eseries import DEFAULT_STRAY_CAPACITANCE_F
 from filter_lib.shared.inductor_suggestion import (
     DEFAULT_BUILD_INDUCTORS,
@@ -215,6 +216,8 @@ class DesignInputsMixin:
             qc=self.qc if resonator_q else None,
             resonator_impedance=self.resonator_impedance if bandpass else None,
             resonator_inductance=self.resonator_inductance if bandpass else None,
+            # A design input, not an output option: no rule ever leaves it out.
+            end_coupling=self.end_coupling if bandpass else DEFAULT_END_COUPLING,
             eseries=self._eseries_for(options),
             allow_sub_pf=ALLOW_SUB_PF in options,
             capacitor_grade=self.capacitor_grade if CAPACITOR_GRADE in options else DEFAULT_GRADE,

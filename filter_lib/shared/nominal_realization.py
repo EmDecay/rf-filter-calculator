@@ -20,7 +20,9 @@ from .component_realization import (
     _realize_inductor,
     realize_coupler_tee,
     realize_tank_split,
+    realize_tapped_part,
 )
+from .end_coupling import end_coupler_of
 from .formatting import format_frequency
 from .resolved_parts import PARTS_FROM_ANOTHER_DESIGN_MESSAGE, ResolvedParts
 from .tank_trimmers import tank_nodes, tank_ports
@@ -198,7 +200,18 @@ def realize_nominal_build(
     for element in exact.elements:
         tank = parts.tank(element.name) if element.kind == "C" else None
         coupler = parts.coupler(element.name) if element.kind == "C" else None
-        if coupler is not None and coupler.tee is not None and coupler.kind == "tee":
+        end_name = end_coupler_of(element.name) if element.kind == "C" else None
+        tapped = parts.tapped_end(end_name) if end_name is not None else None
+        if tapped is not None:
+            if parts.target(element.name) != element.value:
+                raise ValueError(PARTS_FROM_ANOTHER_DESIGN_MESSAGE)
+            realized, substitution, part_warnings = realize_tapped_part(
+                element,
+                tapped,
+                losses.capacitor_q_for(element.name),
+                losses.reference_frequency_hz,
+            )
+        elif coupler is not None and coupler.tee is not None and coupler.kind == "tee":
             if parts.target(element.name) != element.value:
                 raise ValueError(PARTS_FROM_ANOTHER_DESIGN_MESSAGE)
             n_nodes += 1

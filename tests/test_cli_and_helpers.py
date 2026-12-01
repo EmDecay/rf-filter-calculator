@@ -16,12 +16,14 @@ import pytest
 
 from filter_lib.bandpass import calculate_bandpass_filter
 from filter_lib.bandpass.formatters import format_quiet as bandpass_format_quiet
+from filter_lib.cli import bandpass_cmd
 from filter_lib.cli.bandpass_cmd import run as bandpass_run
 from filter_lib.cli.bandpass_cmd import setup_parser as bandpass_setup
 from filter_lib.cli.highpass_cmd import run as highpass_run
 from filter_lib.cli.highpass_cmd import setup_parser as highpass_setup
 from filter_lib.cli.lowpass_cmd import run as lowpass_run
 from filter_lib.cli.lowpass_cmd import setup_parser as lowpass_setup
+from filter_lib.design import design
 from filter_lib.shared.buildability_display import VERDICT_CSV_HEADER
 from filter_lib.shared.cli_aliases import (
     FILTER_EXPLANATIONS,
@@ -29,6 +31,7 @@ from filter_lib.shared.cli_aliases import (
     FILTER_EXPLANATIONS_HIGHPASS,
 )
 from filter_lib.shared.cli_helpers import export_plot_data, validate_filter_args
+from filter_lib.shared.end_coupling import END_COUPLING_CHOICES, is_tapped
 
 # --- Namespace builders ---
 
@@ -103,6 +106,7 @@ def _bp_args(**overrides):
         ripple=None,
         q_safety=2.0,
         qu=None,
+        end_coupling=None,
         raw=False,
         format="table",
         quiet=True,
@@ -636,3 +640,65 @@ class TestOutputModes:
         assert out.index("Component Values") < out.index("Ideal Frequency Response (dB)")
         assert "Ideal Response Detail (0 to -6 dB)" in out
         assert "Frequencies at -3 / -10 / -20 dB" in out
+
+
+# --- --end-coupling, a band-pass design input ---
+
+
+class TestBandpassEndCoupling:
+    """The band-pass command takes ``--end-coupling`` and designs with it; ladders have none."""
+
+    BP_ARGV = ["butterworth", "top", "-f", "14.175MHz", "-b", "350kHz"]
+
+    def test_the_parser_takes_each_choice_and_leaves_it_unset_by_default(self):
+        parser = ArgumentParser()
+        bandpass_setup(parser)
+
+        # Unset (None) is what --explain tells apart from a given choice, Auto included.
+        assert parser.parse_args(self.BP_ARGV).end_coupling is None
+        for mode in END_COUPLING_CHOICES:
+            assert parser.parse_args([*self.BP_ARGV, "--end-coupling", mode]).end_coupling == mode
+
+    def test_an_unknown_choice_is_a_usage_error(self, capsys):
+        parser = ArgumentParser(prog="filter-calc bandpass")
+        bandpass_setup(parser)
+
+        with pytest.raises(SystemExit) as exc_info:
+            parser.parse_args([*self.BP_ARGV, "--end-coupling", "shunt"])
+
+        assert exc_info.value.code == 2
+        assert "invalid choice: 'shunt' (choose from auto, series, tapped)" in (
+            capsys.readouterr().err
+        )
+
+    @pytest.mark.parametrize("setup", [lowpass_setup, highpass_setup])
+    def test_the_ladder_commands_have_no_such_option(self, setup, capsys):
+        parser = ArgumentParser()
+        setup(parser)
+
+        with pytest.raises(SystemExit) as exc_info:
+            parser.parse_args(["butterworth", "pi", "10MHz", "--end-coupling", "series"])
+
+        assert exc_info.value.code == 2
+        assert "unrecognized arguments: --end-coupling series" in capsys.readouterr().err
+
+    @pytest.mark.parametrize(
+        ("given", "expected", "tapped"),
+        [(None, "auto", False), ("series", "series", False), ("tapped", "tapped", True)],
+    )
+    def test_run_designs_with_the_choice(self, monkeypatch, capsys, given, expected, tapped):
+        """Auto keeps this HF design's series ends; a forced choice reaches synthesis."""
+        outcomes = []
+
+        def recording_design(request, **kwargs):
+            outcomes.append(design(request, **kwargs))
+            return outcomes[-1]
+
+        monkeypatch.setattr(bandpass_cmd, "design", recording_design)
+
+        _run("bandpass", end_coupling=given)
+
+        (outcome,) = outcomes
+        assert outcome.request.end_coupling == expected
+        assert is_tapped(outcome.result) is tapped
+        assert capsys.readouterr().out.startswith("Cp1: ")

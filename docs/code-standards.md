@@ -190,8 +190,11 @@ part once (`resolve_parts`), and stores them as `ResolvedParts` on `DesignResult
 else builds a `MatchPolicy`, a `ResolvedParts` or a `DesignResult`
 (`tests/test_part_policy_carrier.py`), and only `design/part_resolution.py` calls a part
 selection function (`match_component`, each inductor kind's selector such as
-`suggest_toroids`, and the capacitor-T search `tee_options`, `keep_candidates`,
-`select_chain`); `tests/test_part_resolution.py` enforces it. Formatters, both SPICE decks
+`suggest_toroids`, the capacitor-T search `tee_options`, `keep_candidates`,
+`select_chain`, and the tapped-end pairs `tapped_options`, `tapped_candidates`);
+`tests/test_part_resolution.py` enforces it. `DesignRequest.end_coupling` is not part policy:
+it changes the calculated design, so synthesis reads it, and the same tapped values reach
+part resolution whatever the series. Formatters, both SPICE decks
 and the build take `parts` and read from it, so table, JSON, CSV, wizard, web UI, nominal
 realization, and SPICE agree on the selected result. A test with a hand-made result resolves
 parts with `tests/parts_helpers.py::parts_for`. Inductors remain calculated values with
@@ -314,6 +317,12 @@ the tolerance cases, so making a SPICE deck never runs them:
   Tank sizing counts the T's whole diagonal term over its corners (`size_tanks(…, tees=)`), and
   the joint search asks `TankFitModel`, built from the same branches, so a fit there is a split
   in the sizing;
+- a tapped band-pass end (`ResolvedParts.ends`) is its part to the tank `CIN1` and its part to
+  ground `CIN2` (`COUT1`, `COUT2`), each its catalogued value at its own tolerance, with the
+  port node as the tap and no stray (`component_realization.realize_tapped_part`, method
+  `tapped_end_part`); with no catalogued pair, both hold the calculated values `fixed` with the
+  reason (method `tapped_end_calculated`), never a series part. Tank sizing takes the pair and
+  the port as one branch (`size_tanks(…, ends=)`);
 - Q is converted to constant series resistance at a stated reference frequency;
 - a custom loss reference without an effective Q is rejected;
 - fixed tolerance cases and seeded extra random cases are not measurements, probabilities,
@@ -402,6 +411,17 @@ range), `bandpass/display.py` (`RESPONSE_CHECK_PASSED_TEXT`, `response_check_lin
 the one T text the table, CSV, build and advice share), `shared/nominal_realization.py`
 (`tank_nothing_left_warning`),
 `design/buildability_text.py` (`coupler_error_line`, `coupler_fallback_line`),
+`design/end_coupling_option_inputs.py` (`END_COUPLING_LABEL`, `END_COUPLING_OPTION_CHOICES`,
+`END_COUPLING_HELP` for the wizard and web, `END_COUPLING_CLI_HELP`,
+`END_COUPLING_BANDPASS_ONLY_MESSAGE`), `shared/end_coupling.py` (`END_COUPLING_MESSAGE`,
+`require_end_coupling`), `bandpass/tapped_end.py` (`no_exact_tapped_message`,
+`tank_too_low_for_tap_message`, `tapped_calibration_failure_message`, `series_kept_note`,
+`no_exact_tapped_reason`, `TAPPED_SOLVER_FAILED_REASON`, `TAPPED_LIMIT_REASON`),
+`bandpass/end_display.py` (`TAPPED_SECTION_NOTE`, `NO_TAPPED_PAIR_TEXT`, `tapped_pair_text`,
+`external_q_source`), `bandpass/display.py` (`TAPPED_STOPBAND_NOTE`),
+`shared/component_realization.py` (`no_tapped_pair_warning`), `design/part_resolution.py`
+(`NO_TAPPED_PAIR_REASON`), `design/buildability_text.py` (`end_error_line`,
+`no_tapped_pair_line`, and `RESONATOR_IMPEDANCE_LABEL`, which the coupling advice shares),
 `shared/inductor_display.py`
 (`inductor_note_line`, `SECTION_NAME`), `shared/numeric.py`
 (`require_count`, used with the count messages by all three subcommands, the web, and the

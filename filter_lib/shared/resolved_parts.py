@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from .capacitor_choice import part_pf
 from .capacitor_grades import is_made
 from .coupler_tee import COUPLER_TEE, TeeCandidate
+from .end_coupling import END_TAPPED
 from .eseries import ESeriesMatch, MatchPolicy
 from .inductor_suggestion import (
     DEFAULT_BUILD_INDUCTORS,
@@ -29,6 +30,7 @@ from .srf_screen import CheckWindow, common_range
 
 if TYPE_CHECKING:
     from .tank_trimmers import TankParts
+    from .tapped_end_parts import TappedCandidate
 
 
 def _tanks_beside(name: str) -> tuple[int, ...]:
@@ -140,6 +142,41 @@ class CouplerRealization:
 
 
 @dataclass(frozen=True)
+class EndRealization:
+    """How one end coupler (``CIN`` or ``COUT``) is built.
+
+    ``kind`` is the calculated design's end (``series`` or ``tapped``; parts never change it).
+    A series end is its plain choice (``ResolvedParts.capacitors``); a tapped end is the pair
+    the joint search chose (``tapped``), or none when no catalogued pair was found
+    (``no_pair``: the build then holds the calculated values). ``target_f`` is the series
+    capacitor or a tapped end's part to the tank, ``shunt_target_f`` a tapped end's part to
+    ground. ``worst_case`` is the exact worst-case relative error of the external Q its parts
+    give (``None`` with no part or a part held at its calculated value). ``candidates`` counts
+    the pairs generated, ``candidates_cut`` says the list was cut; ``chain_feasible`` is false
+    when no choice kept every tank fitted.
+    """
+
+    name: str
+    kind: str
+    target_f: float
+    shunt_target_f: float | None = None
+    tapped: TappedCandidate | None = None
+    worst_case: Fraction | None = None
+    candidates: int = 0
+    candidates_cut: bool = False
+    chain_feasible: bool = True
+
+    @property
+    def worst_case_pct(self) -> float | None:
+        return None if self.worst_case is None else float(self.worst_case * 100)
+
+    @property
+    def no_pair(self) -> bool:
+        """A tapped end with no catalogued pair: a hard failure (spec section 7)."""
+        return self.kind == END_TAPPED and self.tapped is None
+
+
+@dataclass(frozen=True)
 class TankPlainChoice:
     """The plain part of a tank beside a capacitor T, for its value net of what the Ts add.
 
@@ -189,6 +226,8 @@ class ResolvedParts:
     how each band-pass inter-resonator coupler is built (``CK1`` ...), chosen together with
     the tank sizing; empty for ladders and without standard values. ``tank_plain`` holds,
     for each tank beside a T, its plain part net of what the T adds (``TankPlainChoice``).
+    ``ends`` holds how each band-pass end is built (``CIN``, ``COUT``), chosen with the
+    couplers; empty for ladders and without standard values.
     """
 
     eseries: str | None
@@ -201,6 +240,7 @@ class ResolvedParts:
     tanks: Mapping[str, TankParts] = field(default_factory=dict)
     couplers: Mapping[str, CouplerRealization] = field(default_factory=dict)
     tank_plain: Mapping[str, TankPlainChoice] = field(default_factory=dict)
+    ends: Mapping[str, EndRealization] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Own copies, so a caller's later change to its mapping cannot reach the parts.
@@ -209,6 +249,7 @@ class ResolvedParts:
         object.__setattr__(self, "tanks", dict(self.tanks))
         object.__setattr__(self, "couplers", dict(self.couplers))
         object.__setattr__(self, "tank_plain", dict(self.tank_plain))
+        object.__setattr__(self, "ends", dict(self.ends))
 
     @property
     def shows_suggestions(self) -> bool:
@@ -247,21 +288,50 @@ class ResolvedParts:
         """How inter-resonator coupler ``name`` is built, or ``None`` (ladders, no E-series)."""
         return self.couplers.get(name)
 
+    def end(self, name: str) -> EndRealization | None:
+        """How end coupler ``name`` (``CIN``, ``COUT``) is built, or ``None`` (ladders, no
+        E-series)."""
+        return self.ends.get(name)
+
+    def tapped_end(self, name: str) -> EndRealization | None:
+        """The tapped end coupler ``name`` (``CIN``, ``COUT``) is, or ``None`` for a series end."""
+        end = self.ends.get(name)
+        return end if end is not None and end.kind == END_TAPPED else None
+
     def tee(self, name: str) -> TeeCandidate | None:
         """The capacitor T coupler ``name`` is built as, or ``None`` for its direct part."""
         realization = self.couplers.get(name)
         return realization.tee if realization is not None and realization.kind == "tee" else None
 
+    def _end_tank(self, name: str) -> tuple[int, ...]:
+        """The tank number beside a tapped end coupler ``name`` (``CIN``: 1; ``COUT``: the
+        last); none for a series end, whose part is judged alone, as before."""
+        if self.tapped_end(name) is None:
+            return ()
+        if name == "CIN":
+            return (1,)
+        if name == "COUT" and self.tanks:
+            return (max(int(tank[2:]) for tank in self.tanks),)
+        return ()
+
     def coupler_parts(self, name: str) -> CouplerParts:
         """The parts of coupler ``name`` (``CK1`` ..., ``CIN``, ``COUT``) and whether they are
         catalogued and fit beside their tanks: the one answer every output and check uses."""
         tee = self.tee(name)
-        tanks = [self.tanks.get(f"CT{index}") for index in _tanks_beside(name)]
+        tanks = [
+            self.tanks.get(f"CT{index}") for index in (*_tanks_beside(name), *self._end_tank(name))
+        ]
         fits = all(
             tank is None or (tank.split is not None and tank.need.demonstrated) for tank in tanks
         )
         if tee is not None:
             return CouplerParts(name, "tee", (tee.arm_f, tee.arm_f, tee.shunt_f), True, fits)
+        tapped = self.tapped_end(name)
+        if tapped is not None:
+            pair = tapped.tapped
+            if pair is None:
+                return CouplerParts(name, END_TAPPED, (), False, fits)
+            return CouplerParts(name, END_TAPPED, (pair.series_f, pair.shunt_f), True, fits)
         selected = tuple(self.capacitor(name).selected_components or ())
         catalogued = bool(selected) and all(is_made(part_pf(value)) for value in selected)
         return CouplerParts(name, "direct", selected, catalogued, fits)

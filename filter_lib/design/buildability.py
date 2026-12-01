@@ -36,6 +36,7 @@ from ..shared.capacitor_grades import grade_floor_pf, is_made
 from ..shared.chip_selection import CATALOG_STATUS
 from ..shared.circuit_display_names import display_component_name, format_name_list
 from ..shared.coupler_tee import COUPLER_ERROR_LIMIT
+from ..shared.end_coupling import INPUT, OUTPUT, end_coupler_of, end_parts
 from ..shared.eseries import (
     BELOW_FLOOR_STATUS,
     BELOW_SMALLEST_SOURCED_STATUS,
@@ -48,6 +49,7 @@ from ..shared.inductor_suggestion import (
     NO_QUALIFYING_SUGGESTION,
     SUGGESTIONS_NOT_USED,
 )
+from ..shared.tapped_end_parts import END_ERROR_LIMIT
 from ..shared.toroid_selection import SCREENED_CANDIDATE_STATUS
 from . import buildability_text as text
 from .buildability_text import ASSUMES, BECAUSE, LINE_KINDS, MISSED_LIMIT, NOT_CHECKED
@@ -210,6 +212,14 @@ def _capacitor_findings(
         match = parts.capacitor(circuit_name)
         tank = parts.tank(circuit_name)
         coupler = parts.coupler(circuit_name)
+        end_name = end_coupler_of(circuit_name)
+        tapped = parts.tapped_end(end_name) if end_name is not None else None
+        if tapped is not None:
+            # A tapped end's pair: catalogued parts judged by the end limit; with no pair, a
+            # cause (spec section 7: never a series part in its place).
+            if tapped.no_pair:
+                found.add(BECAUSE, "no_tapped_pair", name, CAPACITOR, text.no_tapped_pair_line)
+            continue
         if coupler is not None and coupler.tee is not None:
             # A capacitor T: catalogued parts; its worst case is judged by the coupler limit.
             continue
@@ -308,6 +318,36 @@ def _coupler_findings(parts: ResolvedParts) -> list[Finding]:
             CAPACITOR,
         )
         for worst_case, names in groups.items()
+    ]
+
+
+def _end_findings(result: dict, parts: ResolvedParts) -> list[Finding]:
+    """Ends whose worst-case external-Q error is above the end limit X_end (PD24).
+
+    Every end with parts is judged, series or tapped (named by its parts, a tapped end by
+    both); one with no part has its own cause. Ends whose worst case prints the same share a
+    line.
+    """
+    groups: dict[str, list[tuple[str, ...]]] = {}
+    limit = float(END_ERROR_LIMIT * 100)
+    for side in (INPUT, OUTPUT):
+        end = parts.end("CIN" if side == INPUT else "COUT")
+        if end is None or end.worst_case is None or end.worst_case <= END_ERROR_LIMIT:
+            continue
+        names = tuple(table for table, _circuit, _value in end_parts(result, side))
+        worst = text.over_limit_pct(end.worst_case * 100, limit)
+        groups.setdefault(worst, []).append(names)
+    return [
+        Finding(
+            MISSED_LIMIT,
+            "end_error",
+            text.end_error_line(
+                tuple(name for names in ends for name in names), len(ends), worst_case, limit
+            ),
+            tuple(name for names in ends for name in names),
+            CAPACITOR,
+        )
+        for worst_case, ends in groups.items()
     ]
 
 
@@ -507,7 +547,7 @@ def collect_findings(
     selection_off.extend(_inductor_findings(parts, toroid_pct, found))
     missed, not_checked = _design_findings(result)
     if parts.eseries is not None:
-        missed = _coupler_findings(parts) + missed
+        missed = _end_findings(result, parts) + _coupler_findings(parts) + missed
     if analysis is not None:
         build_missed, build_not_checked = _build_findings(analysis, request.band)
         missed += build_missed

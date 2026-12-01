@@ -86,6 +86,25 @@ parts** in the wizard and web UI) builds each as one capacitor or a parallel pai
 1 pF only with `--allow-sub-pf`; see
 [Couplers between resonators](user-guide.md#couplers-between-resonators).
 
+### A Narrow 70 cm Band-Pass
+
+```bash
+# 430-440 MHz: a series end capacitor would be below 1 pF, so both ends are tapped
+uv run filter-calc bp ch top --fl 430MHz --fh 440MHz -n 3 -r 0.1
+
+# The same filter with a series capacitor at each end, for comparison
+uv run filter-calc bp ch top --fl 430MHz --fh 440MHz -n 3 -r 0.1 --end-coupling series
+```
+
+With series ends this filter needs 934.13 fF end capacitors, which get no part, so its verdict
+is "Cannot be built with catalogued parts". By default (`--end-coupling auto`, **End coupling**
+Auto in the wizard and web UI) each end is tapped instead: a header line, `End Coupling:`, says
+`Tapped capacitors at both ends`, and each port connects to a tap between Ce_in1
+(4.17 pF, to the end resonator) and Ce_in2 (27.99 pF, to ground). The chosen pair, 3.30 pF and 22.00 pF, sets the
+external Q to within 27.0%, which the verdict reports against the 20% end limit. Tapping changes
+the calculated design, so every output shows it, values only and the calculated-values SPICE
+deck included; see [End coupling](user-guide.md#end-coupling).
+
 ### Simulate the Built Filter
 
 ```bash

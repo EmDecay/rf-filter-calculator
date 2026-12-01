@@ -411,8 +411,8 @@ def test_the_advice_drops_nothing_without_a_tank_impedance(monkeypatch, capsys):
 
 
 def test_a_value_too_low_to_couple_the_ports_turns_the_search_upward():
-    # At 1200 ohm the end coupling needs more than about 21.06 nH, below which the design
-    # cannot be recalculated; the search goes up from there instead of giving up.
+    # At 1200 ohm the series end coupling needs more than about 21.06 nH, below which the
+    # design cannot be recalculated; the search goes up from there instead of giving up.
     request = DesignRequest(
         "bandpass",
         "chebyshev",
@@ -423,6 +423,7 @@ def test_a_value_too_low_to_couple_the_ports_turns_the_search_upward():
         ripple_db=0.5,
         bandwidth_hz=4.38e6,
         coupler_parts="direct",
+        end_coupling="series",
     )
     advice = design(request).coupling_advice
 
@@ -515,3 +516,55 @@ def test_each_trial_records_its_couplers_worst_case_and_response_check():
     first = advice.trials[0]
     assert dict(first.worst_cases)["CK1"] == pytest.approx(25.18, abs=0.01)
     assert first.response_validation_status == "validated"
+
+
+def _uhf_tapped() -> DesignRequest:
+    """430-440 MHz: under auto both ends are tapped and both couplers are capacitor Ts."""
+    return DesignRequest(
+        "bandpass", "chebyshev", "top", 435e6, 50.0, 3, ripple_db=0.1, bandwidth_hz=10e6
+    )
+
+
+def test_a_tapped_end_with_a_catalogued_pair_needs_no_advice():
+    outcome = design(_uhf_tapped())
+    assert {end.kind for end in outcome.parts.ends.values()} == {"tapped"}
+    assert all(end.tapped is not None for end in outcome.parts.ends.values())
+    assert outcome.coupling_advice is None
+
+
+def test_a_tapped_end_without_a_catalogued_pair_still_triggers_the_advice(monkeypatch):
+    from filter_lib.design import part_resolution
+    from filter_lib.shared.tapped_end_parts import TappedCandidates
+
+    monkeypatch.setattr(
+        part_resolution, "tapped_candidates", lambda *a, **k: TappedCandidates((), 0)
+    )
+    outcome = design(_uhf_tapped())
+    assert outcome.parts.end("CIN").no_pair
+    assert outcome.coupling_advice is not None
+    assert {"CIN", "COUT"} <= set(outcome.coupling_advice.short_couplers)
+
+
+def test_a_rerun_cut_before_its_tapped_ends_is_discarded():
+    """One calibration pays for the series reference; the tapped recalibration then meets the
+    limit, so auto would keep series ends a standalone rerun would tap: no trial is recorded."""
+    from filter_lib.design import part_resolution
+    from filter_lib.design.coupling_advice import _Search
+    from filter_lib.shared.calibration_budget import CalibrationBudget
+
+    resolved = []
+    real = part_resolution.resolve_parts
+
+    def spy(*args, **kwargs):
+        resolved.append(args)
+        return real(*args, **kwargs)
+
+    import pytest as _pytest
+
+    with _pytest.MonkeyPatch.context() as patch:
+        patch.setattr(part_resolution, "resolve_parts", spy)
+        search = _Search(_uhf_tapped(), None, CalibrationBudget(1))
+        assert search.run(0, 18e-9) is None
+    assert search.stopped_at_limit and search.trials == []
+    # Discarded before its parts were chosen.
+    assert resolved == []

@@ -4,8 +4,9 @@ A nine-resonator ``70cm`` band-pass at 0.1 dB runs both remedies out (19 calibra
 "mask missed"), and with direct couplers its coupling advice reruns the preset until the
 design's calibration budget, ``CALIBRATION_CEILING`` calibrations, is spent (with capacitor
 Ts, which fit its tanks, it needs no advice). A nine-resonator UHF design whose Ts cannot fit
-its tanks triggers the advice, and every trial reruns the coupler search. Later phases add the
-tapped-end reference and their advice trials to the same budget and extend this test.
+its tanks triggers the advice, and every trial reruns the coupler search. A nine-resonator
+``1.25m`` preset whose series ends would be below 1 pF runs its whole preset search twice
+(the series reference, then tapped ends) before its advice spends the rest of the budget.
 
 The coupler search polls the cancellation check once per arm value and once per tank fit; the
 latency tests set the flag inside it and time how soon the design stops.
@@ -98,6 +99,58 @@ def test_nine_resonators_with_failed_tees_and_the_advice_fit_the_budget():
     assert advice.trials
     limit = min(WEB_TIMEOUT_S, 4 * REFERENCE_FAILED_TEES_S) * speed
     assert elapsed < limit, f"{elapsed:.1f} s, over the {limit:.1f} s this machine is allowed"
+
+
+# 1.25 m, nine 300 ohm tanks: under auto the series reference's ends are below 1 pF, so the
+# preset search runs again with tapped ends; those find no pair that fits beside their Ts, so
+# the advice runs, and it stops at the calculation limit.
+TAPPED_PRESET = DesignRequest(
+    "bandpass", "chebyshev", "top", None, 50.0, 9, 0.1, band="1.25m", resonator_impedance=300.0
+)
+# On the reference machine that design takes about 7 s.
+REFERENCE_TAPPED_PRESET_S = 7.0
+
+
+@pytest.mark.runtime_budget
+def test_nine_resonators_with_auto_tapped_ends_and_the_advice_fit_the_budget(monkeypatch):
+    budgets: list[CalibrationBudget] = []
+
+    def tracked() -> CalibrationBudget:
+        budgets.append(CalibrationBudget())
+        return budgets[-1]
+
+    monkeypatch.setattr(design_service, "CalibrationBudget", tracked)
+    speed = _machine_speed_factor()
+    started = time.perf_counter()
+    outcome = design(TAPPED_PRESET)
+    elapsed = time.perf_counter() - started
+
+    ends = outcome.result["end_coupling"]
+    assert ends["input"] == ends["output"] == "tapped"
+    assert ends["series_reference_f"]["input"] < 1e-12
+    [budget] = budgets
+    assert budget.used == CALIBRATION_CEILING
+    advice = outcome.coupling_advice
+    assert advice is not None and {"CIN", "COUT"} <= set(advice.short_couplers)
+    assert advice.stopped_at_limit
+    limit = min(WEB_TIMEOUT_S, 4 * REFERENCE_TAPPED_PRESET_S) * speed
+    assert elapsed < limit, f"{elapsed:.1f} s, over the {limit:.1f} s this machine is allowed"
+
+
+# 430-440 MHz under auto: tapped ends and Ts, chosen together.
+UHF_TAPPED = DesignRequest("bandpass", "chebyshev", "top", 435e6, 50.0, 3, 0.1, bandwidth_hz=10e6)
+
+
+@pytest.mark.runtime_budget
+@pytest.mark.parametrize("entry", ["tapped_candidates", "select_chain"])
+def test_a_cancel_inside_the_end_search_stops_the_design_quickly(monkeypatch, entry):
+    """The flag is set as the tapped pairs or the chain with ends start; the design stops
+    within a fraction of a second."""
+    state, should_cancel = _cancel_inside(monkeypatch, entry)
+    with pytest.raises(DesignCancelled):
+        design(UHF_TAPPED, should_cancel=should_cancel)
+    assert state["set_at"] is not None
+    assert time.perf_counter() - state["set_at"] < 0.25 * _machine_speed_factor()
 
 
 def _cancel_inside(monkeypatch, name: str):

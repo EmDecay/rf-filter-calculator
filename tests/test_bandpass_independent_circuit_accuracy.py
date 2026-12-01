@@ -4,7 +4,8 @@ Nothing here reuses production builders, nodal solvers, measurement helpers, or 
 response code. The references are:
 
 - an ABCD cascade of the documented Top-C diagram (series Ce_in, shunt Cp_i || L_i,
-  series Cs_i,i+1, series Ce_out) evaluated from the exported component values;
+  series Cs_i,i+1, series Ce_out; a tapped end is its part to ground at the port, then its
+  part to the tank) evaluated from the exported component values;
 - the lowpass-to-bandpass deviation (f^2 - f0^2)/(BW*f) and its positive quadratic root;
 - closed-form Butterworth and equal-ripple Chebyshev magnitudes, and the reverse Bessel
   polynomial normalized to its own -3 dB frequency.
@@ -35,12 +36,16 @@ def _transducer_gain(result: dict, frequency: float, inductor_q: float | None = 
         nonlocal a, c
         a, c = a + b * admittance, c + d * admittance
 
+    if result.get("c_tap_in") is not None:
+        shunt(1j * omega * result["c_tap_in"])
     series(1 / (1j * omega * result["c_end_in"]))
     for index, tank_capacitance in enumerate(result["c_tank"]):
         shunt(1j * omega * tank_capacitance + 1 / (series_r + 1j * omega * inductance))
         if index < len(result["c_coupling"]):
             series(1 / (1j * omega * result["c_coupling"][index]))
     series(1 / (1j * omega * result["c_end_out"]))
+    if result.get("c_tap_out") is not None:
+        shunt(1j * omega * result["c_tap_out"])
     return abs(2 / (a + b / z0 + c * z0 + d)) ** 2
 
 
@@ -237,8 +242,10 @@ class TestFrequencyAndImpedanceScaling:
         [(1e-7, 1.0), (1e4, 1.5), (1e290, 1e-3), (1e-290, 1e3), (1.0, 1e5)],
     )
     def test_components_follow_exact_scaling(self, family, order, frequency_scale, impedance_scale):
+        """With the end kind fixed: ``auto`` taps an end below an absolute 1 pF (plan decision
+        PD8), so it is not scale-free by design."""
         ripple = 0.5 if family == "chebyshev" else None
-        base = _design(10e6, 0.5e6, order, family, ripple)
+        base = _design(10e6, 0.5e6, order, family, ripple, end_coupling="series")
         scaled = _design(
             10e6 * frequency_scale,
             0.5e6 * frequency_scale,
@@ -246,6 +253,7 @@ class TestFrequencyAndImpedanceScaling:
             family,
             ripple,
             z0=50.0 * impedance_scale,
+            end_coupling="series",
         )
 
         assert scaled["L_resonant"] * frequency_scale / impedance_scale == pytest.approx(
@@ -259,6 +267,25 @@ class TestFrequencyAndImpedanceScaling:
         )
         assert scaled["fbw_synth"] == pytest.approx(base["fbw_synth"], rel=1e-9, abs=0)
         assert scaled["response_validation_status"] == base["response_validation_status"]
+
+    @pytest.mark.parametrize("frequency_scale, impedance_scale", [(1e4, 1.5), (1.0, 1e5)])
+    def test_tapped_ends_follow_exact_scaling(self, frequency_scale, impedance_scale):
+        """The divider rule depends only on dimensionless ratios, so tapped values scale
+        like every other capacitor."""
+        base = _design(10e6, 0.5e6, 5, "chebyshev", 0.5, end_coupling="tapped")
+        scaled = _design(
+            10e6 * frequency_scale,
+            0.5e6 * frequency_scale,
+            5,
+            "chebyshev",
+            0.5,
+            z0=50.0 * impedance_scale,
+            end_coupling="tapped",
+        )
+        keys = ("c_end_in", "c_tap_in", "c_end_out", "c_tap_out")
+        assert [scaled[key] * frequency_scale * impedance_scale for key in keys] == pytest.approx(
+            [base[key] for key in keys], rel=1e-9, abs=0
+        )
 
 
 class TestValidationRecordMatchesIndependentMeasurement:

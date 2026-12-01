@@ -27,7 +27,7 @@ it on the objective's later keys (the total shunt, then the values; spec section
 that is sound for the whole objective almost never applies, because a T's loading rises with
 each of its parts. If more than ``MAX_TEE_CANDIDATES`` remain, the lowest-loading candidate,
 the lowest-error one and an even spread between them along the trade-off of loading against
-error are kept (``_spread``), and the list records the cut: the chain search is exact over the
+error are kept (``spread``), and the list records the cut: the chain search is exact over the
 kept candidates, not over every T.
 """
 
@@ -253,7 +253,7 @@ def tee_loading(
     return min(values), max(values)
 
 
-def _catalogued(policy: MatchPolicy, eseries: str) -> list[tuple[Fraction, Fraction]]:
+def catalogued_single_parts(policy: MatchPolicy, eseries: str) -> list[tuple[Fraction, Fraction]]:
     """``(value, ±)`` in pF of every catalogued single part from 1 pF to 10 nF."""
     return [
         (value, tolerance)
@@ -267,8 +267,11 @@ def _loading_key(candidate: TeeCandidate) -> tuple:
     return (high, low, candidate.error, candidate.shunt_pf, candidate.arm_pf)
 
 
-def _spread(kept: list[TeeCandidate], limit: int) -> list[TeeCandidate]:
+def spread(kept: list, limit: int, loading_key: Callable = _loading_key) -> list:
     """At most ``limit`` candidates: the trade-off between loading and error, evenly.
+
+    Each candidate has an ``error``; ``loading_key`` orders them by loading (its upper end
+    first) and breaks ties (a capacitor T's by default; a tapped pair passes its own).
 
     In order of loading (its upper end first), the *staircase* is each candidate with a
     smaller error than every lower-loading one: it runs from the lowest-loading candidate to
@@ -276,7 +279,7 @@ def _spread(kept: list[TeeCandidate], limit: int) -> list[TeeCandidate]:
     between them are kept; otherwise all of it, and the free places go to the other
     candidates by error.
     """
-    by_loading = sorted(kept, key=_loading_key)
+    by_loading = sorted(kept, key=loading_key)
     if len(by_loading) <= limit:
         return by_loading
     staircase = []
@@ -290,9 +293,9 @@ def _spread(kept: list[TeeCandidate], limit: int) -> list[TeeCandidate]:
     on_staircase = set(map(id, staircase))
     others = sorted(
         (candidate for candidate in by_loading if id(candidate) not in on_staircase),
-        key=lambda candidate: (candidate.error, _loading_key(candidate)),
+        key=lambda candidate: (candidate.error, loading_key(candidate)),
     )
-    return sorted(staircase + others[: limit - len(staircase)], key=_loading_key)
+    return sorted(staircase + others[: limit - len(staircase)], key=loading_key)
 
 
 def tee_options(
@@ -315,7 +318,7 @@ def tee_options(
     target = Fraction(target_f) * _PF_PER_F
     stray = Fraction(repr(policy.stray_capacitance_f)) * _PF_PER_F
     stray_f = policy.stray_capacitance_f
-    parts = _catalogued(policy, eseries)
+    parts = catalogued_single_parts(policy, eseries)
     room = Fraction(room_f) * _PF_PER_F if room_f > 0 else Fraction(0)
     ceiling = max(ARM_CEILING_PF, ARM_CEILING_FACTOR * target, ARM_CEILING_FACTOR * room)
     arms = [(v, t) for v, t in parts if v > 2 * target and v <= ceiling]
@@ -341,7 +344,7 @@ def tee_possible(target_f: float, policy: MatchPolicy, eseries: str) -> bool:
     """Whether any catalogued arm (1 pF to 10 nF) is more than twice ``target_f``, so a T
     can be made for it at all."""
     target = Fraction(target_f) * _PF_PER_F
-    return any(value > 2 * target for value, _tolerance in _catalogued(policy, eseries))
+    return any(value > 2 * target for value, _tolerance in catalogued_single_parts(policy, eseries))
 
 
 def keep_candidates(
@@ -367,7 +370,7 @@ def keep_candidates(
         if fitting:
             candidates = fitting
     raise_if_cancelled(should_cancel)
-    return TeeCandidates(tuple(_spread(candidates, limit)), considered, len(candidates))
+    return TeeCandidates(tuple(spread(candidates, limit)), considered, len(candidates))
 
 
 def tee_candidates(

@@ -14,6 +14,8 @@ import pytest
 
 from filter_lib.bandpass.bandpass_design import calculate_bandpass_preset
 from filter_lib.bandpass.calculations import calculate_bandpass_filter
+from filter_lib.bandpass.g_values import get_g_values
+from filter_lib.bandpass.ideal_response import chebyshev_3db_deviation
 from filter_lib.bandpass.response_verification import validate_netlist_shape
 from filter_lib.shared.band_presets import band_preset_names
 from filter_lib.shared.cancellation import DesignCancelled
@@ -884,6 +886,133 @@ class TestBandpassTopCAcceptance:
         """High-order Bessel at wide FBW needs Rp <= Z0: no real series-C exists."""
         with pytest.raises(ValueError, match="too wide for the end capacitors|would be negative"):
             calculate_bandpass_filter(10e6, 1.5e6, 50, 7, "bessel", "top")
+
+
+@functools.cache
+def _tapped_outcome(cell: tuple[str, int, float, float | None]) -> tuple[object, dict | None]:
+    """One forced-tapped synthesis per cell, with its independent measurement (the verifier
+    builds the tapped circuit itself), or the rejection and ``None``."""
+    filter_type, order, fbw, ripple_db = cell
+    kwargs = {} if ripple_db is None else {"ripple_db": ripple_db}
+    try:
+        result = calculate_bandpass_filter(
+            _MATRIX_F0,
+            _MATRIX_F0 * fbw,
+            50,
+            order,
+            filter_type,
+            "top",
+            end_coupling="tapped",
+            **kwargs,
+        )
+    except ValueError as exc:
+        return exc, None
+    return result, response_oracle.independent_top_c_validation(
+        result, _MATRIX_F0, _MATRIX_F0 * fbw
+    )
+
+
+def _hand_conditions(cell: tuple[str, int, float, float | None]) -> set[int]:
+    """The existence-test conditions an end fails at the calibration's start, by hand.
+
+    With the tank impedance equal to the ports' (the matrix default), ``rho = 1 / Qe`` and
+    ``h = C_node``, so condition 2 holds whenever ``rho < 1`` and ``rho != 1/2``; condition 3
+    is the end coupling coefficient ``k`` reaching one half (the tap takes the other half).
+    """
+    filter_type, order, fbw, ripple_db = cell
+    g = get_g_values(filter_type, order, ripple_db if ripple_db is not None else 0.5)
+    start = fbw / chebyshev_3db_deviation(order, ripple_db) if ripple_db is not None else fbw
+    failed = set()
+    for qe_g, pair in ((g[0], (g[0], g[1])), (g[-1], (g[-2], g[-1]))):
+        rho = start / qe_g
+        if not rho < 1.0:
+            failed.add(1)
+        elif not 0.5 > math.sqrt(rho * (1.0 - rho)):
+            failed.add(2)
+        if start / math.sqrt(pair[0] * pair[1]) >= 0.5:
+            failed.add(3)
+    return failed
+
+
+_CONDITION_TEXT = {
+    1: "the source and load resistance must be stepped up",
+    2: "too little for a tap",
+    3: "the tap takes half the end resonator's capacitance",
+}
+
+
+class TestForcedTappedMatrix:
+    """Spec section 7 and acceptance criterion C6: the maintained matrix with
+    ``--end-coupling tapped`` forced, each cell's gates asserted against the independent
+    verifier, which builds the tapped circuit without the product builder; each rejection is
+    justified independently."""
+
+    @pytest.mark.parametrize(
+        "filter_type, order, fbw, ripple_db",
+        _EXHAUSTIVE_BANDPASS_MATRIX,
+        ids=[_matrix_case_id(case) for case in _EXHAUSTIVE_BANDPASS_MATRIX],
+    )
+    def test_forced_tapped_cell(self, filter_type, order, fbw, ripple_db):
+        cell = (filter_type, order, fbw, ripple_db)
+        result, independent = _tapped_outcome(cell)
+        series, series_independent = _matrix_outcome(cell)
+        if independent is None:
+            message = str(result)
+            if message.startswith("No exact tapped-end design exists"):
+                # The condition the message names fails at the start, by hand.
+                failed = _hand_conditions(cell)
+                assert any(_CONDITION_TEXT[c] in message for c in failed), (cell, failed)
+            elif message.startswith("Could not calibrate this design with tapped end coupling"):
+                # A solver failure only where the response is ill-conditioned: a 3 dB ripple
+                # dips to the edge level inside the band (the series design splits there, or
+                # cannot place its edges either).
+                assert ripple_db == 3.0, cell
+                assert series_independent is None or (
+                    series_independent["connected_region_count"] > 1
+                ), cell
+            else:
+                # Any other rejection is the series design's own (couplers alone).
+                assert isinstance(series, ValueError) and str(series) == message, cell
+            return
+        assert result["c_tap_in"] is not None and result["c_tap_out"] is not None, cell
+        assert response_oracle.check_tapped_divider(result)
+        status, failed_checks = response_oracle.independent_response_check(
+            result, _MATRIX_F0, _MATRIX_F0 * fbw, independent
+        )
+        assert (
+            response_oracle.closest_limit_margin_db(result, independent)
+            > response_oracle.LIMIT_MARGIN_DB
+        )
+        assert result["synthesis_validation"]["failed_checks"] == failed_checks
+        assert result["response_validation_status"] == status
+
+    _COUNTS = {
+        0.01: (28, 2, 2),
+        0.02: (28, 2, 2),
+        0.05: (28, 4, 0),
+        0.10: (22, 7, 3),
+        0.15: (10, 17, 5),
+        0.20: (4, 22, 6),
+        0.25: (1, 25, 6),
+    }
+
+    @pytest.mark.parametrize("fbw", _MATRIX_FBWS)
+    def test_the_counts_per_column(self, fbw):
+        """Forced tapped at 10 MHz into 50 Ω: validated, returned with a check missed, and
+        rejected cells in each fractional-bandwidth column (recorded when phase 8 landed)."""
+        counts = {"validated": 0, "not_confirmed": 0, "rejected": 0}
+        for cell in _EXHAUSTIVE_BANDPASS_MATRIX:
+            if cell[2] != fbw:
+                continue
+            result, independent = _tapped_outcome(cell)
+            if independent is None:
+                counts["rejected"] += 1
+                continue
+            status, _ = response_oracle.independent_response_check(
+                result, _MATRIX_F0, _MATRIX_F0 * fbw, independent
+            )
+            counts[status] += 1
+        assert tuple(counts.values()) == self._COUNTS[fbw]
 
 
 class TestBandpassResponseCheckStatus:

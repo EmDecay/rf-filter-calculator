@@ -123,7 +123,9 @@ IN ──┤├──┬──────┤├──────┬───�
 - LC tank circuits tuned to center frequency
 - **Top-coupled series capacitors only**: Cs12, Cs23 couple adjacent resonators; Ce_in/Ce_out couple to ports
 - Both requested −3 dB edges are placed numerically; a separate circuit sweep, the response check, reports per design on the edges, separate −3 dB ranges, the outer edges, ripple, passband shape, and points just outside the passband
-- External Q set by series end-coupling capacitors (Ce)
+- External Q set by series end-coupling capacitors (Ce), or by a
+  [tapped capacitor divider](#tapped-capacitor-end-coupling-bandpass) at an end where the series
+  capacitor would be below 1 pF
 
 ---
 
@@ -288,6 +290,90 @@ For the 2 m example (Ce = 2.662 pF, R = 50 Ω, at the 145.974 MHz tank frequency
 (2.7257 pF and 1.3629 pF for a 400 Ω port), so the range of Ce_eff over an interval of Ce
 uses both ends and that point when it lies inside.
 
+## Tapped-Capacitor End Coupling (Bandpass)
+
+A series end capacitor shrinks with the bandwidth: the 430–440 MHz example below (Chebyshev
+0.1 dB, three resonators, 50 Ω) needs 0.934 pF at each end, below the smallest part chosen
+automatically. A tapped end connects the port (resistance R) to a tap node instead: `a`
+(Ce_in1) runs from the tap to the end tank and `b` (Ce_in2) from the tap to ground.
+
+```
+       Ce_in1
+IN ──┬──┤├──┬── Cp1 ∥ L1
+     │
+   ─┴─ Ce_in2
+   ─┬─
+     │
+    GND
+```
+
+It is the capacitive impedance transformation
+[QEX-CRAWFORD-2018](component-data-sources-band-edges.md#design-citations) with the port at the
+junction of the two capacitors, the loaded tapped-capacitor network of
+[UCSB-ECE145B-RESONATORS](component-data-sources-band-edges.md#design-citations). Those notes use
+the high-Q approximation; the calculator uses the exact admittance, which follows from the
+series and parallel combination of the three branches (no published source for that exact form
+was found). With `h = 1/(ωR)` and `S = a + b`, the end network loads the tank with
+
+```
+Re Y     = (1/R) · a² / (h² + S²)
+Im Y / ω = a − a²·S / (h² + S²)
+```
+
+**The divider rule.** At the tank frequency the end node's capacitance is `C_node = 1/(ω²L)`.
+The tapped end supplies a fixed fraction φ = ½ of it (`Im Y/ω = φ·C_node`) and the external Q
+(`Re Y = 1/Rp`, `Rp = Qe·ω·L`, as for a series end). With `ρ = R/Rp` and `t = φ·C_node` the
+positive root is
+
+```
+b = √(t²/ρ − (1 − ρ)·h²)
+a = (ρ·b + t) / (1 − ρ)
+```
+
+and the end tank's own capacitor is the rest, `(1 − φ)·C_node` less its coupler. The rule is
+solved at every calibration step, so the calibrated design places both −3 dB edges with its
+tapped ends ([tapped_end.py](../filter_lib/bandpass/tapped_end.py)).
+
+**Existence.** A tapped design exists only when all three hold:
+
+1. `0 < ρ < 1`: the tap must step the port resistance up;
+2. `t > h·√(ρ(1 − ρ))`; at equality `b = 0`, a plain series end;
+3. the end tank's remainder, `(1 − φ)·C_node` less its couplers, is positive.
+
+With `t = 1/(2ω²L)`, condition 2 is `ωL < R·Qe / (4(1 − ρ))`: a tap needs a tank impedance
+below about `R·Qe/4`.
+
+**Worked check.** At the example's tank frequency, 434.907 MHz, with L = 18.298 nH and
+Qe = 62.43: `C_node` = 7.319 pF, `h` = 7.319 pF, ρ = 0.0160 and `t` = 3.660 pF, so
+b = 27.989 pF, a = 4.1747 pF, and 3.548 pF is left in each end tank after its 0.111 pF
+coupler. `R·Qe/4` = 780 Ω, far above the 50 Ω tank.
+
+**The end's worst case.** With lossless parts the external Q is proportional to `1/G`, `G` the
+conductance the port delivers to the tank, so a part set's error is `|G_target/G − 1|`. For a
+series end `G ∝ C²/(1 + (ωRC)²)`, which rises with C; for a tapped end `G ∝ a²/(h² + S²)`:
+
+```
+∂G/∂a ∝ 2a·(h² + S·b) > 0          ∂G/∂b ∝ −2a²·S < 0
+```
+
+So either end's worst case lies at two corners (for a tap: `a` low with `b` high, and the
+opposite), where the calculator scores it in exact arithmetic. The verdict holds it against the
+20% end limit (plan decision PD24; its basis is in the
+[policy references](component-data-sources-band-edges.md#policy-references)). The example's
+chosen pair, 3.30 pF ± 0.25 pF and 22.00 pF ± 1.10 pF, is off by up to 27.0%, at its low
+corner.
+
+**Tank loading.** Seen from the end tank, the pair and the port are one branch, `Im Y/ω`.
+Along a line of fixed `a` it is lowest at `S = h`, where `S/(h² + S²)` peaks, so tank sizing
+takes its range over both parts' tolerances including that point when it lies inside. A pair
+chosen for the external Q need not keep the calculated loading (3.30 and 22.00 pF add about
+2.90 pF to the tank, against 3.66 pF calculated); the tank's trimmer absorbs the difference.
+
+**Far from the band** each tap's part to ground shunts the port, so the rejection differs from a
+series end's. The example gives 100.76 dB at 2×f₀ tapped and 89.37 dB with series ends (ideal
+lossless parts); neither is part of the response check
+([rejection away from the passband](#top-coupled-rejection-away-from-the-passband)).
+
 ## Tank Tuning from the Diagonal Susceptance (Bandpass)
 
 Synthesis subtracts from each tank capacitor the coupling capacitors attached to its node and
@@ -298,6 +384,8 @@ with every other tank node shorted and each port at its resistance,
 ```
 B_i(f_tank) = ω·Cp_i + Σ ω·Cs (couplers at i) + ω·Ce_eff (end tanks) − 1/(ω·L) = 0
 ```
+
+(at a tapped end, `Im Y` of the tap in place of `ω·Ce_eff`).
 
 A built tank must restore that susceptance whatever the other parts at its node turn out to be.
 So the calculator sizes a fixed part plus a trimmer: the pair must cover the capacitance the

@@ -4,8 +4,8 @@ Field names mirror the CLI flags (``frequency``, ``impedance``, ``components`` o
 ``resonators``, ``ripple``, ``bandwidth``, ``f_low``, ``f_high``, ``qu``, ``ql``,
 ``qc``, ``resonator_impedance``, ``resonator_inductance``, ``eseries``,
 ``allow_sub_pf``, ``capacitor_grade``, ``capacitor_tolerance_pct``, ``stray_capacitance``,
-``coupler_parts`` (band-pass only), ``inductor_suggestions``, ``raw``, ``plot``,
-``sim_build``, ``build_*``, ``build_inductors``). Units are parsed with the CLI's parsers
+``coupler_parts`` and ``end_coupling`` (band-pass only), ``inductor_suggestions``, ``raw``,
+``plot``, ``sim_build``, ``build_*``, ``build_inductors``). Units are parsed with the CLI's parsers
 and labels (so a value the CLI would reject gets the CLI's message), defaults come from the
 CLI's constants, and all cross-field rules are left to ``DesignRequest`` and
 ``RenderOptions`` so the web reports the CLI's messages. Messages only the form can
@@ -25,6 +25,10 @@ from ..design.capacitor_policy_inputs import (
 )
 from ..design.coupler_option_inputs import COUPLER_PARTS_BANDPASS_ONLY_MESSAGE, COUPLER_PARTS_LABEL
 from ..design.design_request import CATEGORIES
+from ..design.end_coupling_option_inputs import (
+    END_COUPLING_BANDPASS_ONLY_MESSAGE,
+    END_COUPLING_LABEL,
+)
 from ..design.inductor_option_inputs import BUILD_INDUCTORS_LABEL, INDUCTOR_DETAIL_LABEL
 from ..design.option_applicability import (
     ALLOW_SUB_PF,
@@ -64,6 +68,7 @@ from ..shared.cli_bandpass_output_validation import (
 )
 from ..shared.cli_helpers import FILTER_TYPE_CHOICES, validate_filter_args
 from ..shared.coupler_tee import COUPLER_PARTS_CHOICES, DEFAULT_COUPLER_PARTS
+from ..shared.end_coupling import DEFAULT_END_COUPLING, END_COUPLING_CHOICES
 from ..shared.inductor_suggestion import (
     BUILD_INDUCTOR_CHOICES,
     DEFAULT_BUILD_INDUCTORS,
@@ -163,10 +168,14 @@ def form_defaults(category: str) -> dict[str, str]:
     Checkbox names map to ``"on"`` when checked by default; the web shows the
     response plot by default, a deliberate choice of this surface. The build fields
     are filled with the CLI's defaults, "Inductors in the build" included. Only the
-    band-pass form has "Coupler parts".
+    band-pass form has "Coupler parts" and "End coupling".
     """
     category_fields = (
-        {"resonators": str(DEFAULT_RESONATORS), "coupler_parts": DEFAULT_COUPLER_PARTS}
+        {
+            "resonators": str(DEFAULT_RESONATORS),
+            "coupler_parts": DEFAULT_COUPLER_PARTS,
+            "end_coupling": DEFAULT_END_COUPLING,
+        }
         if category == "bandpass"
         else {"components": str(DEFAULT_COMPONENTS)}
     )
@@ -305,6 +314,9 @@ def _bandpass_request(form: FormData, filter_type: str) -> DesignRequest:
         ),
         allow_sub_pf=flag(form, "allow_sub_pf"),
         band=_band(form),
+        end_coupling=choice(
+            form, "end_coupling", END_COUPLING_CHOICES, DEFAULT_END_COUPLING, END_COUPLING_LABEL
+        ),
     )
 
 
@@ -316,10 +328,14 @@ def parse_design_form(category: str, form: FormData) -> DesignForm:
         request = _bandpass_request(form, filter_type)
     else:
         request = _ladder_request(category, form, filter_type)
-    if category != "bandpass" and "coupler_parts" in form:
-        # Only the band-pass form offers "Coupler parts", as only the band-pass command has
-        # --coupler-parts: a ladder request that carries it is refused, Auto included.
-        raise ValueError(COUPLER_PARTS_BANDPASS_ONLY_MESSAGE)
+    if category != "bandpass":
+        # Only the band-pass form offers "Coupler parts" and "End coupling", as only the
+        # band-pass command has --coupler-parts and --end-coupling: a ladder request that
+        # carries either is refused, Auto included.
+        if "coupler_parts" in form:
+            raise ValueError(COUPLER_PARTS_BANDPASS_ONLY_MESSAGE)
+        if "end_coupling" in form:
+            raise ValueError(END_COUPLING_BANDPASS_ONLY_MESSAGE)
     options = _render_options(form)
     # The request checks the standard values that sub-pF parts, the capacitor policy and
     # the build need, so every download gives the same answer.
