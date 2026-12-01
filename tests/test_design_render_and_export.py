@@ -157,6 +157,24 @@ def test_build_analysis_output_is_the_cli_output(monkeypatch, capsys, category, 
     assert _document(rendered) == expected
 
 
+@pytest.mark.parametrize("category", list(ARGV))
+@pytest.mark.parametrize(
+    "options, request_fields",
+    [case[2:] for case in RENDER_CASES],
+    ids=[case[0] for case in RENDER_CASES],
+)
+def test_no_document_ends_with_a_blank_line(category, options, request_fields):
+    """Every surface ends a document alike: the web and the wizard show it as it is, and the
+    CLI's ``print`` adds its one line feed (the test above), so a document never ends with a
+    blank line or a line feed of its own."""
+    outcome = design(dataclasses.replace(_request(category), **request_fields))
+
+    text = "\n".join(render_lines(outcome, options))
+
+    assert text.splitlines()[-1].strip()
+    assert not text.endswith("\n")
+
+
 def test_wizard_layout_differs_from_the_cli_only_by_its_framing(outcomes):
     outcome = dataclasses.replace(
         outcomes["highpass"],
@@ -169,15 +187,16 @@ def test_wizard_layout_differs_from_the_cli_only_by_its_framing(outcomes):
         ).build_analysis,
     )
     cli_lines = render_lines(outcome, RenderOptions())
-    wizard_lines = render_lines(
-        outcome, RenderOptions(trailing_blank=False, build_target_note=True)
-    )
-    table = render_lines(outcomes["highpass"], RenderOptions(trailing_blank=False))
+    wizard_lines = render_lines(outcome, RenderOptions(build_target_note=True))
+    table = render_lines(outcomes["highpass"], RenderOptions())
 
-    assert wizard_lines[: len(table)] == table
+    # The table, one blank line, then the build block; the wizard puts its note and a blank
+    # line between them. Neither ends with a blank line.
+    assert cli_lines[: len(table)] == wizard_lines[: len(table)] == table
+    assert table[-1].strip() and cli_lines[-1].strip()
+    assert cli_lines[len(table)] == ""
     assert wizard_lines[len(table) : len(table) + 2] == ["", BUILD_TARGET_NOTE]
-    assert cli_lines[: len(table) + 1] == [*table, ""]
-    assert wizard_lines[len(table) + 2 :] == cli_lines[len(table) + 1 :]
+    assert wizard_lines[len(table) + 2 :] == cli_lines[len(table) :]
 
 
 @pytest.mark.parametrize(

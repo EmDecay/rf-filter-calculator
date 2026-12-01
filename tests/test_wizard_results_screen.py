@@ -356,7 +356,8 @@ class TestSaving:
         view.screen.on_button_pressed(Mock(button=Mock(id="save-btn")))
 
         [saved] = tmp_path.glob("lowpass-*.txt")
-        assert saved.read_text(encoding="utf-8") == state.output_text
+        # The displayed result, ending with one line feed like every saved file.
+        assert saved.read_text(encoding="utf-8") == state.output_text + "\n"
         view.screen.notify.assert_called_once_with(
             f"Saved to {os.path.join(str(tmp_path), saved.name)}", severity="information"
         )
@@ -526,7 +527,7 @@ class TestSaving:
         view.screen._save_export()
 
         assert opened.call_args.kwargs == {"encoding": "utf-8", "newline": ""}
-        opened().write.assert_called_once_with("Ω 1 µH ───")
+        opened().write.assert_called_once_with("Ω 1 µH ───\n")
 
 
 class TestResponseSidecar:

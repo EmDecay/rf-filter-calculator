@@ -525,9 +525,23 @@ RF practice. Flags, choice values, JSON keys, and CSV columns are unchanged.
   Q ("Inductor Q", "Capacitor Q"; --inductor-q, --capacitor-q), not both".
 - Filter theory lists the ARRL Handbook names for each ladder: low-pass Pi is capacitor-input
   and T is inductor-input; high-pass T is capacitor-input and Pi is inductor-input.
+- **An explicit `auto` is the option left out.** `--coupler-parts auto`, `--end-coupling auto`
+  and `--build-inductors auto` are no longer refused where the option cannot apply (with
+  `--no-match`, `-q`, `--raw` without a build, `--plot-data`, `--explain`, the calculated-values
+  SPICE deck, or a build option without `--sim-build`): the command prints what it prints
+  without the option, as the wizard and web UI treat Auto. Any other choice is still refused
+  there.
 
 ### Fixed
 
+- **Every interface ends a document alike.** A table no longer ends with blank lines. The CLI
+  prints it followed by one line feed, as it prints every other format; it used to add two
+  blank lines after a table, and it left three blank lines before the build simulation, which
+  now follows the table after one. The web page shows the same text and the wizard shows it
+  without trailing blank lines (a band-pass table ended with three line feeds on the CLI, two
+  on the web and one in the wizard), and the wizard's saved text file now ends with one line
+  feed, like its other saved files and the CLI's output. `RenderOptions.trailing_blank` is
+  removed from the Python API.
 - **Band-pass build measurements are taken from the true peak nearest the center.** The
   refinement adds the exact center frequency next to the sweep's middle point, one rounding
   step away; on a slope the two could have equal gains and pass for a flat peak, and at the

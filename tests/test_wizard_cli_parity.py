@@ -97,8 +97,12 @@ def _design_argv(state: FilterState) -> list[str]:
 
 
 def _document(text: str) -> str:
-    """Drop the line terminator ``print`` adds after the CLI's final line."""
-    return text.rstrip("\r\n")
+    """Drop the one line feed ``print`` adds after the CLI's final line.
+
+    Only that one: a document never ends with a blank line on any surface, so an extra
+    line feed on either side fails the comparison.
+    """
+    return text.removesuffix("\n")
 
 
 def _wizard_output(state: FilterState) -> str:
@@ -137,7 +141,7 @@ def test_json_and_csv_output_is_the_cli_document(monkeypatch, capsys, state):
         state.output_format,
     )
 
-    assert _document(_wizard_output(state)) == _document(expected)
+    assert _wizard_output(state) == _document(expected)
 
 
 @pytest.mark.parametrize(
@@ -169,7 +173,7 @@ def test_ladder_table_is_the_cli_table(monkeypatch, capsys, state, flags):
         monkeypatch, capsys, *_ladder_argv(state), *_eseries_argv(state), *detail_flags, *flags
     )
 
-    assert _document(_wizard_output(state)) == _document(expected)
+    assert _wizard_output(state) == _document(expected)
 
 
 @pytest.mark.parametrize(
@@ -215,7 +219,7 @@ def test_bandpass_table_is_the_cli_table(monkeypatch, capsys, state, flags):
 
     # Header with both band edges, component tables, preferred values, inductor suggestions,
     # Q/loss notes, plot, and threshold table: one renderer, so the text is identical.
-    assert _document(_wizard_output(state)) == _document(expected)
+    assert _wizard_output(state) == _document(expected)
 
 
 @pytest.mark.parametrize(
@@ -232,7 +236,8 @@ def test_response_sidecar_is_the_cli_plot_data(monkeypatch, capsys, state, fmt):
     expected = _cli_stdout(monkeypatch, capsys, *_design_argv(state), "--plot-data", fmt)
     calculated = _saved(state)
 
-    assert _document(format_response_export(calculated, fmt)) == _document(expected)
+    # A saved file ends with one line feed, as the CLI's output does.
+    assert format_response_export(calculated, fmt) == expected
 
 
 _BUILD_ARGV = (
@@ -302,7 +307,7 @@ def test_realized_build_json_is_the_cli_sim_build_document(monkeypatch, capsys, 
         *_BUILD_ARGV,
     )
 
-    assert _document(_wizard_output(state)) == _document(expected)
+    assert _wizard_output(state) == _document(expected)
 
 
 # "Allow capacitors below 1 pF": a 5 GHz low-pass has 636.62 fF capacitors.
@@ -341,7 +346,7 @@ def test_sub_pf_option_is_the_cli_allow_sub_pf_output(monkeypatch, capsys, state
 
     wizard = _wizard_output(state)
 
-    assert _document(wizard) == _document(expected)
+    assert wizard == _document(expected)
     # The 0.6 pF fine step that only the switch allows.
     assert "600.00 fF" in wizard or "6e-13" in wizard or "6.00e-13" in wizard
 
@@ -431,7 +436,7 @@ def test_inductor_suggestions_none_is_the_cli_output(monkeypatch, capsys, state,
         *flags,
     )
 
-    assert _document(_wizard_output(state)) == _document(expected)
+    assert _wizard_output(state) == _document(expected)
     wizard = _wizard_output(state)
     assert "Inductor Suggestions" not in wizard
     assert '"inductor_suggestions"' not in wizard
@@ -495,7 +500,7 @@ def _edges_argv(state: FilterState) -> list[str]:
 def test_band_edges_are_the_cli_fl_fh_design(monkeypatch, capsys, state, flags):
     expected = _cli_stdout(monkeypatch, capsys, *_edges_argv(state), *_eseries_argv(state), *flags)
 
-    assert _document(_wizard_output(state)) == _document(expected)
+    assert _wizard_output(state) == _document(expected)
 
 
 # --- Q reference frequency (--loss-reference-frequency) ------------------------------
@@ -545,7 +550,7 @@ def test_q_reference_frequency_is_the_cli_loss_reference_frequency(
     )
 
     wizard = _wizard_output(state)
-    assert _document(wizard) == _document(expected)
+    assert wizard == _document(expected)
     assert '"reference_frequency_hz": 5000000.0' in wizard
 
 
@@ -586,7 +591,7 @@ def test_resonator_q_is_the_cli_qu_ql_qc_design(
         monkeypatch, capsys, *_bandpass_argv(state), "-e", "E24", *q_argv, *flags
     )
 
-    assert _document(_wizard_output(state)) == _document(expected)
+    assert _wizard_output(state) == _document(expected)
 
 
 @pytest.mark.parametrize("fmt", ["json", "csv"])
@@ -620,7 +625,7 @@ def test_values_only_with_eseries_none_saves_the_cli_no_match_documents(monkeypa
         monkeypatch, capsys, *_ladder_argv(state), "--no-match", "--format", "csv"
     )
 
-    assert _document(state.output_text) == _document(quiet)
+    assert state.output_text == _document(quiet)
     assert format_component_json(state) == json_doc
     assert format_component_csv(state) == csv_doc
 
@@ -639,7 +644,7 @@ def test_values_only_with_a_ticked_build_saves_the_cli_sim_build_json(monkeypatc
     )
 
     assert state.build_analysis is None
-    assert _document(state.output_text) == _document(quiet)
+    assert state.output_text == _document(quiet)
     assert format_component_json(state) == expected
 
 
@@ -653,7 +658,7 @@ def test_csv_with_resonator_q_saves_the_cli_qu_json(monkeypatch, capsys):
         monkeypatch, capsys, *_bandpass_argv(state), "--format", "json", "--qu", "200"
     )
 
-    assert _document(state.output_text) == _document(csv_doc)
+    assert state.output_text == _document(csv_doc)
     assert format_component_csv(state) == csv_doc
     assert format_component_json(state) == json_doc
 
@@ -685,7 +690,7 @@ def test_one_stored_result_gives_each_saved_document_its_own_verdict(monkeypatch
     assert state.design_result(CSV_DOCUMENT) is state.design_outcome
     assert state.design_result(JSON_DOCUMENT) is state.design_outcome
     table = _cli_stdout(monkeypatch, capsys, *argv)
-    assert _document(state.output_text) == _document(table)
+    assert state.output_text == _document(table)
     assert _verdict_line(table) == f"Verdict: {HEADLINES[SOME_CHECKS_NOT_RUN]}"
     csv_text = _cli_stdout(monkeypatch, capsys, *argv, "--format", "csv")
     assert format_component_csv(state) == csv_text
@@ -709,7 +714,7 @@ def test_a_raw_table_gives_the_cli_raw_verdict(monkeypatch, capsys, build):
 
     wizard = _wizard_output(state)
     if not build:
-        assert _document(wizard) == _document(expected)
+        assert wizard == _document(expected)
     assert _verdict_block(wizard) == _verdict_block(expected)
     # Every case's -3 dB cutoff stays within Z of the calculated design's (PD28).
     headline = EVERY_CHECK_PASSED if build else SELECTION_OFF
@@ -749,7 +754,7 @@ def test_coupler_parts_is_the_cli_coupler_parts_output(
 
     wizard = _wizard_output(_coupler_state(mode, output_format=output_format))
 
-    assert _document(wizard) == _document(expected)
+    assert wizard == _document(expected)
 
 
 def test_direct_coupler_parts_change_the_design(monkeypatch, capsys):
@@ -769,7 +774,7 @@ def test_a_disabled_coupler_parts_choice_reaches_the_saved_json(monkeypatch, cap
         monkeypatch, capsys, *_COUPLER_ARGV, "--coupler-parts", "direct", "--format", "json"
     )
 
-    assert _document(state.output_text) == _document(quiet)
+    assert state.output_text == _document(quiet)
     assert format_component_json(state) == json_doc
 
 
@@ -827,7 +832,7 @@ def test_tapped_end_coupling_is_the_cli_design_in_every_output(monkeypatch, caps
         monkeypatch, capsys, *_bandpass_argv(state), *_eseries_argv(state), *flags
     )
 
-    assert _document(_wizard_output(state)) == _document(expected)
+    assert _wizard_output(state) == _document(expected)
 
 
 def test_tapped_end_coupling_changes_the_design(monkeypatch, capsys):
@@ -851,10 +856,8 @@ def test_series_end_coupling_is_the_cli_design_where_auto_taps(
 
     wizard = _wizard_output(_uhf_state("series", output_format=output_format))
 
-    assert _document(wizard) == _document(expected)
-    assert _document(_wizard_output(_uhf_state("auto", output_format=output_format))) == (
-        _document(auto)
-    )
+    assert wizard == _document(expected)
+    assert _wizard_output(_uhf_state("auto", output_format=output_format)) == (_document(auto))
     assert expected != auto
 
 
@@ -867,12 +870,12 @@ def test_every_saved_file_uses_the_end_coupling_of_a_values_only_result(monkeypa
     argv = (*_bandpass_argv(state), "-e", "E24")
     quiet = _cli_stdout(monkeypatch, capsys, *_bandpass_argv(state), "-q")
 
-    assert _document(state.output_text) == _document(quiet)
+    assert state.output_text == _document(quiet)
     assert format_component_json(state) == _cli_stdout(
         monkeypatch, capsys, *argv, "--format", "json"
     )
     assert format_component_csv(state) == _cli_stdout(monkeypatch, capsys, *argv, "--format", "csv")
     for fmt in ("json", "csv"):
-        assert _document(format_response_export(state, fmt)) == _document(
-            _cli_stdout(monkeypatch, capsys, *_bandpass_argv(state), "--plot-data", fmt)
+        assert format_response_export(state, fmt) == _cli_stdout(
+            monkeypatch, capsys, *_bandpass_argv(state), "--plot-data", fmt
         )

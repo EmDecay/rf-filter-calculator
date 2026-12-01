@@ -159,9 +159,9 @@ def test_explain_rejects_machine_output_mode_instead_of_ignoring_it(command: str
     )
 
 
-@pytest.mark.parametrize("mode", END_COUPLING_CHOICES)
+@pytest.mark.parametrize("mode", [mode for mode in END_COUPLING_CHOICES if mode != "auto"])
 def test_explain_refuses_the_end_coupling_like_every_design_input(mode: str, capsys) -> None:
-    """A given choice is refused, Auto included: --explain designs nothing."""
+    """A given choice is refused: --explain designs nothing."""
     with pytest.raises(SystemExit) as exc_info:
         _main("bp", "bw", "--explain", "--end-coupling", mode)
 
@@ -169,6 +169,17 @@ def test_explain_refuses_the_end_coupling_like_every_design_input(mode: str, cap
     assert capsys.readouterr().err.endswith(
         "error: --explain prints only a description of the response type; remove --end-coupling\n"
     )
+
+
+def test_explain_takes_an_explicit_auto_as_the_option_left_out(capsys) -> None:
+    """Auto is what leaving --end-coupling and --coupler-parts out means (as in the wizard and
+    web), so --explain prints its description as without them."""
+    _main("bp", "bw", "--explain")
+    expected = capsys.readouterr().out
+
+    _main("bp", "bw", "--explain", "--end-coupling", "auto", "--coupler-parts", "auto")
+
+    assert capsys.readouterr().out == expected
 
 
 def test_explain_names_the_end_coupling_among_the_other_design_inputs(capsys) -> None:

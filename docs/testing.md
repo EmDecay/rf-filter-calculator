@@ -217,6 +217,14 @@ measured field of `synthesis_validation`.
 - CLI rejection of accepted-but-ignored or contradictory flags
 - JSON, CSV, quiet, raw, and table output carrying the calculation API's values for the same
   design ([test_output_value_agreement.py](../tests/test_output_value_agreement.py))
+- no document ends with a blank line, so every surface ends it alike: the CLI with the one
+  line feed `print` adds, the web and wizard with none
+  ([test_design_render_and_export.py](../tests/test_design_render_and_export.py),
+  [test_wizard_cli_parity.py](../tests/test_wizard_cli_parity.py), whose helper removes only
+  that one line feed)
+- an explicit `auto` for `--coupler-parts`, `--end-coupling` or `--build-inductors` prints
+  what the command prints without it, also where the option cannot apply, while any other
+  choice is still refused there ([test_cli_explicit_auto.py](../tests/test_cli_explicit_auto.py))
 - a representative grid that touches every CLI option for each filter kind: valid commands
   exit 0 with well-formed output, and invalid or extreme input exits 1 or 2 with a one-line
   message and no traceback ([test_cli_input_robustness.py](../tests/test_cli_input_robustness.py))

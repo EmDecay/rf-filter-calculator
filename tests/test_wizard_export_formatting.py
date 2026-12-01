@@ -245,7 +245,7 @@ class TestPrepareExportPayloads:
         name = os.path.basename(component_path)
         assert name.startswith("highpass-") and name.endswith(".txt")
         assert os.path.basename(response_path) == name.removesuffix(".txt") + "-response.csv"
-        assert component == state.output_text
+        assert component == state.output_text + "\n"
         assert response.startswith("frequency_hz,magnitude_db")
 
     @pytest.mark.parametrize("fmt", ["csv", "json"])

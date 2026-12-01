@@ -61,7 +61,6 @@ def _table_lines(outcome: DesignResult, options: RenderOptions, verdict: Verdict
             raw=options.raw,
             show_plot=options.show_plot,
             match=CAPACITOR_MATCH,
-            trailing_blank=False,
             verdict=verdict,
         ),
     )
@@ -106,13 +105,26 @@ def render_lines(outcome: DesignResult, options: RenderOptions) -> list[str]:
     if options.output_format == "csv":
         return [display.format_csv(result, outcome.parts, verdict=verdict)]
 
-    lines = _table_lines(outcome, options, verdict)
-    if options.trailing_blank:
-        lines.append("")
+    lines = _without_trailing_blank_lines(_table_lines(outcome, options, verdict))
     if build_analysis is not None:
         from ..shared.build_output import format_build_analysis_block
 
         if options.build_target_note:
             lines.extend(("", BUILD_TARGET_NOTE))
+        # The block opens with a blank line: one blank line between sections.
         lines.extend(format_build_analysis_block(build_analysis))
+    return _without_trailing_blank_lines(lines)
+
+
+def _without_trailing_blank_lines(lines: list[str]) -> list[str]:
+    """``lines`` without the blank lines (and line feeds) at their end.
+
+    A document never ends with a blank line, on any surface: the CLI's ``print`` adds its
+    one line feed, as for every other format, and the web and wizard show it as it is.
+    """
+    lines = list(lines)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    if lines:
+        lines[-1] = lines[-1].rstrip("\n")
     return lines

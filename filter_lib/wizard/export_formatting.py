@@ -95,7 +95,8 @@ def prepare_export_payloads(
     if include_component:
         if format_id == "export-txt":
             extension = "txt"
-            content = state.output_text
+            # Like every saved file (and the CLI's output), it ends with one line feed.
+            content = state.output_text + "\n"
         elif format_id == "export-json":
             extension = "json"
             content = format_component_json(state)

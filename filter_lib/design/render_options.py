@@ -51,7 +51,6 @@ def shows_design_warnings(output_format: str) -> bool:
 class RenderOptions:
     """How a ``DesignResult`` becomes text.
 
-    ``trailing_blank`` appends the blank line the CLI prints after a table.
     ``build_target_note`` adds the wizard's line that tells the ideal design above
     from the build simulation below (``render.BUILD_TARGET_NOTE``).
     """
@@ -59,7 +58,6 @@ class RenderOptions:
     output_format: str = "table"
     raw: bool = False
     show_plot: bool = False
-    trailing_blank: bool = True
     build_target_note: bool = False
 
     def __post_init__(self) -> None:

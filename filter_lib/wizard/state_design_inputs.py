@@ -297,8 +297,8 @@ class DesignInputsMixin:
     def to_render_options(self) -> RenderOptions:
         """Return the shared render options for the result shown.
 
-        Unlike the CLI, the wizard ends its table without a blank line and adds a line
-        telling the ideal design above from the build simulation below.
+        The wizard adds a line telling the ideal design above from the build simulation
+        below.
         """
         from filter_lib.design import RenderOptions
 
@@ -307,7 +307,6 @@ class DesignInputsMixin:
             output_format=self.shown_format,
             raw=RAW_UNITS in applied,
             show_plot=TEXT_PLOT in applied,
-            trailing_blank=False,
             build_target_note=True,
         )
 

@@ -526,14 +526,14 @@ def _save_each(state: FilterState) -> dict[str, object]:
 def _screen_text(cli_table: str, build: bool) -> str:
     """The CLI's table as the wizard shows it (``ScreenText``).
 
-    The CLI prints the table, a blank line, then any build simulation, and ``print`` adds a
-    newline. The wizard leaves out that blank line and, with the build, puts
-    ``BUILD_TARGET_NOTE`` there instead, followed by a blank line.
+    The wizard shows the document without the one line feed ``print`` adds; with the build
+    it puts ``BUILD_TARGET_NOTE`` and a blank line between the table and the build
+    simulation, which the CLI separates with one blank line.
     """
     text = cli_table.removesuffix("\n")
     if not build:
-        return text.removesuffix("\n")
-    cli_gap = f"\n\n\n{BUILD_SIMULATION_HEADING}\n"
+        return text
+    cli_gap = f"\n\n{BUILD_SIMULATION_HEADING}\n"
     assert text.count(cli_gap) == 1
     return text.replace(cli_gap, f"\n\n{BUILD_TARGET_NOTE}\n\n{BUILD_SIMULATION_HEADING}\n")
 
@@ -567,7 +567,8 @@ def test_wizard_cells(monkeypatch, capsys, tmp_path, scenario, build):
     assert set(cells) == {"table", "json", "csv"}
     # No SPICE: the matrix's SPICE cells for the wizard are "not offered".
     assert results["offered"] == ["export-txt", "export-json", "export-csv"]
-    assert results["txt"] == _screen_text(expected["table"], build)
+    # A saved text file ends with one line feed, like the CLI's output.
+    assert results["txt"] == _screen_text(expected["table"], build) + "\n"
     assert results["json"] == expected["json"]
     if isinstance(cells["csv"].wizard, Refuse):
         assert results["csv"] == cells["csv"].wizard
