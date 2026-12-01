@@ -16,7 +16,8 @@ through unchanged. A physical part of a parallel pair has a one-letter suffix
 inductor's self-capacitance is ``CSELF_`` plus the inductor's name (``CSELF_LT1``); it
 reads as ``L1 self-capacitance``. A tank's trimmer is ``CTRIM_`` plus the tank's name
 (``CTRIM_CT1``, read as ``Cp1 trimmer``) and its assumed series inductance ``LTRIM_``
-(``Cp1 trimmer inductance``). A coupler built as a capacitor T has arms ``CK1A`` and ``CK1B``
+(``Cp1 trimmer inductance``); an adjustable T's trimmer is ``CTRIM_CK1`` (``Cs12 trimmer``) and an
+adjustable tapped end's ``CTRIM_CIN`` (``Ce_in trimmer``). A coupler built as a capacitor T has arms ``CK1A`` and ``CK1B``
 (``Cs12 (part A)``, ``Cs12 (part B)``), a shunt ``CK1G`` (``Cs12 shunt``) and the junction
 stray ``CSTRAY_CK1G`` (``Cs12 junction stray``).
 """
@@ -136,9 +137,16 @@ def spice_names_comment(circuit: NamedCircuit) -> str | None:
         groups.setdefault(logical, []).append(element.name)
     if all(display_component_name(logical) == logical for logical in groups):
         return None
+
+    def joined(logical: str, names: list[str]) -> str:
+        # A T's parts (arms, shunt, an adjustable T's trimmer) are listed, not added.
+        tee = any(map(is_tee_shunt, names)) or (
+            logical.startswith("CK") and f"{TRIMMER_PREFIX}{logical}" in names
+        )
+        return ("," if tee else "+").join(names)
+
     pairs = (
-        f"{(',' if any(map(is_tee_shunt, names)) else '+').join(names)}="
-        f"{display_component_name(logical)}"
+        f"{joined(logical, names)}={display_component_name(logical)}"
         for logical, names in groups.items()
     )
     return "* names: " + " ".join(pairs)

@@ -44,6 +44,7 @@ from ..shared.plotting import (
 )
 from ..shared.resolved_parts import ResolvedParts
 from .coupler_display import (
+    ADJUSTABLE_SECTION_NOTE,
     TEE_SECTION_NOTE,
     coupler_note_lines,
     coupler_use_lines,
@@ -57,6 +58,7 @@ from .response_verification import OUTSIDE_TESTED_RANGE, VALIDATED
 from .transfer import netlist_frequency_sweep
 from .trimmer_display import (
     TANK_USE_LABEL,
+    adjustable_coupling_lines,
     coupling_advice_lines,
     tank_trimmer_lines,
     tank_use_lines,
@@ -147,7 +149,9 @@ def format_table_lines(
     tees = frozenset(
         int(name[2:])
         for name in parts.couplers
-        if parts.tee(name) is not None and parts.eseries and not raw
+        if (parts.tee(name) is not None or parts.adjustable_tee(name) is not None)
+        and parts.eseries
+        and not raw
     )
     tapped = tuple(
         has_end_coupling(result) and end_kind(result, end) == END_TAPPED for end in (INPUT, OUTPUT)
@@ -166,6 +170,7 @@ def format_table_lines(
         if coupling_advice is not None:
             lines.extend(coupling_advice_lines(coupling_advice))
         lines.extend(tank_trimmer_lines(parts))
+        lines.extend(adjustable_coupling_lines(parts))
 
     if resonator is not None:
         lines.extend(format_suggestion_block_lines(result, parts))
@@ -425,6 +430,10 @@ def format_eseries_lines(result: BandpassResult, parts: ResolvedParts) -> list[s
         lines.extend([*wrap_keeping_units(TEE_SECTION_NOTE, 82), ""])
     if any(parts.tapped_end(name) is not None for name in parts.ends):
         lines.extend([*wrap_keeping_units(TAPPED_SECTION_NOTE, 82), ""])
+    if any(parts.adjustable_tee(name) is not None for name in parts.couplers) or any(
+        parts.adjustable_end(name) is not None for name in parts.ends
+    ):
+        lines.extend([*wrap_keeping_units(ADJUSTABLE_SECTION_NOTE, 82), ""])
     for label, circuit_name, value in capacitor_parts(result):
         lines.append(f"{label} calculated {format_capacitance(value)}")
         tee_lines = coupler_use_lines(parts, circuit_name)

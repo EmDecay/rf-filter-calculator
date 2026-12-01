@@ -136,12 +136,21 @@ def raise_if_cancelled(should_cancel: CancellationCheck | None) -> None:
 
 @dataclass(frozen=True)
 class TrimmerSetting:
-    """One tank's trimmer setting in one simulated circuit.
+    """One trimmer's setting in one simulated circuit.
 
-    ``required_f`` is the capacitance equivalent the trimmer must give at the tank
-    frequency to restore the calculated design's node susceptance; ``setting_f`` is the
-    knob value simulated (kept within the range) and ``effective_f`` what it gives there.
-    ``in_range``: the required value is inside the range, so the setting reaches it.
+    ``role`` is what the trimmer sets (``coupling_tuning``): ``tank`` (a tank's node
+    susceptance), ``coupling`` (a capacitor T's coupling) or ``end`` (a tapped end's loading);
+    ``tank`` names the tank, coupler or end it belongs to (``CT1``, ``CK1``, ``CIN``).
+    ``required_f`` is the capacitance equivalent the trimmer must give at the tank frequency
+    (for a coupling or end knob, as the lossless closed form asks); ``setting_f`` is the knob
+    value simulated (kept within the range) and ``effective_f`` what it gives there.
+    ``in_range``: the setting reaches what it is for (a tank: the required value is inside the
+    range; a coupling or end knob: its residual is within ``coupling_tuning.REACHED_RELATIVE``).
+
+    A coupling or end knob also reports ``residual`` (``|value - target| / target``), its
+    ``target_s`` and ``achieved_s`` (siemens: the transfer susceptance or the port-delivered
+    loading) and ``leftover_conductance_s``: a coupling's residual transfer conductance, an
+    end's conductance dissipated in its own parts. A tank's are ``None``.
     """
 
     tank: str
@@ -149,6 +158,11 @@ class TrimmerSetting:
     setting_f: float
     effective_f: float
     in_range: bool
+    role: str = "tank"
+    residual: float | None = None
+    target_s: float | None = None
+    achieved_s: float | None = None
+    leftover_conductance_s: float | None = None
 
 
 @dataclass(frozen=True)

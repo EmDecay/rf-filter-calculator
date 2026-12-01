@@ -14,29 +14,29 @@ of the knob's travel, so a solve never crosses the trimmer's series resonance. A
 required value is outside that range is flagged; its setting is the nearer reachable end.
 
 Retuning restores each tank's resonance, not the coupling between tanks or the external
-Q, so a tuned response is not the design's response.
+Q, so a tuned response is not the design's response; with an adjustable capacitor T or an
+adjustable tapped end (``coupling_tuning``) their knobs set the coupling and the loading first.
+
+**The tuning plan** has three ordered stages (spec section 6): every coupling knob, then every
+end knob, then every tank. Each coupling and end knob depends on its own parts alone, so it is
+solved alone and applied; the tanks are then tuned with the actual (clamped) settings in place.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 from .build_loss_models import derive_series_resistance
-from .build_types import TrimmerSetting
+from .build_types import CancellationCheck, TrimmerSetting, raise_if_cancelled
 from .circuit_display_names import TRIMMER_PREFIX
 from .circuit_model import CircuitElement, NamedCircuit
+from .coupling_tuning import KnobPlan, knob_for, knob_range, solve_knob
 from .tank_susceptance import TWO_PI, node_susceptance
-from .tank_trimmers import (
-    TankParts,
-    capacitive_branch_top,
-    trimmer_admittance,
-    trimmer_range_f,
-)
+from .tank_trimmers import TankParts, trimmer_admittance
 
 # A required setting this close (relative) to a range end counts as inside it.
 _RANGE_TOLERANCE = 1e-12
-_BISECTION_STEPS = 200
 
 
 @dataclass(frozen=True)
@@ -73,11 +73,17 @@ class TrimmerPlan:
 
 @dataclass(frozen=True)
 class TuningPlan:
-    """Every trimmer of a build, the resonator nodes and the ports tuning uses."""
+    """Every trimmer of a build, the resonator nodes and the ports tuning uses.
+
+    ``couplers`` and ``ends`` are the coupling and end knobs (``coupling_tuning.KnobPlan``),
+    set in that order before the tanks (``trimmers``).
+    """
 
     trimmers: tuple[TrimmerPlan, ...]
     tank_nodes: tuple[int, ...]
     ports: Mapping[int, float]
+    couplers: tuple[KnobPlan, ...] = ()
+    ends: tuple[KnobPlan, ...] = ()
 
 
 def _trimmer_resistance(setting_f: float, q: float | None, reference_hz: float) -> float:
@@ -108,43 +114,6 @@ def trimmer_element(
     )
 
 
-def _bisect(function: Callable[[float], float], target: float, low: float, high: float) -> float:
-    """The knob setting in ``[low, high]`` where the increasing ``function`` is ``target``."""
-    for _ in range(_BISECTION_STEPS):
-        middle = (low + high) / 2.0
-        if middle in (low, high):
-            break
-        if function(middle) < target:
-            low = middle
-        else:
-            high = middle
-    return (low + high) / 2.0
-
-
-def _knob_for(
-    target_f: float,
-    inductance_h: float,
-    omega: float,
-    q: float | None,
-    reference_hz: float,
-    low: float,
-    top: float,
-) -> float:
-    """The knob setting on the rising part ``[low, top]`` that gives ``target_f`` effective.
-
-    Lossless, the inverse is exact, ``C = Ceff / (1 + omega^2 Ls Ceff)``, which is always
-    below the series resonance; with Q, the rising part ends at the loss peak, where the
-    susceptance is finite, and the setting is found by bisection.
-    """
-    if q is None:
-        return target_f / (1.0 + omega * omega * inductance_h * target_f)
-
-    def susceptance(setting: float) -> float:
-        return trimmer_admittance(setting, inductance_h, omega, q, reference_hz).imag
-
-    return _bisect(susceptance, target_f * omega, low, top)
-
-
 def plan_trimmer(
     tank: TankParts,
     element: CircuitElement,
@@ -161,19 +130,9 @@ def plan_trimmer(
     """
     split = tank.split
     assert split is not None
-    trimmer = split.trimmer
     inductance = split.series_inductance_h
     frequency = tank.tuning_frequency_hz
-    omega = TWO_PI * frequency
-    relied = trimmer_range_f(trimmer, inductance, frequency, q, reference_hz)
-    low = trimmer.cmin_max_f
-    if relied is None:
-        knob = (low, low)
-    else:
-        top = min(trimmer.cmax_min_f, capacitive_branch_top(inductance, omega, q, reference_hz))
-        knob = tuple(
-            _knob_for(value, inductance, omega, q, reference_hz, low, top) for value in relied
-        )
+    knob, relied = knob_range(split.trimmer, inductance, frequency, q, reference_hz)
     return TrimmerPlan(
         tank=tank.name,
         node=tank.node,
@@ -208,7 +167,7 @@ def _setting(circuit: NamedCircuit, plan: TrimmerPlan, tuning: TuningPlan) -> Tr
             setting = plan.knob_f[1]
         else:
             low, top = plan.knob_f
-            setting = _knob_for(
+            setting = knob_for(
                 required,
                 plan.series_inductance_h,
                 omega,
@@ -230,23 +189,47 @@ def _setting(circuit: NamedCircuit, plan: TrimmerPlan, tuning: TuningPlan) -> Tr
     )
 
 
-def tune(
-    circuit: NamedCircuit, tuning: TuningPlan
-) -> tuple[NamedCircuit, tuple[TrimmerSetting, ...]]:
-    """Set every trimmer of ``circuit``; return the tuned circuit and the settings.
-
-    Each tank's setting depends only on the branches at its node, and a trimmer is a
-    branch to ground, so the tanks are tuned independently.
-    """
-    settings = tuple(_setting(circuit, plan, tuning) for plan in tuning.trimmers)
-    by_element = {
-        plan.trimmer_element: (plan, setting) for plan, setting in zip(tuning.trimmers, settings)
-    }
+def _apply(
+    circuit: NamedCircuit,
+    settings: list[tuple[str, TrimmerSetting, float | None, float]],
+) -> NamedCircuit:
+    """``circuit`` with each named trimmer at its setting (and the resistance its Q gives)."""
+    by_element = {name: (setting, q, reference) for name, setting, q, reference in settings}
     elements = []
     for element in circuit.elements:
         if element.name in by_element:
-            plan, setting = by_element[element.name]
-            resistance = _trimmer_resistance(setting.setting_f, plan.q, plan.reference_hz)
+            setting, q, reference = by_element[element.name]
+            resistance = _trimmer_resistance(setting.setting_f, q, reference)
             element = replace(element, value=setting.setting_f, series_resistance_ohm=resistance)
         elements.append(element)
-    return replace(circuit, elements=tuple(elements)), settings
+    return replace(circuit, elements=tuple(elements))
+
+
+def tune(
+    circuit: NamedCircuit,
+    tuning: TuningPlan,
+    should_cancel: CancellationCheck | None = None,
+) -> tuple[NamedCircuit, tuple[TrimmerSetting, ...]]:
+    """Set every trimmer of ``circuit``; return the tuned circuit and the settings.
+
+    The coupling knobs are set first, then the end knobs, each alone (it depends only on its
+    own parts) and applied; then the tanks. Each tank's setting depends only on the branches
+    at its node, and a trimmer is a branch to ground, so the tanks are tuned independently.
+    The settings are returned in that order. ``should_cancel`` is polled before each knob.
+    """
+    settings: list[TrimmerSetting] = []
+    for stage in (tuning.couplers, tuning.ends):
+        solved = []
+        for plan in stage:
+            raise_if_cancelled(should_cancel)
+            setting = solve_knob(circuit, plan)
+            solved.append((plan.trimmer_element, setting, plan.q, plan.reference_hz))
+            settings.append(setting)
+        circuit = _apply(circuit, solved)
+    tanks = []
+    for plan in tuning.trimmers:
+        raise_if_cancelled(should_cancel)
+        setting = _setting(circuit, plan, tuning)
+        tanks.append((plan.trimmer_element, setting, plan.q, plan.reference_hz))
+        settings.append(setting)
+    return _apply(circuit, tanks), tuple(settings)

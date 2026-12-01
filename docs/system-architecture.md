@@ -323,6 +323,35 @@ The result is `ResolvedParts.ends` (`EndRealization`), which the outputs, the bu
 verdict (`end_error`, `no_tapped_pair`) and the coupling advice read; tank sizing takes each
 tapped end's loading as one branch (`size_tanks(…, ends=)`).
 
+### Adjustable coupling
+
+A fixed T or tapped end spreads with its parts' tolerances, and at VHF that spread often misses
+the coupler or end limit. `--coupler-parts adjustable-tee` and `--end-coupling
+adjustable-tapped` move the spread onto a trimmer in the part to ground that alignment sets.
+Synthesis is untouched (`adjustable-tapped` calculates the tapped design,
+`end_coupling.synthesis_end_coupling`); only part resolution and the build change.
+
+- **Targets.** A T's knob sets its transfer susceptance between the two tank nodes, with the
+  junction eliminated, to the calculated coupler's at the tank frequency; an end's knob sets
+  the conductance the port takes from the end tank, not the end's total conductance, because
+  with part losses the total also counts the power the end's parts dissipate and aligning it
+  would leave the external Q high with no residual ([coupling_tuning.py](../filter_lib/shared/coupling_tuning.py)).
+- **Sizing.** A knob reaches its target at every corner of the other parts, so the realization
+  error is zero and the search ranks adjustable options by total shunt and values; the fit
+  rests on the trimmer's series inductance like a tank's. The adjustable options join the joint
+  coupler search first, with the fixed ones as substitutes, and tank sizing takes each aligned
+  T's and end's loading corner by corner ([adjustable_parts.py](../filter_lib/shared/adjustable_parts.py)).
+- **One ideal pass.** The build sets every coupling knob, then every end knob, then the tanks
+  (`tank_tuning.TuningPlan`), once per case. Each coupling and end knob depends on its own parts
+  alone, so it is solved alone; the result is reported with its residual rather than iterated,
+  and the limitation says a real alignment is iterative.
+- **Offers.** The verdict offers an adjustable option only from part-level limits (the coupler
+  and end limits), so an offer never depends on the build; `part_resolution` searches it once
+  per design, never inside a coupling-advice trial, to bound its cost.
+- **Seeded draws by name.** Each part's extra random draws come from its own generator, seeded
+  with the seed and its name, so a fixed and an adjustable build of one design share every
+  common part's draws and can be compared case by case.
+
 ### Inductor suggestions
 
 Every inductor kind produces the same record, `shared/inductor_suggestion.py::InductorSuggestion`:
@@ -378,6 +407,11 @@ The shared circuit stack is intentionally independent of display formatting:
 - `nominal_realization.py` — the chosen parts from `ResolvedParts` and explicit fallbacks
 - `build_loss_models.py` — converts Q at a stated reference frequency to series loss
 - `tolerance_screening.py` — fixed tolerance cases and optional seeded extra random cases
+  (each part's draws from its own generator; `hold=` keeps named parts at nominal)
+- `tank_tuning.py`, `coupling_tuning.py` — the ordered tuning plan and the knob solves of tank,
+  coupling and end trimmers
+- `build_limits.py` — a band-pass build case against Z (its edges and bandwidth; a split
+  passband or a clamped trimmer misses it); not yet read by the verdict
 - `nodal_solver.py` and `branch_admittance.py` — passive AC solution
 - `build_response.py` and `response_refinement.py` — evaluated build landmarks and convergence evidence
 - `response_measurement.py` — existing array-based synthesis/calibration measurement helpers

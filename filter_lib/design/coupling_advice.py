@@ -40,8 +40,13 @@ from ..shared.cancellation import CancellationCheck, raise_if_cancelled
 from ..shared.chip_inductor_data import catalog_parts
 from ..shared.circuit_display_names import display_component_name, format_name_list
 from ..shared.cli_argument_parsers import RESONATOR_IMPEDANCE_FLAGS, RESONATOR_INDUCTANCE_FLAGS
-from ..shared.coupler_tee import tee_parts_text
-from ..shared.end_coupling import END_TAPPED
+from ..shared.coupler_tee import (
+    COUPLER_ADJUSTABLE_TEE,
+    adjustable_end_parts_text,
+    adjustable_tee_parts_text,
+    tee_parts_text,
+)
+from ..shared.end_coupling import END_ADJUSTABLE_TAPPED, END_TAPPED
 from ..shared.eseries import ESeriesMatch
 from ..shared.formatting import format_capacitance, format_inductance
 from ..shared.inductor_suggestion import DEFAULT_INDUCTOR_DETAIL, KIND_LABELS, InductorSuggestion
@@ -188,7 +193,7 @@ def _available(parts: ResolvedParts, name: str) -> bool:
     """Whether coupler ``name`` has parts of 1 pF or more: a capacitor T that keeps its tanks
     fitted, or a direct part of at least the floor."""
     coupler = parts.coupler_parts(name)
-    if coupler.kind in ("tee", END_TAPPED):
+    if coupler.kind in ("tee", COUPLER_ADJUSTABLE_TEE, END_TAPPED, END_ADJUSTABLE_TAPPED):
         # A capacitor T or a tapped end: catalogued parts of 1 pF or more when it has any.
         return coupler.has_parts and coupler.fits
     return _has_part_at_floor(parts.capacitor(name), parts.match_policy.minimum_capacitance_f)
@@ -502,6 +507,10 @@ def _advised_text(coupler: AdvisedCoupler) -> str:
     if coupler.kind == "tee":
         arm, _arm, shunt = coupler.parts_f
         text = tee_parts_text(arm, shunt)
+    elif coupler.kind == COUPLER_ADJUSTABLE_TEE:
+        text = adjustable_tee_parts_text(coupler.parts_f[0], coupler.parts_f[2:])
+    elif coupler.kind == END_ADJUSTABLE_TAPPED:
+        text = adjustable_end_parts_text(coupler.parts_f[0], coupler.parts_f[1:])
     elif coupler.kind == END_TAPPED:
         series, shunt = coupler.parts_f
         text = (

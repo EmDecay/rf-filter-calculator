@@ -418,3 +418,70 @@ def test_a_lossy_trimmer_is_never_set_outside_the_range_relied_on():
         if setting.in_range:
             assert setting.effective_f == pytest.approx(setting.required_f, rel=1e-9)
     assert any(not setting.in_range for setting in settings)
+
+
+# --- The ordered tuning plan: coupling, then ends, then tanks (spec section 6) -----------------
+
+
+def _adjustable_two_metre(**overrides):
+    return design(
+        _two_metre(coupler_parts="adjustable-tee", end_coupling="adjustable-tapped", **overrides)
+    )
+
+
+def test_the_tuning_plan_sets_the_couplers_then_the_ends_then_the_tanks():
+    analysis = _adjustable_two_metre().build_analysis
+    tuning = analysis.nominal_realization.tuning
+
+    assert [plan.name for plan in tuning.couplers] == ["CK1", "CK2"]
+    assert [plan.name for plan in tuning.ends] == ["CIN", "COUT"]
+    assert [plan.tank for plan in tuning.trimmers] == ["CT1", "CT2", "CT3"]
+    roles = [setting.role for setting in analysis.nominal_realization.trimmer_settings]
+    assert roles == ["coupling", "coupling", "end", "end", "tank", "tank", "tank"]
+    for case in analysis.cases:
+        assert [setting.role for setting in case.tuning.settings] == roles
+
+
+def test_the_nominal_case_and_the_chosen_parts_deck_apply_the_nominal_settings():
+    outcome = _adjustable_two_metre()
+    realization = outcome.build_analysis.nominal_realization
+    nominal = outcome.build_analysis.cases[0]
+
+    assert nominal.case_id == "nominal"
+    assert nominal.tuning.settings == realization.trimmer_settings
+    deck = export_spice(outcome, "nominal_build")
+    trimmers = {
+        element.name: element.value
+        for element in realization.circuit.elements
+        if element.name.startswith("CTRIM_")
+    }
+    assert {"CTRIM_CK1", "CTRIM_CK2", "CTRIM_CIN", "CTRIM_COUT"} <= set(trimmers)
+    for name, value in trimmers.items():
+        line = next(line for line in deck.splitlines() if line.startswith(f"{name} "))
+        assert float(line.split()[3]) == pytest.approx(value, rel=1e-11), name
+
+
+def test_a_build_whose_only_trimmers_are_coupling_trimmers_is_tuned(monkeypatch):
+    """With tank sizing off, the adjustable Ts' trimmers are the only ones: the plan holds
+    them alone, and every case sets them."""
+    from filter_lib.design import part_resolution
+
+    monkeypatch.setattr(part_resolution, "size_tanks", lambda *_args, **_kwargs: {})
+    analysis = design(_two_metre(coupler_parts="adjustable-tee")).build_analysis
+    tuning = analysis.nominal_realization.tuning
+
+    assert tuning.trimmers == () and tuning.ends == ()
+    assert [plan.name for plan in tuning.couplers] == ["CK1", "CK2"]
+    assert analysis.has_trimmers
+    for case in analysis.cases:
+        assert [setting.role for setting in case.tuning.settings] == ["coupling", "coupling"]
+        assert case.tuning.all_in_range
+
+
+def test_every_coupling_and_end_knob_reaches_its_target_in_every_case():
+    analysis = _adjustable_two_metre().build_analysis
+
+    for case in analysis.cases:
+        for setting in case.tuning.settings:
+            if setting.role != "tank":
+                assert setting.in_range and setting.residual <= 1e-9, (case.case_id, setting)

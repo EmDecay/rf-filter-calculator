@@ -375,3 +375,56 @@ def test_no_catalogued_pair_is_headline_1_and_the_build_holds_the_calculated_val
     assert held["CIN1"].value == outcome.result["c_end_in"]
     # The Ts between the resonators are kept: a failed end never discards them.
     assert outcome.parts.coupler("CK1").kind == "tee"
+
+
+def test_an_adjustable_end_with_no_pair_either_names_only_the_missing_pair(monkeypatch):
+    """Asked as adjustable, with no adjustable end and no pair that fits: the end holds its
+    calculated values, and the verdict gives the "no catalogued pair" cause alone, never a line
+    saying it is built as a fixed pair."""
+    from filter_lib.design import part_resolution
+    from filter_lib.shared.tapped_end_parts import TappedCandidate, TappedCandidates
+
+    heavy = TappedCandidate(
+        series_pf=Fraction(100),
+        series_tolerance_pf=Fraction(5),
+        shunt_pf=Fraction(1000),
+        shunt_tolerance_pf=Fraction(50),
+        error=Fraction(1, 2),
+        loading_f=(20e-12, 21e-12),
+    )
+    monkeypatch.setattr(
+        part_resolution, "tapped_candidates", lambda *a, **k: TappedCandidates((heavy,), 1)
+    )
+    monkeypatch.setattr(part_resolution, "adjustable_end_options", lambda *a, **k: [])
+    outcome = design(
+        DesignRequest(
+            "bandpass",
+            "chebyshev",
+            "top",
+            435e6,
+            R,
+            3,
+            ripple_db=0.1,
+            bandwidth_hz=10e6,
+            end_coupling="adjustable-tapped",
+        )
+    )
+
+    end = outcome.parts.end("CIN")
+    assert end.no_pair and end.substituted and end.adjustable is None
+    codes = [finding.code for finding in outcome.findings]
+    assert "no_tapped_pair" in codes and "adjustable_end_fallback" not in codes
+
+
+def test_a_chain_of_couplers_without_ends_resolves_in_every_coupler_mode():
+    """A hand-made two-resonator result with no end capacitors: one coupler, no ends."""
+    from filter_lib.bandpass import calculate_bandpass_filter
+    from filter_lib.design.part_resolution import resolve_parts_for
+
+    result = calculate_bandpass_filter(435e6, 10e6, 50, 2, "butterworth", "top")
+    for key in ("c_end_in", "c_end_out", "c_tap_in", "c_tap_out"):
+        result.pop(key, None)
+
+    for mode in ("auto", "tee", "adjustable-tee"):
+        parts = resolve_parts_for(result, "bandpass", coupler_parts=mode, offers=True)
+        assert list(parts.couplers) == ["CK1"] and parts.ends == {}

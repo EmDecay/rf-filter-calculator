@@ -458,15 +458,16 @@ COUPLER_PARTS_COLUMN = {
 }
 
 
+@pytest.mark.parametrize("value", ["tee", "adjustable-tee"])
 @pytest.mark.parametrize("cell", list(COUPLER_PARTS_COLUMN))
-def test_coupler_parts_applies_exactly_where_the_option_table_says(capsys, cell):
+def test_coupler_parts_applies_exactly_where_the_option_table_says(capsys, cell, value):
     flags, choices, document, applies = COUPLER_PARTS_COLUMN[cell]
 
     reasons = (
         inapplicable_options(choices) if document is None else document_reasons(choices, document)
     )
     cli_accepts = _cli_accepts(
-        "bandpass", [*CATEGORIES["bandpass"][0], *flags, "--coupler-parts", "tee"]
+        "bandpass", [*CATEGORIES["bandpass"][0], *flags, "--coupler-parts", value]
     )
     capsys.readouterr()
 
@@ -485,7 +486,7 @@ END_COUPLING_COLUMN = {
 _TAPPED = "tapped"
 
 
-def _wizard_request(choices: OutputChoices, document: str | None):
+def _wizard_request(choices: OutputChoices, document: str | None, end_coupling: str = _TAPPED):
     """The wizard's request for the result shown with ``choices``, or for a saved document."""
     from filter_lib.wizard.state import FilterState
 
@@ -498,12 +499,12 @@ def _wizard_request(choices: OutputChoices, document: str | None):
         eseries=choices.eseries or "none",
         raw_units=choices.raw,
         build_analysis_enabled=choices.build,
-        end_coupling=_TAPPED,
+        end_coupling=end_coupling,
     )
     return state.to_design_request() if document is None else state.document_request(document)
 
 
-def _web_request(choices: OutputChoices, document: str | None):
+def _web_request(choices: OutputChoices, document: str | None, end_coupling: str = _TAPPED):
     """The web's request for the result shown with ``choices``, or for a download."""
     from filter_lib.web.download_inputs import download_fields
     from filter_lib.web.form_parsing import parse_design_form
@@ -513,7 +514,7 @@ def _web_request(choices: OutputChoices, document: str | None):
         "bandwidth": "500kHz",
         "output_format": choices.output_format,
         "eseries": choices.eseries or "none",
-        "end_coupling": _TAPPED,
+        "end_coupling": end_coupling,
         **({"raw": "on"} if choices.raw else {}),
         **({"sim_build": "on"} if choices.build else {}),
     }
@@ -530,19 +531,20 @@ def test_end_coupling_is_a_design_input_not_a_rule_option():
         require_applicable(OutputChoices(), ["end_coupling"])
 
 
+@pytest.mark.parametrize("value", [_TAPPED, "adjustable-tapped"])
 @pytest.mark.parametrize("cell", list(END_COUPLING_COLUMN))
-def test_end_coupling_applies_to_every_output_of_the_option_table(capsys, cell):
+def test_end_coupling_applies_to_every_output_of_the_option_table(capsys, cell, value):
     flags, choices, document = END_COUPLING_COLUMN[cell]
 
     reasons = (
         inapplicable_options(choices) if document is None else document_reasons(choices, document)
     )
     cli_accepts = _cli_accepts(
-        "bandpass", [*CATEGORIES["bandpass"][0], *flags, "--end-coupling", _TAPPED]
+        "bandpass", [*CATEGORIES["bandpass"][0], *flags, "--end-coupling", value]
     )
     capsys.readouterr()
 
     assert "end_coupling" not in reasons
     assert cli_accepts
-    assert _wizard_request(choices, document).end_coupling == _TAPPED
-    assert _web_request(choices, document).end_coupling == _TAPPED
+    assert _wizard_request(choices, document, value).end_coupling == value
+    assert _web_request(choices, document, value).end_coupling == value

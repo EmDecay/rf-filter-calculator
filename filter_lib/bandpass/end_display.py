@@ -54,6 +54,35 @@ def tapped_pair_text(end: EndRealization) -> str:
     )
 
 
+def adjustable_shunt_text(end: EndRealization) -> str:
+    """``1.80 pF + trimmer KF8`` (or ``trimmer KF8 alone``): an adjustable end's part to
+    ground."""
+    adjustable = end.adjustable
+    assert adjustable is not None
+    trimmer = f"trimmer {adjustable.split.trimmer.part_name}"
+    fixed = adjustable.split.fixed_parts_f
+    return f"{format_capacitance(fixed[0])} + {trimmer}" if fixed else f"{trimmer} alone"
+
+
+def _adjustable_use_lines(end: EndRealization, circuit_name: str) -> list[str]:
+    adjustable = end.adjustable
+    assert adjustable is not None
+    table = _table_name(end.name)
+    if circuit_name == tapped_shunt_name(end.name):
+        text = (
+            f"{adjustable_shunt_text(end)} (the adjustable tapped end with {table}1; alignment "
+            "sets its loading; see Adjustable Coupling)"
+        )
+    else:
+        text = (
+            f"{format_capacitance(adjustable.series_f)} (the adjustable tapped end: {table}2 is "
+            f"{adjustable_shunt_text(end)})"
+        )
+    return wrap_keeping_units(
+        text, _WIDTH, initial_indent=_USE_LABEL, subsequent_indent=_CONTINUATION
+    )
+
+
 def end_use_lines(parts: ResolvedParts, circuit_name: str) -> list[str] | None:
     """The standard-values lines of a tapped end's part; ``None`` for any other row.
 
@@ -63,6 +92,8 @@ def end_use_lines(parts: ResolvedParts, circuit_name: str) -> list[str] | None:
     end = parts.tapped_end(coupler) if coupler is not None else None
     if end is None:
         return None
+    if end.adjustable is not None:
+        return _adjustable_use_lines(end, circuit_name)
     if end.tapped is None:
         if circuit_name == tapped_shunt_name(end.name):
             return [f"{_USE_LABEL}none (see {_table_name(end.name)}1)"]
@@ -116,18 +147,37 @@ def end_payload(parts: ResolvedParts, circuit_name: str) -> dict[str, Any] | Non
                 },
                 "tank_loading_farads": list(pair.loading_f),
             },
-            "no_catalogued_pair": pair is None,
+            "no_catalogued_pair": end.no_pair,
             "tank_beside_fits": parts.coupler_parts(end.name).fits,
             "kept_without_fit": not end.chain_feasible,
             "pair_candidates_considered": end.candidates,
             "pair_candidates_cut": end.candidates_cut,
         }
     )
+    if end.adjustable is not None:
+        # Only an adjustable end has these, so a tapped end's record is unchanged.
+        from .trimmer_display import adjustable_payload
+
+        adjustable = end.adjustable
+        payload["adjustable"] = {
+            "to_tank": {
+                "value_farads": adjustable.series_f,
+                "tolerance_farads": adjustable.series_tolerance_f,
+            },
+            "to_ground": adjustable_payload(
+                adjustable.split, adjustable.need_f, adjustable.frequency_hz
+            ),
+            "port_loading_target_s": adjustable.target_s,
+            "tank_loading_farads": list(adjustable.loading_f),
+        }
+    elif end.substituted:
+        payload["adjustable_asked_but_not_used"] = True
     return payload
 
 
 # A tapped end's rows recommend their part of the pair, not their plain choice.
 TAPPED_RECOMMENDATION_KIND = "tapped"
+ADJUSTABLE_RECOMMENDATION_KIND = "adjustable-tapped"
 
 
 def tapped_recommendation(parts: ResolvedParts, circuit_name: str) -> dict[str, str] | None:
@@ -136,6 +186,18 @@ def tapped_recommendation(parts: ResolvedParts, circuit_name: str) -> dict[str, 
     end = parts.tapped_end(coupler) if coupler is not None else None
     if end is None:
         return None
+    if end.adjustable is not None:
+        shunt = circuit_name == tapped_shunt_name(end.name)
+        return {
+            "RecommendedStdKind": ADJUSTABLE_RECOMMENDATION_KIND,
+            "RecommendedStdValues": adjustable_shunt_text(end)
+            if shunt
+            else format_capacitance(end.adjustable.series_f),
+            "RecommendedStdErrorPct": "",
+            "RecommendationStatus": "recommended",
+            "RecommendationReason": "adjustable_tapped_end",
+            "RecommendationWarnings": "",
+        }
     pair = end.tapped
     if pair is None:
         return {

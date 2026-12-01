@@ -11,7 +11,8 @@
   "end_coupling": "tests/tapped_end_oracle.py: the tapped divider recomputed by hand from the design's tank frequency, inductance, external Q and port resistance; every pair of catalogued parts (1 pF to 10 nF, no cut) scored at all four corners in exact arithmetic, its loading evaluated independently; series ends scored at their parts' extreme sums; ends and couplers chosen together by the spec section 9 rules as bound searches and a shortest path; the response check of a tapped design from tests/bandpass_response_oracle.py with its own netlist builder; the build record of a tapped cell is the build simulation's own count",
   "verdict": "the truth table of spec section 13, applied to the outcomes fixed for this cell",
   "loss": "bisection on the exact design's centre loss under a uniform inductor Q (the model of bandpass/model_diagnostics.py)",
-  "build": "the build simulation's per-case records against Z and the preset mask"
+  "build": "the build simulation's per-case records against Z and the preset mask",
+  "limited_cells": "tests/adjustable_cell_definitions.py: Z measured on the cell's own build cases (after retuning) independently of the product's build_limits, then again with the inter-resonator couplers or the end parts held at nominal by re-running the same cases"
  },
  "verdict_codes": {
   "H1": "Cannot be built with catalogued parts",
@@ -10942,13 +10943,14 @@
    "what": "W3: adjustable T meets Z over a nonempty reachable set",
    "cell": "regression-r1",
    "extra_argv": ["--coupler-parts", "adjustable-tee"],
-   "fixed_at_start_of_phase": 9
+   "holds_from_phase": 9
   },
   {
    "id": "S4",
    "what": "W10: adjustable tapped end on an end-limited cell",
-   "cell": null,
-   "fixed_at_start_of_phase": 9
+   "cell": "preset-2m-bp-n9",
+   "extra_argv": ["--end-coupling", "adjustable-tapped"],
+   "holds_from_phase": 9
   },
   {"id": "S5", "what": "W9: containment on 2m", "cell": "preset-2m-bp", "holds_from_phase": 4},
   {
@@ -10985,6 +10987,73 @@
    "holds_from_phase": 5
   }
  ],
+ "limited_cells": {
+  "about": "The band-pass cells that meet the coupling-limited (spec section 6) and end-limited (spec section 8) definitions, from tests/adjustable_cell_definitions.py. Coupling-limited: the cell's fixed-T build (its command with --coupler-parts tee and --sim-build) fails Z (10 % of the reference bandwidth) or X_CK, and the same build with every inter-resonator coupler held at nominal meets Z in every case with every held coupler's nominal error within X_CK. End-limited: the cell's own build fails X_end or Z, and holding the end parts at nominal meets Z in every case with every held end's nominal external-Q error within X_end. First fixed at the start of phase 9 from the cell's own build and Z alone; corrected the same day after the Codex review (High 2) to the spec's fixed-T baseline and the held part-level limits, which moved 15m out of the coupling-limited list and seven cells in (6m, 40m, 30m, 20m, 10m, 40m and 10m with builds); no held part exceeds its limit. Each listed cell must meet Z in every case whose trimmers reach their settings with --coupler-parts adjustable-tee (coupling-limited) or --end-coupling adjustable-tapped (end-limited).",
+  "holds_from_phase": 9,
+  "coupling_limited": [
+   "preset-6m-bp", "preset-2m-bp", "preset-70cm-bp", "preset-6m-bp-r0.5", "preset-40m-bp",
+   "preset-30m-bp", "preset-20m-bp", "preset-10m-bp", "preset-40m-bp-build", "preset-10m-bp-build",
+   "preset-2m-bw-bp", "preset-40m-bw-bp", "preset-2m-bs-bp", "preset-2m-bw-bp-build",
+   "preset-2m-bw-bp-n2", "preset-2m-bp-n9", "narrow-bp-50.0-50.5", "narrow-bp-144.0-145.5",
+   "narrow-bp-222.0-223.0", "narrow-bp-430-440", "narrow-bp-432-434", "regression-r1",
+   "regression-r3", "non-us-bp-40mhz-1pct", "non-us-bp-60mhz-1pct", "non-us-bp-70mhz-1pct"
+  ],
+  "end_limited": ["preset-2m-bp-n9", "regression-r3", "non-us-bp-60mhz-1pct"],
+  "both_options": {
+   "about": "A cell on both lists is judged with --coupler-parts adjustable-tee and --end-coupling adjustable-tapped together (owner, 2026-11-30, PD26): adjustable-tapped makes the tapped design, whose fixed Ts still spread the coupling. With adjustable-tapped alone R3 and 60 MHz 1 % each miss Z in one case (coherent:low) because of their fixed Ts ('end_alone_misses'); the 2 m n = 9 preset meets it in every case, which is the named success S4.",
+   "cells": ["preset-2m-bp-n9", "regression-r3", "non-us-bp-60mhz-1pct"],
+   "end_alone_misses": ["regression-r3", "non-us-bp-60mhz-1pct"]
+  },
+  "diagnosed_limits": {
+   "about": "Coupling-limited cells that do not meet Z in every case with --coupler-parts adjustable-tee, as measured in phase 9, with the cause (owner, 2026-11-30, PD27; membership corrected with the classification). Each is asserted as found: exactly these cases miss Z (none is unmeasured), every trimmer reaches its setting, and the largest miss, as a percentage of the reference bandwidth, is within 0.2 points of the recorded one. The trimmers' assumed series inductance raises each tank's capacitance with frequency, so a single-frequency alignment narrows a UHF passband; the chain's total-shunt tie-break picks the smallest arms, which leave the tank trimmers the largest share.",
+   "cells": {
+    "preset-70cm-bp": {
+     "cause": "tank trimmer series inductance narrows the passband",
+     "missed_cases": [
+      "nominal", "coherent:low", "coherent:high", "one:CT1:low", "one:CT1:high", "one:LT1:low",
+      "one:LT1:high", "one:CT2:low", "one:CT2:high", "one:LT2:low", "one:LT2:high", "one:CT3:low",
+      "one:CT3:high", "one:LT3:low", "one:LT3:high", "one:CK1A:low", "one:CK1A:high",
+      "one:CK1B:low", "one:CK1B:high", "one:CK2A:low", "one:CK2A:high", "one:CK2B:low",
+      "one:CK2B:high", "one:CIN:low", "one:CIN:high", "one:COUT:low", "one:COUT:high"
+     ],
+     "largest_miss_pct": 16.4
+    },
+    "narrow-bp-430-440": {
+     "cause": "tank trimmer series inductance narrows the passband",
+     "missed_cases": [
+      "nominal", "coherent:low", "one:LT1:low", "one:LT1:high", "one:CT2:low", "one:CT2:high",
+      "one:LT2:low", "one:LT2:high", "one:LT3:low", "one:LT3:high", "one:CK1A:low", "one:CK1A:high",
+      "one:CK1B:low", "one:CK1B:high", "one:CK1G:low", "one:CK1G:high", "one:CK2A:low",
+      "one:CK2A:high", "one:CK2B:low", "one:CK2B:high", "one:CK2G:low", "one:CK2G:high",
+      "one:CIN1:low", "one:CIN1:high", "one:CIN2:low", "one:CIN2:high", "one:COUT1:low",
+      "one:COUT1:high", "one:COUT2:low", "one:COUT2:high"
+     ],
+     "largest_miss_pct": 16.8
+    },
+    "narrow-bp-432-434": {
+     "cause": "the all-low corner narrows the passband past Z",
+     "missed_cases": [
+      "coherent:low"
+     ],
+     "largest_miss_pct": 11.9
+    },
+    "preset-10m-bp": {
+     "cause": "the all-high corner widens the passband past Z",
+     "missed_cases": [
+      "coherent:high"
+     ],
+     "largest_miss_pct": 10.0
+    },
+    "preset-10m-bp-build": {
+     "cause": "the all-high corner widens the passband past Z",
+     "missed_cases": [
+      "coherent:high"
+     ],
+     "largest_miss_pct": 10.0
+    }
+   }
+  }
+ },
  "reference_figures": [
   {
    "figure": "LP 54 MHz inductors",

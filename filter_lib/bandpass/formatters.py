@@ -32,6 +32,8 @@ from .coupler_display import (
 from .end_display import end_csv_columns, end_payload, tapped_recommendation
 from .trimmer_display import (
     CSV_TRIMMER_HEADER,
+    adjustable_csv_columns,
+    adjustable_split,
     coupling_advice_payload,
     tank_trimmers_payload,
     trimmer_csv_columns,
@@ -214,7 +216,12 @@ def format_csv(result: BandpassResult, parts: ResolvedParts, verdict=None) -> st
         if emit_inductors:
             row.extend(inductor_csv_columns(None))
         if emit_trimmers:
-            row.extend(trimmer_csv_columns(parts.tank(circuit_name)))
+            adjustable = adjustable_split(parts, circuit_name)
+            row.extend(
+                trimmer_csv_columns(parts.tank(circuit_name))
+                if adjustable is None
+                else adjustable_csv_columns(adjustable)
+            )
         if emit_couplers:
             end_columns = end_csv_columns(parts, circuit_name)
             row.extend(

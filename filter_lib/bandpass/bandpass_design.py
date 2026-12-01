@@ -25,6 +25,7 @@ from ..shared.end_coupling import (
     OUTPUT,
     end_kind,
     require_end_coupling,
+    synthesis_end_coupling,
 )
 from ..shared.numeric import positive_geometric_mean, require_positive_finite
 from ..shared.response_refinement import refine_response
@@ -116,7 +117,7 @@ class TappedCalibrationFailed(ValueError):
     """A forced tapped design whose calibration did not converge (a solver failure)."""
 
 
-def _calibrate_ends(mode, calibrate, start, filter_type):
+def _calibrate_ends(mode, calibrate, start, filter_type, requested=None):
     """Calibrate with each end's kind as ``mode`` decides; return the outcome and its record.
 
     ``calibrate(end_kinds, start)`` returns ``(outcome, candidate)``. ``series`` and
@@ -127,7 +128,11 @@ def _calibrate_ends(mode, calibrate, start, filter_type):
     A forced tapped design with no exact design raises ``TappedEndInfeasible``; one that
     does not converge raises ``TappedCalibrationFailed``.
     """
-    record = {"requested": mode, "series_reference_f": None, "series_kept_reason": None}
+    record = {
+        "requested": mode if requested is None else requested,
+        "series_reference_f": None,
+        "series_kept_reason": None,
+    }
     if mode == END_SERIES:
         outcome, _candidate = calibrate(SERIES_ENDS, start)
         return outcome, record
@@ -254,7 +259,8 @@ def calculate_bandpass_filter(
     Raises:
         ValueError: If inputs are invalid or the requested circuit is unrealizable.
     """
-    mode = require_end_coupling(end_coupling)
+    requested = require_end_coupling(end_coupling)
+    mode = synthesis_end_coupling(requested)
     _validate_inputs(f0, bw, z0, n_resonators, filter_type, coupling)
     require_positive_finite(q_safety, "q_safety")
     require_cancellation_check(should_cancel)
@@ -294,7 +300,9 @@ def calculate_bandpass_filter(
         return (candidate, iterations), candidate
 
     try:
-        (result, calibration_iterations), ends = _calibrate_ends(mode, calibrate, None, filter_type)
+        (result, calibration_iterations), ends = _calibrate_ends(
+            mode, calibrate, None, filter_type, requested
+        )
         result.update(
             {
                 "f0": f0,
@@ -510,7 +518,8 @@ def calculate_bandpass_preset(
         ValueError: If an input is invalid, the starting estimate is refused, or the
             passband edges cannot be placed on the mask.
     """
-    mode = require_end_coupling(end_coupling)
+    requested = require_end_coupling(end_coupling)
+    mode = synthesis_end_coupling(requested)
     preset = band_preset(band)
     mask = preset.mask_hz
     mask_center = positive_geometric_mean(*mask)
@@ -583,7 +592,7 @@ def calculate_bandpass_preset(
             return search, search.candidate
 
         search, ends = _calibrate_ends(
-            mode, search_for, (math.log(mask_center), math.log(start_fbw)), filter_type
+            mode, search_for, (math.log(mask_center), math.log(start_fbw)), filter_type, requested
         )
         result = search.candidate
         f_low, f_high = _half_power_landmarks(result, mask_center, bw_estimate, mask, should_cancel)

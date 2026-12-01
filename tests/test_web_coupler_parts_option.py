@@ -49,7 +49,7 @@ BP = {
 BP_ARGV = ("bp", "ch", "top", "-f", "144MHz", "-b", "5MHz", "-n", "3", "-r", "0.1")
 LP = {"filter_type": "butterworth", "topology": "pi", "frequency": "10MHz"}
 LP_ARGV = ("lp", "bw", "pi", "10MHz")
-MODES = ["direct", "tee"]
+MODES = ["direct", "tee", "adjustable-tee"]
 CHANGED_EXPORTS = {
     "json": ("--format", "json"),
     "csv": ("--format", "csv"),
@@ -106,7 +106,9 @@ def test_the_choice_maps_onto_the_design_request(mode):
 
 
 def test_an_unknown_choice_is_refused_with_the_label():
-    with pytest.raises(ValueError, match="^Coupler parts must be one of: auto, direct, tee$"):
+    with pytest.raises(
+        ValueError, match="^Coupler parts must be one of: auto, direct, tee, adjustable-tee$"
+    ):
         parse_design_form("bandpass", {**BP, "coupler_parts": "pi"})
 
 
@@ -190,11 +192,12 @@ def test_the_design_json_route_is_the_cli_output(monkeypatch, capsys, client, mo
     assert response.text == expected
 
 
+@pytest.mark.parametrize("mode", MODES)
 @pytest.mark.parametrize("kind", list(CHANGED_EXPORTS))
-def test_downloads_it_changes_match_the_cli_flag(monkeypatch, capsys, client, kind):
-    expected = cli_stdout(monkeypatch, capsys, *BP_ARGV, *CHANGED_EXPORTS[kind], *_flag("direct"))
+def test_downloads_it_changes_match_the_cli_flag(monkeypatch, capsys, client, kind, mode):
+    expected = cli_stdout(monkeypatch, capsys, *BP_ARGV, *CHANGED_EXPORTS[kind], *_flag(mode))
 
-    response = client.post(f"/export/bandpass/{kind}", data={**BP, "coupler_parts": "direct"})
+    response = client.post(f"/export/bandpass/{kind}", data={**BP, "coupler_parts": mode})
 
     assert response.status_code == 200
     assert response.content.decode() == expected

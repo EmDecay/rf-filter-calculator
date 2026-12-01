@@ -948,9 +948,17 @@ class TestBuildAnalysis:
     # Direct couplers, as this test measured before capacitor Ts; the default, where every
     # coupler (0.30-0.39 pF) is a capacitor T of three parts, each varied in the cases; and the
     # default with tapped ends forced (two parts at each end, chosen with the Ts).
+    # The adjustable paths: every coupler an adjustable T, then both ends adjustable tapped ends
+    # (each case sets every coupling and end trimmer before the tanks).
     @pytest.mark.parametrize(
         ("coupler_parts", "end_coupling"),
-        [("direct", "auto"), ("auto", "auto"), ("auto", "tapped")],
+        [
+            ("direct", "auto"),
+            ("auto", "auto"),
+            ("auto", "tapped"),
+            ("adjustable-tee", "auto"),
+            ("auto", "adjustable-tapped"),
+        ],
     )
     def test_a_9_resonator_build_with_trimmers_and_100_cases_fits_the_web_timeout(
         self, coupler_parts, end_coupling
@@ -993,10 +1001,14 @@ class TestBuildAnalysis:
         expected += [f"sample:{index:04d}" for index in range(1, 101)]
         assert [case.case_id for case in analysis.cases] == expected
         assert {f"LT{index}" for index in range(1, 10)} <= set(parts)
-        tees = {f"CK{index}{suffix}" for index in range(1, 9) for suffix in "ABG"}
-        assert (tees <= set(parts)) is (coupler_parts == "auto")
-        tapped = {"CIN1", "CIN2", "COUT1", "COUT2"}
-        assert (tapped <= set(parts)) is (end_coupling == "tapped")
+        tees = {f"CK{index}{suffix}" for index in range(1, 9) for suffix in "AB"}
+        assert (tees <= set(parts)) is (coupler_parts in ("auto", "adjustable-tee"))
+        tapped = {"CIN1", "COUT1"}
+        assert (tapped <= set(parts)) is (end_coupling in ("tapped", "adjustable-tapped"))
+        trimmers = {element.name for element in elements if element.name.startswith("CTRIM_")}
+        adjustable_tees = {f"CTRIM_CK{index}" for index in range(1, 9)}
+        assert (adjustable_tees <= trimmers) is (coupler_parts == "adjustable-tee")
+        assert ({"CTRIM_CIN", "CTRIM_COUT"} <= trimmers) is (end_coupling == "adjustable-tapped")
         assert all(case.tuning is not None for case in analysis.cases)
         limit = WEB_TIMEOUT_S * speed
         assert elapsed < limit, (
@@ -1020,6 +1032,100 @@ class TestBuildAnalysis:
 
 class TestBuildAnalysisCancellation:
     """``should_cancel`` lets an interactive caller stop a long analysis between cases."""
+
+    def test_a_cancelled_build_draws_no_random_case_before_its_first_measurement(self, monkeypatch):
+        """The random cases are drawn as they are reached, so 10000 of them cost nothing when
+        the build is cancelled before it measures."""
+        import random
+
+        draws = []
+
+        class Counting(random.Random):
+            def uniform(self, low, high):
+                draws.append(1)
+                return super().uniform(low, high)
+
+        monkeypatch.setattr(tolerance_screening.random, "Random", Counting)
+        result = _lp_result()
+        with pytest.raises(BuildAnalysisCancelled):
+            analyze_build(
+                result,
+                "lowpass",
+                BuildConfig(sample_count=10_000, grid_points=51),
+                should_cancel=lambda: True,
+                parts=self.PARTS,
+            )
+
+        assert draws == []
+
+    @pytest.mark.parametrize("stage", ["coupling", "end"])
+    def test_a_cancel_inside_an_adjustable_knob_stops_before_any_later_stage(
+        self, monkeypatch, stage
+    ):
+        """The flag is set inside a tolerance case's first coupling (or end) knob solve: no
+        later knob is solved and no circuit is measured; a one-worker runner then completes a
+        short request."""
+        import asyncio
+
+        from filter_lib.design import DesignRequest, design
+        from filter_lib.shared import tank_tuning
+        from filter_lib.web.execution import CalculationRunner
+        from filter_lib.web.settings import WebSettings
+
+        state = {"set": False, "knobs_after": 0, "measured_after": 0, "solves": 0}
+        real_solve = tank_tuning.solve_knob
+        real_measure = tolerance_screening.measure_circuit
+
+        def solve(circuit, plan):
+            if state["set"]:
+                state["knobs_after"] += 1
+            if plan.role == stage:
+                state["solves"] += 1
+                # The nominal realization solves each knob once; the first tolerance case
+                # solves them again.
+                if state["solves"] > 2:
+                    state["set"] = True
+            return real_solve(circuit, plan)
+
+        def measure(*args, **kwargs):
+            if state["set"]:
+                state["measured_after"] += 1
+            return real_measure(*args, **kwargs)
+
+        monkeypatch.setattr(tank_tuning, "solve_knob", solve)
+        monkeypatch.setattr(tolerance_screening, "measure_circuit", measure)
+        request = DesignRequest(
+            "bandpass",
+            "chebyshev",
+            "top",
+            146e6,
+            50.0,
+            3,
+            ripple_db=0.5,
+            bandwidth_hz=4e6,
+            realization=BuildConfig(grid_points=51),
+            run_build_analysis=True,
+            coupler_parts="adjustable-tee",
+            end_coupling="adjustable-tapped",
+        )
+        runner = CalculationRunner(WebSettings(calculation_timeout_s=30, max_workers=1))
+
+        def work(_runner_cancel):
+            return design(request, should_cancel=lambda: state["set"])
+
+        async def scenario():
+            with pytest.raises(BuildAnalysisCancelled):
+                await runner.run(work)
+            return await runner.run(lambda _cancel: "done")
+
+        try:
+            assert asyncio.run(scenario()) == "done"
+        finally:
+            runner.shutdown()
+        assert state["set"]
+        # The solve that set the flag finishes; nothing after it starts.
+        assert state["knobs_after"] == 0
+        assert state["measured_after"] == 0
 
     CONFIG = BuildConfig(sample_count=20, grid_points=51)
     PARTS = _calculated_parts(_lp_result(), "lowpass")

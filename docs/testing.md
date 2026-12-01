@@ -177,6 +177,16 @@ measured field of `synthesis_validation`.
   ([test_coupler_chain.py](../tests/test_coupler_chain.py)); the web control against the CLI on
   every output and download, and a ladder request carrying it refused
   ([test_web_end_coupling_option.py](../tests/test_web_end_coupling_option.py))
+- adjustable coupling: the coupling and end targets (the lossy end counterexample), closed form
+  against numeric, either direction of travel with losses, clamps and the reach threshold just
+  inside and outside ([test_coupling_tuning.py](../tests/test_coupling_tuning.py)); sizing
+  over every corner, the aligned loadings and the fallbacks
+  ([test_adjustable_parts.py](../tests/test_adjustable_parts.py)); Z on hand-built measurements
+  ([test_build_limits.py](../tests/test_build_limits.py)); the coupling-limited and end-limited
+  cells against an independent definition and Z
+  ([adjustable_cell_definitions.py](../tests/adjustable_cell_definitions.py),
+  [test_adjustable_coupling_cells.py](../tests/test_adjustable_coupling_cells.py)); the tuning
+  order, nominal settings and SPICE deck ([test_tank_tuning.py](../tests/test_tank_tuning.py))
 
 ### Circuit and build analysis
 

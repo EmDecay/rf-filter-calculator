@@ -35,8 +35,15 @@ from ..shared.capacitor_choice import part_pf
 from ..shared.capacitor_grades import grade_floor_pf, is_made
 from ..shared.chip_selection import CATALOG_STATUS
 from ..shared.circuit_display_names import display_component_name, format_name_list
-from ..shared.coupler_tee import COUPLER_ERROR_LIMIT
-from ..shared.end_coupling import INPUT, OUTPUT, end_coupler_of, end_parts
+from ..shared.coupler_tee import COUPLER_ADJUSTABLE_TEE, COUPLER_ERROR_LIMIT
+from ..shared.end_coupling import (
+    END_ADJUSTABLE_TAPPED,
+    INPUT,
+    OUTPUT,
+    end_coupler_of,
+    end_parts,
+    tapped_shunt_name,
+)
 from ..shared.eseries import (
     BELOW_FLOOR_STATUS,
     BELOW_SMALLEST_SOURCED_STATUS,
@@ -158,24 +165,29 @@ def _floor_text(value_f: float, grade: str) -> str:
     return f"±{float(grade_floor_pf(part_pf(value_f), grade)):g} pF"
 
 
-def _tank_findings(tank: TankParts, name: str, found: _Grouped, conditions: dict) -> None:
-    """A tank built as its fixed part plus a trimmer: its fit and what the fit assumes.
-
-    ``conditions`` collects each assumed input tolerance the fits rest on (its text, then the
-    inputs), for one "Assumes" line about every such tank.
-    """
+def _trimmer_assumption(split, name: str, found: _Grouped) -> None:
+    """A trimmer's fit holds only up to the series inductance it assumes ("Assumes")."""
     from ..bandpass.trimmer_display import series_inductance_text
 
-    if not tank.need.demonstrated:
-        found.add(BECAUSE, "fit_not_demonstrated", name, CAPACITOR, text.fit_not_demonstrated_line)
     found.add(
         ASSUMES,
         "trimmer_series_inductance",
         name,
         CAPACITOR,
         text.trimmer_series_inductance_line,
-        series_inductance_text(tank.split),
+        series_inductance_text(split),
     )
+
+
+def _tank_findings(tank: TankParts, name: str, found: _Grouped, conditions: dict) -> None:
+    """A tank built as its fixed part plus a trimmer: its fit and what the fit assumes.
+
+    ``conditions`` collects each assumed input tolerance the fits rest on (its text, then the
+    inputs), for one "Assumes" line about every such tank.
+    """
+    if not tank.need.demonstrated:
+        found.add(BECAUSE, "fit_not_demonstrated", name, CAPACITOR, text.fit_not_demonstrated_line)
+    _trimmer_assumption(tank.split, name, found)
     if tank.need.conditional:
         conditions.setdefault("tanks", {})[name] = [part for part, _ in tank.need.assumptions]
         for part, assumption in tank.need.assumptions:
@@ -218,12 +230,50 @@ def _capacitor_findings(
             # A tapped end's pair: catalogued parts judged by the end limit; with no pair, a
             # cause (spec section 7: never a series part in its place).
             if tapped.no_pair:
-                found.add(BECAUSE, "no_tapped_pair", name, CAPACITOR, text.no_tapped_pair_line)
+                offer = text.ADJUSTABLE_END_OFFER if END_ADJUSTABLE_TAPPED in parts.offers else ""
+                found.add(
+                    BECAUSE, "no_tapped_pair", name, CAPACITOR, text.no_tapped_pair_line, offer
+                )
+            if tapped.substituted and tapped.tapped is not None:
+                # Asked as adjustable, built as a fixed pair (with no pair either, the end holds
+                # its calculated values and the cause above says so).
+                found.add(
+                    ASSUMES,
+                    "adjustable_end_fallback",
+                    name,
+                    CAPACITOR,
+                    text.adjustable_end_fallback_line,
+                )
+            if tapped.adjustable is not None and circuit_name == tapped_shunt_name(end_name):
+                # Its part to ground holds the trimmer: the fit rests on its series inductance.
+                _trimmer_assumption(tapped.adjustable.split, name, found)
             continue
-        if coupler is not None and coupler.tee is not None:
+        if coupler is not None and coupler.kind == COUPLER_ADJUSTABLE_TEE:
+            # An adjustable T: catalogued parts and a trimmer that sets the coupling.
+            _trimmer_assumption(coupler.adjustable.split, name, found)
+            continue
+        if coupler is not None and coupler.tee is not None and coupler.kind == "tee":
             # A capacitor T: catalogued parts; its worst case is judged by the coupler limit.
+            if coupler.asked == COUPLER_ADJUSTABLE_TEE:
+                found.add(
+                    ASSUMES,
+                    "adjustable_tee_fallback",
+                    name,
+                    CAPACITOR,
+                    text.adjustable_tee_fallback_line,
+                    True,
+                )
             continue
-        if coupler is not None and coupler.substituted:
+        if coupler is not None and coupler.asked == COUPLER_ADJUSTABLE_TEE:
+            found.add(
+                ASSUMES,
+                "adjustable_tee_fallback",
+                name,
+                CAPACITOR,
+                text.adjustable_tee_fallback_line,
+                False,
+            )
+        elif coupler is not None and coupler.substituted:
             tanks = (
                 None
                 if coupler.no_tee_possible
@@ -309,11 +359,16 @@ def _coupler_findings(parts: ResolvedParts) -> list[Finding]:
             continue
         worst = text.over_limit_pct(coupler.worst_case * 100, limit)
         groups.setdefault(worst, []).append(display_component_name(circuit_name))
+    offer = (
+        text.adjustable_tee_offer(len(parts.couplers))
+        if COUPLER_ADJUSTABLE_TEE in parts.offers
+        else ""
+    )
     return [
         Finding(
             MISSED_LIMIT,
             "coupler_error",
-            text.coupler_error_line(tuple(names), worst_case, limit),
+            text.coupler_error_line(tuple(names), worst_case, limit, offer),
             tuple(names),
             CAPACITOR,
         )
@@ -342,7 +397,11 @@ def _end_findings(result: dict, parts: ResolvedParts) -> list[Finding]:
             MISSED_LIMIT,
             "end_error",
             text.end_error_line(
-                tuple(name for names in ends for name in names), len(ends), worst_case, limit
+                tuple(name for names in ends for name in names),
+                len(ends),
+                worst_case,
+                limit,
+                text.ADJUSTABLE_END_OFFER if END_ADJUSTABLE_TAPPED in parts.offers else "",
             ),
             tuple(name for names in ends for name in names),
             CAPACITOR,

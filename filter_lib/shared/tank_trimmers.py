@@ -41,6 +41,7 @@ from bisect import bisect_left, bisect_right
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from fractions import Fraction
+from functools import lru_cache
 
 from .build_loss_models import LossModel, derive_series_resistance, loss_model
 from .build_types import DEFAULT_INDUCTOR_TOLERANCE_PCT, BuildConfig
@@ -504,12 +505,14 @@ def _fixed_options(
     stray_per_part_f: float,
     scale: float,
     candidates: list[tuple[Fraction, Fraction]],
+    pairs: bool = True,
 ) -> list[_FixedOption]:
     """The best single part and the best pair for ``target_f`` (capacitance equivalent).
 
     ``scale`` converts a part's value to its capacitance equivalent (its Q lowers it);
     each extra part beside the trimmer adds ``stray_per_part_f`` at the upper end. Only
     parts up to ``upper_f`` (the window's top) can fit, so no larger part is searched.
+    Without ``pairs`` only the single part is offered.
     """
     if target_f <= 0:
         return []
@@ -525,7 +528,7 @@ def _fixed_options(
     options: list[_FixedOption] = [
         ((_farads(value),), (_farads(tolerance),), (tolerance_fraction(tolerance, value),))
     ]
-    pair = best_pair(candidates, target, PAIR_RATIO_LIMIT, 2 * stray_one)
+    pair = best_pair(candidates, target, PAIR_RATIO_LIMIT, 2 * stray_one) if pairs else None
     if pair is not None:
         _pair_score, _ratio, _total, (low, low_tol), (high, high_tol) = pair
         options.append(
@@ -547,12 +550,17 @@ def _best_split_for(
     policy: MatchPolicy,
     candidates: list[tuple[Fraction, Fraction]],
     found: dict[tuple[float, float, float, float], list[_FixedOption]] | None = None,
+    *,
+    stray_per_part_f: float | None = None,
+    pairs: bool = True,
 ) -> TankSplit | None:
     """The best-centred fitting split with ``trimmer``, or ``None`` when none fits.
 
     ``found`` keeps the fixed-part options already searched for these ``candidates``, by
     window centre, window top, stray and scale: trimmers with the same range ask for the
-    same ones, and the exact search is the costly step.
+    same ones, and the exact search is the costly step. Each extra part beside the trimmer
+    adds the policy's stray, or ``stray_per_part_f`` when given; without ``pairs`` the fixed
+    part is a single part.
     """
     inductance, assumed = series_inductance(trimmer)
     trimmer_range = trimmer_range_f(trimmer, inductance, frequency_hz, q, reference_hz)
@@ -566,12 +574,12 @@ def _best_split_for(
     omega = TWO_PI * frequency_hz
     # A part's capacitance equivalent with its Q (exactly linear in its value).
     scale = _capacitor_admittance(1e-12, omega, q, reference_hz).imag / (omega * 1e-12)
-    stray = policy.stray_capacitance_f
+    stray = policy.stray_capacitance_f if stray_per_part_f is None else stray_per_part_f
     options: list[_FixedOption] = [((), (), ())]
     key = (middle, window_high, stray, scale)
     fixed = None if found is None else found.get(key)
     if fixed is None:
-        fixed = _fixed_options(middle, window_high, stray, scale, candidates)
+        fixed = _fixed_options(middle, window_high, stray, scale, candidates, pairs)
         if found is not None:
             found[key] = fixed
     options.extend(fixed)
@@ -599,6 +607,59 @@ def _best_split_for(
         )
     # The best-centred fit; on a tie, the one with fewer parts, then the first listed.
     return min(fits, key=lambda split: (split.centring_f, len(split.fixed_parts_f)), default=None)
+
+
+def knob_splits(
+    need_f: tuple[float, float],
+    frequency_hz: float,
+    candidates: list[tuple[Fraction, Fraction]],
+    policy: MatchPolicy,
+    found: dict | None = None,
+    should_cancel: CancellationCheck | None = None,
+) -> tuple[TankSplit, ...]:
+    """The fitting splits of a coupling or end knob, ranked as a tank's (``_split_rank``).
+
+    ``need_f`` is what the fixed part and the trimmer must reach together at
+    ``frequency_hz`` over every corner of the other parts (lossless: the design's couplers
+    and ends have no Q in sizing). The fixed part is one catalogued single part of
+    ``candidates`` (a T's shunt or a tapped end's part to ground) or none; no stray is added
+    per part (the T's junction stray is already in the need, and a tap has none). A trimmer
+    whose range is narrower than the need is skipped unseen.
+    """
+    width = need_f[1] - need_f[0]
+    splits = []
+    for trimmer, _inductance, _assumed, trimmer_range in _knob_trimmers(frequency_hz):
+        raise_if_cancelled(should_cancel)
+        if trimmer_range[1] - trimmer_range[0] < width:
+            continue
+        split = _best_split_for(
+            trimmer,
+            TankNeed(*need_f),
+            frequency_hz,
+            None,
+            frequency_hz,
+            policy,
+            candidates,
+            found,
+            stray_per_part_f=0.0,
+            pairs=False,
+        )
+        if split is not None:
+            splits.append(split)
+    return tuple(sorted(splits, key=_split_rank))
+
+
+@lru_cache(maxsize=64)
+def _knob_trimmers(frequency_hz: float) -> tuple[tuple[TrimmerPart, float, bool, tuple], ...]:
+    """Every packaged trimmer with a lossless range at ``frequency_hz``: (part, series
+    inductance, whether it is assumed, range)."""
+    found = []
+    for trimmer in trimmer_parts():
+        inductance, assumed = series_inductance(trimmer)
+        trimmer_range = trimmer_range_f(trimmer, inductance, frequency_hz, None, frequency_hz)
+        if trimmer_range is not None:
+            found.append((trimmer, inductance, assumed, trimmer_range))
+    return tuple(found)
 
 
 def tank_nodes(result: Mapping) -> tuple[int, ...]:
@@ -882,9 +943,15 @@ class TankFitModel:
         inductors: Mapping[str, InductorParts],
         policy: MatchPolicy,
         eseries: str,
+        variable_ends: tuple[str, ...] | None = None,
     ) -> None:
+        """``variable_ends`` names the end couplers the search chooses (their loading is added
+        by ``fits``, not held in the tank's base); by default the tapped ends. A series end
+        named here is left out of its tank's base too, as the adjustable end offer asks."""
         losses, frequency, omega = _sizing_conditions(result)
         z0 = float(result["z0"])
+        if variable_ends is None:
+            variable_ends = tapped_end_couplers(circuit)
         ports = tank_ports(circuit, z0, z0)
         nodes = tank_nodes(result)
         self.omega = omega
@@ -907,7 +974,7 @@ class TankFitModel:
                     if element.name.startswith("CK")
                 },
                 # So is a tapped end's pair; a series end stays in its tank's base.
-                {end: EndLoading((0.0, 0.0)) for end in tapped_end_couplers(circuit)},
+                {end: EndLoading((0.0, 0.0)) for end in variable_ends},
             )
             for node in nodes
         ]

@@ -187,10 +187,12 @@ def test_a_catalog_gap_keeps_a_feasible_higher_loading_tee():
 
 def test_coupler_parts_choices_and_the_auto_rule():
     assert require_coupler_parts("tee") == "tee"
+    assert require_coupler_parts("adjustable-tee") == "adjustable-tee"
     with pytest.raises(ValueError, match="Coupler parts must be"):
-        require_coupler_parts("adjustable-tee")
+        require_coupler_parts("pi")
     assert asks_for_tee("auto", 0.99e-12) and not asks_for_tee("auto", 1e-12)
     assert asks_for_tee("tee", 5e-12) and not asks_for_tee("direct", 0.1e-12)
+    assert asks_for_tee("adjustable-tee", 5e-12)
 
 
 def _oracle_choice(request: DesignRequest, mode: str):

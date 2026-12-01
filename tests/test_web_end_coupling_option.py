@@ -61,7 +61,9 @@ UHF = (
     ("bp", "ch", "top", "--fl", "432MHz", "--fh", "434MHz", "-n", "3", "-r", "0.1"),
     "series",
 )
-DESIGNS = {"hf-tapped": HF, "uhf-series": UHF}
+# The same 70 cm band-pass with adjustable tapped ends: each part to ground with a trimmer.
+UHF_ADJUSTABLE = (UHF[0], UHF[1], "adjustable-tapped")
+DESIGNS = {"hf-tapped": HF, "uhf-series": UHF, "uhf-adjustable": UHF_ADJUSTABLE}
 LADDERS = {
     "lowpass": {"filter_type": "butterworth", "topology": "pi", "frequency": "10MHz"},
     "highpass": {"filter_type": "butterworth", "topology": "t", "frequency": "10MHz"},
@@ -137,7 +139,9 @@ def test_the_choice_maps_onto_the_design_request(mode):
 
 
 def test_an_unknown_choice_is_refused_with_the_label():
-    with pytest.raises(ValueError, match="^End coupling must be one of: auto, series, tapped$"):
+    with pytest.raises(
+        ValueError, match="^End coupling must be one of: auto, series, tapped, adjustable-tapped$"
+    ):
         parse_design_form("bandpass", {**HF[0], "end_coupling": "shunt"})
 
 
@@ -179,12 +183,14 @@ def test_a_ladder_request_carrying_the_field_is_refused_even_at_auto(client, pat
 
 @pytest.mark.parametrize("design", list(DESIGNS))
 def test_the_choice_changes_the_design(monkeypatch, capsys, design):
-    """So the parity tests below notice a dropped choice."""
+    """So the parity tests below notice a dropped choice. Adjustable tapped ends keep auto's
+    tapped design (the values only are the same) and change its parts (the table)."""
     _fields, argv, mode = DESIGNS[design]
+    shown = () if mode == "adjustable-tapped" else ("-q",)
 
-    chosen = cli_stdout(monkeypatch, capsys, *argv, *_flag(mode), "-q")
+    chosen = cli_stdout(monkeypatch, capsys, *argv, *_flag(mode), *shown)
 
-    assert chosen != cli_stdout(monkeypatch, capsys, *argv, "-q")
+    assert chosen != cli_stdout(monkeypatch, capsys, *argv, *shown)
 
 
 @pytest.mark.parametrize("design", list(DESIGNS))
@@ -213,11 +219,12 @@ def test_every_download_kind_is_listed():
     assert set(EXPORT_FLAGS) == set(EXPORT_KINDS)
 
 
+@pytest.mark.parametrize("design", list(DESIGNS))
 @pytest.mark.parametrize("kind", list(EXPORT_FLAGS))
-def test_every_download_uses_the_choice(monkeypatch, capsys, client, kind):
+def test_every_download_uses_the_choice(monkeypatch, capsys, client, kind, design):
     """Including the calculated-values deck and the response data, which leave the part
     options out: the end coupling changes the calculated design itself."""
-    fields, argv, mode = HF
+    fields, argv, mode = DESIGNS[design]
     expected = cli_stdout(monkeypatch, capsys, *argv, *EXPORT_FLAGS[kind], *_flag(mode))
 
     response = client.post(f"/export/bandpass/{kind}", data={**fields, "end_coupling": mode})

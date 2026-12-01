@@ -2,7 +2,7 @@
 
 import math
 import random
-from collections.abc import Callable
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import replace
 
 from .build_loss_models import derive_series_resistance
@@ -65,45 +65,53 @@ def perturb_circuit(circuit: NamedCircuit, factors: tuple[tuple[str, float], ...
     return replace(circuit, elements=tuple(perturbed))
 
 
-def case_factors(
+def iter_case_factors(
     physical_elements: tuple[tuple[str, float], ...], config: BuildConfig
-) -> list[tuple[str, tuple[tuple[str, float], ...]]]:
-    """Return deterministic cases followed by stable seeded uniform samples.
+) -> Iterator[tuple[str, tuple[tuple[str, float], ...]]]:
+    """Deterministic cases, then stable seeded uniform samples, one case at a time.
 
-    ``physical_elements`` pairs each varied part with its own fractional tolerance.
+    ``physical_elements`` pairs each varied part with its own fractional tolerance. A sample
+    gives each part ``1 + u * tolerance`` with ``u`` uniform on [-1, 1] from that part's own
+    generator, seeded with the seed and the part's name: a part's draws never depend on the
+    other parts, so two builds of one design (a fixed and an adjustable T, say) give every part
+    they share the same draw in every case. The samples are drawn as they are asked for, so a
+    caller that stops early (a cancelled build) never draws the rest.
     """
     nominal = tuple((name, 1.0) for name, _tolerance in physical_elements)
-    cases: list[tuple[str, tuple[tuple[str, float], ...]]] = [("nominal", nominal)]
+    yield "nominal", nominal
     for direction, sign in (("low", -1.0), ("high", 1.0)):
-        cases.append(
-            (
-                f"coherent:{direction}",
-                tuple((name, 1.0 + sign * tolerance) for name, tolerance in physical_elements),
-            )
+        yield (
+            f"coherent:{direction}",
+            tuple((name, 1.0 + sign * tolerance) for name, tolerance in physical_elements),
         )
     for selected_name, tolerance in physical_elements:
         for direction, sign in (("low", -1.0), ("high", 1.0)):
-            cases.append(
-                (
-                    f"one:{selected_name}:{direction}",
-                    tuple(
-                        (name, 1.0 + sign * tolerance if name == selected_name else 1.0)
-                        for name, _tolerance in physical_elements
-                    ),
-                )
-            )
-    generator = random.Random(config.seed)
-    for sample_index in range(1, config.sample_count + 1):
-        cases.append(
-            (
-                f"sample:{sample_index:04d}",
+            yield (
+                f"one:{selected_name}:{direction}",
                 tuple(
-                    (name, generator.uniform(1.0 - tolerance, 1.0 + tolerance))
-                    for name, tolerance in physical_elements
+                    (name, 1.0 + sign * tolerance if name == selected_name else 1.0)
+                    for name, _tolerance in physical_elements
                 ),
             )
+    generators = [
+        (name, tolerance, random.Random(f"{config.seed}:{name}"))
+        for name, tolerance in physical_elements
+    ]
+    for sample_index in range(1, config.sample_count + 1):
+        yield (
+            f"sample:{sample_index:04d}",
+            tuple(
+                (name, 1.0 + generator.uniform(-1.0, 1.0) * tolerance)
+                for name, tolerance, generator in generators
+            ),
         )
-    return cases
+
+
+def case_factors(
+    physical_elements: tuple[tuple[str, float], ...], config: BuildConfig
+) -> list[tuple[str, tuple[tuple[str, float], ...]]]:
+    """Every case of ``iter_case_factors``, as a list."""
+    return list(iter_case_factors(physical_elements, config))
 
 
 def percentile(values: list[float], quantile: float) -> float:
@@ -181,6 +189,7 @@ def run_screening_cases(
     peak_range_hz: tuple[float, float] | None = None,
     tuning: TuningPlan | None = None,
     nominal_settings: tuple[TrimmerSetting, ...] = (),
+    hold: Collection[str] = (),
 ) -> tuple[ScreeningCase, ...]:
     """Perturb and measure every configured case in deterministic order.
 
@@ -192,8 +201,17 @@ def run_screening_cases(
     With ``tuning`` (a band-pass build with trimmers), every case is measured twice:
     with each trimmer at its nominal setting, and after retuning each trimmer for that
     case. The nominal case is already tuned (``nominal_settings``), so it is measured once.
+
+    ``hold`` names parts held at nominal in every case (an element's name, or its logical
+    name, which holds every part of it): the cases stay the same, each held part's factor is
+    one. The cell definitions of spec sections 6 and 8 hold the couplers or the ends.
     """
     cases: list[ScreeningCase] = []
+    held = {
+        element.name
+        for element in circuit.elements
+        if element.name in hold or (element.logical_name or element.name) in hold
+    }
 
     def measure(candidate: NamedCircuit) -> CircuitMeasurement:
         raise_if_cancelled(should_cancel)
@@ -201,7 +219,9 @@ def run_screening_cases(
             candidate, result, category, freqs, source, load, passband_top_hz, peak_range_hz
         )
 
-    for case_id, factors in case_factors(screened_elements(circuit), config):
+    for case_id, factors in iter_case_factors(screened_elements(circuit), config):
+        if held:
+            factors = tuple((name, 1.0 if name in held else value) for name, value in factors)
         perturbed = perturb_circuit(circuit, factors)
         measurement = measure(perturbed)
         case_tuning = None
@@ -210,7 +230,7 @@ def run_screening_cases(
                 case_tuning = CaseTuning(nominal_settings, measurement)
             else:
                 raise_if_cancelled(should_cancel)
-                tuned, settings = tune(perturbed, tuning)
+                tuned, settings = tune(perturbed, tuning, should_cancel)
                 case_tuning = CaseTuning(settings, measure(tuned))
         cases.append(ScreeningCase(case_id, factors, measurement, case_tuning))
     return tuple(cases)

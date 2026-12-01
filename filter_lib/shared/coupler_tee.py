@@ -54,15 +54,17 @@ LARGEST_SHUNT_PF = Fraction(10_000)
 # The coupler error limit X_CK (spec section 13): the worst case of a coupler, relative.
 COUPLER_ERROR_LIMIT = Fraction(1, 10)
 
-# ``--coupler-parts``: a T below ``AUTO_TEE_BELOW_F`` (``auto``), always the direct part, or
-# always a T.
+# ``--coupler-parts``: a T below ``AUTO_TEE_BELOW_F`` (``auto``), always the direct part,
+# always a T, or always an adjustable T (its shunt a fixed part plus a trimmer, or the trimmer
+# alone, that alignment sets; ``adjustable_parts``).
 COUPLER_AUTO = "auto"
 COUPLER_DIRECT = "direct"
 COUPLER_TEE = "tee"
-COUPLER_PARTS_CHOICES = (COUPLER_AUTO, COUPLER_DIRECT, COUPLER_TEE)
+COUPLER_ADJUSTABLE_TEE = "adjustable-tee"
+COUPLER_PARTS_CHOICES = (COUPLER_AUTO, COUPLER_DIRECT, COUPLER_TEE, COUPLER_ADJUSTABLE_TEE)
 DEFAULT_COUPLER_PARTS = COUPLER_AUTO
 AUTO_TEE_BELOW_F = 1e-12
-COUPLER_PARTS_MESSAGE = "Coupler parts must be auto, direct, or tee"
+COUPLER_PARTS_MESSAGE = "Coupler parts must be auto, direct, tee, or adjustable-tee"
 COUPLER_PARTS_FLAG = "--coupler-parts"
 
 _PF_PER_F = Fraction(10) ** 12
@@ -76,9 +78,11 @@ def require_coupler_parts(value: object) -> str:
 
 
 def asks_for_tee(mode: str, target_f: float) -> bool:
-    """Whether ``mode`` asks for a T for a coupler of ``target_f``: ``tee`` always, ``auto``
-    below 1 pF, ``direct`` never."""
-    return mode == COUPLER_TEE or (mode == COUPLER_AUTO and target_f < AUTO_TEE_BELOW_F)
+    """Whether ``mode`` asks for a T for a coupler of ``target_f``: ``tee`` and
+    ``adjustable-tee`` always, ``auto`` below 1 pF, ``direct`` never."""
+    return mode in (COUPLER_TEE, COUPLER_ADJUSTABLE_TEE) or (
+        mode == COUPLER_AUTO and target_f < AUTO_TEE_BELOW_F
+    )
 
 
 TWO_PI = 6.283185307179586
@@ -100,6 +104,23 @@ def tee_parts_text(arm_f: float, shunt_f: float) -> str:
     from .formatting import format_capacitance
 
     return f"capacitor T, {format_capacitance(arm_f)} arms, {format_capacitance(shunt_f)} to ground"
+
+
+def adjustable_tee_parts_text(arm_f: float, fixed_f: tuple[float, ...]) -> str:
+    """``adjustable capacitor T, 2.20 pF arms, 2.00 pF + trimmer to ground``: an adjustable T's
+    parts (the trimmer alone when it has no fixed part)."""
+    from .formatting import format_capacitance
+
+    shunt = f"{format_capacitance(fixed_f[0])} + trimmer" if fixed_f else "trimmer alone"
+    return f"adjustable capacitor T, {format_capacitance(arm_f)} arms, {shunt} to ground"
+
+
+def adjustable_end_parts_text(series_f: float, fixed_f: tuple[float, ...]) -> str:
+    """``adjustable tapped, 2.20 pF to the tank, 1.80 pF + trimmer to ground``."""
+    from .formatting import format_capacitance
+
+    shunt = f"{format_capacitance(fixed_f[0])} + trimmer" if fixed_f else "trimmer alone"
+    return f"adjustable tapped, {format_capacitance(series_f)} to the tank, {shunt} to ground"
 
 
 def tee_coupling_f(arm_f: float, shunt_f: float, stray_f: float = 0.0) -> float:

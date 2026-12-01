@@ -153,7 +153,9 @@ def _prepare_analysis(
     """Resolve the config, realize the nominal build, and measure the calculated circuit."""
     active_config = resolve_build_config(config)
     exact_circuit = build_named_circuit(result, category)
-    nominal = realize_nominal_build(result, category, active_config, parts=parts)
+    nominal = realize_nominal_build(
+        result, category, active_config, parts=parts, should_cancel=should_cancel
+    )
     freqs = build_frequency_grid(result, category, active_config.grid_points)
     source, load = evaluation_ports(result, category, active_config)
     qualified_range = parts.qualified_range_hz()
