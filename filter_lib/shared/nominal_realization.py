@@ -7,6 +7,7 @@ from .build_loss_models import LossModel, _design_frequency, loss_model
 from .build_response import evaluation_ports
 from .build_types import (
     BuildConfig,
+    CancellationCheck,
     ComponentSubstitution,
     NominalRealization,
     resolve_build_config,
@@ -15,17 +16,22 @@ from .circuit_builders import build_named_circuit
 from .circuit_display_names import display_component_name, format_name_list
 from .circuit_model import CircuitElement, NamedCircuit
 from .component_realization import (
+    ADJUSTABLE_TEE_METHOD,
     CAPACITOR_TEE_METHOD,
     _realize_capacitor,
     _realize_inductor,
+    realize_adjustable_end_part,
+    realize_adjustable_tee,
     realize_coupler_tee,
     realize_tank_split,
     realize_tapped_part,
 )
+from .coupler_tee import COUPLER_ADJUSTABLE_TEE
+from .coupling_tuning import ALIGNMENT_GUIDE, ROLE_TANK
 from .end_coupling import end_coupler_of
 from .formatting import format_frequency
 from .resolved_parts import PARTS_FROM_ANOTHER_DESIGN_MESSAGE, ResolvedParts
-from .tank_trimmers import tank_nodes, tank_ports
+from .tank_trimmers import tank_nodes, tank_ports, tuning_frequency
 from .tank_tuning import TuningPlan, tune
 
 NOMINAL_PARTS_LIMITATION = (
@@ -88,6 +94,26 @@ def trimmer_limitation(every_tank_tuned: bool) -> str:
         "assumed inductance, so it is not guaranteed. Tuning restores a tank's resonance, not "
         "the coupling between tanks or the external Q, so the tuned response is not the "
         "design's response."
+    )
+
+
+def alignment_limitation(every_knob_reached: bool) -> str:
+    """The limitation printed when a coupler is an adjustable T or an end an adjustable tapped
+    end (spec sections 6 and 8: the simulated alignment is ideal).
+
+    ``every_knob_reached``: every coupling and end trimmer reached its nominal setting.
+    """
+    reached = (
+        ""
+        if every_knob_reached
+        else " A trimmer that cannot reach its setting stays at the end of its range."
+    )
+    return (
+        "Each adjustable capacitor T's trimmer is set at the tank frequency so the T couples "
+        "its tanks as the calculated coupler does, and each adjustable tapped end's trimmer so "
+        "its port takes the calculated design's loading from the end tank; then the tanks are "
+        f"tuned.{reached} The simulated alignment is ideal: each trimmer is set exactly, once, "
+        f"in that order. A builder aligns them iteratively against a sweep (see {ALIGNMENT_GUIDE})."
     )
 
 
@@ -166,11 +192,13 @@ def realize_nominal_build(
     config: BuildConfig | None = None,
     *,
     parts: ResolvedParts,
+    should_cancel: CancellationCheck | None = None,
 ) -> NominalRealization:
     """Realize the chosen parts while preserving topology and traceability.
 
     Every capacitor and inductor is the part ``design()`` resolved in ``parts`` (which
-    must have standard capacitor values); nothing is selected here.
+    must have standard capacitor values); nothing is selected here. ``should_cancel`` is
+    polled before each trimmer's nominal setting is solved.
     """
     active_config = resolve_build_config(config)
     if parts.eseries is None:
@@ -195,6 +223,10 @@ def realize_nominal_build(
     substitutions: list[ComponentSubstitution] = []
     warnings: list[str] = []
     plans = []
+    coupling_plans = []
+    end_plans = []
+    frequency = tuning_frequency(result) if category == "bandpass" else 0.0
+    source, load = evaluation_ports(result, category, active_config)
     # Each capacitor T adds a junction node, numbered after the calculated circuit's nodes.
     n_nodes = exact.n_nodes
     for element in exact.elements:
@@ -202,7 +234,21 @@ def realize_nominal_build(
         coupler = parts.coupler(element.name) if element.kind == "C" else None
         end_name = end_coupler_of(element.name) if element.kind == "C" else None
         tapped = parts.tapped_end(end_name) if end_name is not None else None
-        if tapped is not None:
+        if tapped is not None and tapped.adjustable is not None:
+            if parts.target(element.name) != element.value:
+                raise ValueError(PARTS_FROM_ANOTHER_DESIGN_MESSAGE)
+            realized, substitution, plan = realize_adjustable_end_part(
+                element,
+                tapped,
+                losses.capacitor_q_for(element.name),
+                losses.reference_frequency_hz,
+                frequency,
+                source if tapped.name == "CIN" else load,
+            )
+            if plan is not None:
+                end_plans.append(plan)
+            part_warnings = []
+        elif tapped is not None:
             if parts.target(element.name) != element.value:
                 raise ValueError(PARTS_FROM_ANOTHER_DESIGN_MESSAGE)
             realized, substitution, part_warnings = realize_tapped_part(
@@ -211,6 +257,24 @@ def realize_nominal_build(
                 losses.capacitor_q_for(element.name),
                 losses.reference_frequency_hz,
             )
+        elif (
+            coupler is not None
+            and coupler.kind == COUPLER_ADJUSTABLE_TEE
+            and coupler.adjustable is not None
+        ):
+            if parts.target(element.name) != element.value:
+                raise ValueError(PARTS_FROM_ANOTHER_DESIGN_MESSAGE)
+            n_nodes += 1
+            realized, substitution, plan = realize_adjustable_tee(
+                element,
+                coupler,
+                n_nodes,
+                losses.capacitor_q_for(element.name),
+                losses.reference_frequency_hz,
+                frequency,
+            )
+            coupling_plans.append(plan)
+            part_warnings = []
         elif coupler is not None and coupler.tee is not None and coupler.kind == "tee":
             if parts.target(element.name) != element.value:
                 raise ValueError(PARTS_FROM_ANOTHER_DESIGN_MESSAGE)
@@ -273,7 +337,9 @@ def realize_nominal_build(
     limitations.append(NOMINAL_PARTS_LIMITATION)
     strays = [item.stray_capacitance_f for item in substitutions if item.stray_capacitance_f]
     if strays:
-        tees = any(item.method == CAPACITOR_TEE_METHOD for item in substitutions)
+        tees = any(
+            item.method in (CAPACITOR_TEE_METHOD, ADJUSTABLE_TEE_METHOD) for item in substitutions
+        )
         limitations.append(
             stray_limitation(parts.match_policy.stray_capacitance_f, bool(plans), tees)
         )
@@ -291,20 +357,33 @@ def realize_nominal_build(
     )
     tuning = None
     settings: tuple = ()
-    if plans:
-        source, load = evaluation_ports(result, category, active_config)
+    if plans or coupling_plans or end_plans:
         tuning = TuningPlan(
             trimmers=tuple(plans),
             tank_nodes=tank_nodes(result),
             ports=tank_ports(circuit, source, load),
+            couplers=tuple(coupling_plans),
+            ends=tuple(end_plans),
         )
-        circuit, settings = tune(circuit, tuning)
-        limitations.append(trimmer_limitation(all(setting.in_range for setting in settings)))
-        by_tank = {setting.tank: setting for setting in settings}
+        circuit, settings = tune(circuit, tuning, should_cancel)
+        knobs = [setting for setting in settings if setting.role != ROLE_TANK]
+        tanks = [setting for setting in settings if setting.role == ROLE_TANK]
+        if knobs:
+            limitations.append(alignment_limitation(all(setting.in_range for setting in knobs)))
+        if tanks:
+            limitations.append(trimmer_limitation(all(setting.in_range for setting in tanks)))
+        # A trimmer's setting is keyed by its tank, coupler or end (``CIN2``'s is ``CIN``'s).
+        by_name = {setting.tank: setting for setting in settings}
         substitutions = [
             item
             if item.trimmer is None
-            else replace(item, trimmer=replace(item.trimmer, setting=by_tank[item.logical_name]))
+            else replace(
+                item,
+                trimmer=replace(
+                    item.trimmer,
+                    setting=by_name[end_coupler_of(item.logical_name) or item.logical_name],
+                ),
+            )
             for item in substitutions
         ]
     return NominalRealization(

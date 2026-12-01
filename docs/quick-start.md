@@ -105,6 +105,26 @@ external Q to within 27.0%, which the verdict reports against the 20% end limit.
 the calculated design, so every output shows it, values only and the calculated-values SPICE
 deck included; see [End coupling](user-guide.md#end-coupling).
 
+### Adjustable Couplers and Ends
+
+```bash
+# 2 m: each coupler between resonators is a capacitor T with a trimmer to ground
+uv run filter-calc bp ch top --band 2m -n 3 -r 0.1 --coupler-parts adjustable-tee
+
+# 70 cm: tapped ends, each part to ground with a trimmer
+uv run filter-calc bp ch top --band 70cm -n 3 -r 0.1 --end-coupling adjustable-tapped
+```
+
+A fixed coupler or end spreads with its parts' tolerances: the default 2 m band-pass reports its
+capacitor-T couplers at up to 13.3% against the 10% coupler limit, and its verdict offers the
+adjustable T. With `--coupler-parts adjustable-tee` (**Coupler parts**: Adjustable capacitor T)
+each coupler is two 2.00 pF arms and a trimmer to ground that alignment sets, at the cost of one
+more trimmer per coupler. `--end-coupling adjustable-tapped` (**End coupling**: Adjustable
+tapped capacitors) uses the tapped design and puts a trimmer in each end's part to ground, two
+more trimmers. The table's **Adjustable Coupling** section lists each trimmer; see
+[Adjustable coupling](user-guide.md#adjustable-coupling) and
+[aligning adjustable couplers and ends](tips-and-best-practices.md#aligning-adjustable-couplers-and-ends).
+
 ### Simulate the Built Filter
 
 ```bash

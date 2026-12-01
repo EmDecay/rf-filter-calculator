@@ -181,7 +181,7 @@ def test_explain_names_the_end_coupling_among_the_other_design_inputs(capsys) ->
 def test_only_the_bandpass_help_describes_the_end_coupling(capsys) -> None:
     help_text = " ".join(_help("bp", capsys=capsys).split())
 
-    assert "--end-coupling {auto,series,tapped}" in help_text
+    assert "--end-coupling {auto,series,tapped,adjustable-tapped}" in help_text
     assert " ".join(END_COUPLING_CLI_HELP.split()) in help_text
     for command in ("lp", "hp"):
         assert "--end-coupling" not in _help(command, capsys=capsys)

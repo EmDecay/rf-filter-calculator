@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from ..shared.circuit_display_names import display_component_name, format_name_list
+from ..shared.coupling_tuning import ALIGNMENT_GUIDE
 from ..shared.display_helpers import SECTION_RULE, fine_step_note, wrap_keeping_units
 from ..shared.formatting import (
     format_capacitance,
@@ -22,6 +23,7 @@ from ..shared.tank_trimmers import ASSUMED_TRIMMER_SERIES_INDUCTANCE_H, TankPart
 from ..shared.trimmer_data import TrimmerPart
 
 TANK_TRIMMERS_HEADING = "Tank Trimmers"
+ADJUSTABLE_COUPLING_HEADING = "Adjustable Coupling"
 COUPLING_ADVICE_HEADING = "Coupling Advice"
 _WRAP_WIDTH = 88
 _INDENT = "  "
@@ -240,6 +242,131 @@ def tank_trimmer_lines(parts: ResolvedParts) -> list[str]:
         lines.append("")
         lines.extend(tank_lines(tank))
     return lines
+
+
+def adjustable_coupling_intro(tuning_frequency_hz: float) -> str:
+    """What the Adjustable Coupling section's fits mean, for one design."""
+    return (
+        "Each adjustable capacitor T's part to ground, and each adjustable tapped end's, is a "
+        "fixed part plus a trimmer (or the trimmer alone). Alignment sets the trimmer so the T "
+        "couples its tanks as the calculated coupler does, or so the port takes the calculated "
+        f"design's loading from the end tank, at the tank frequency "
+        f"({format_tank_frequency(tuning_frequency_hz)}); then the tanks are tuned. A trimmer "
+        "fits when its guaranteed range there holds what it must supply with every other part "
+        "of its T or tapped end at either end of its tolerance. Every fit assumes the trimmer's "
+        f"series inductance, so it is not guaranteed. See {ALIGNMENT_GUIDE}."
+    )
+
+
+def _adjustable_lines(
+    name: str, split: TankSplit, need: tuple[float, float], over: str, frequency_hz: float
+) -> list[str]:
+    frequency = format_tank_frequency(frequency_hz)
+    lines = _wrap(f"{name}: {_fixed_text(split)} trimmer {_trimmer_title(split.trimmer)}", "")
+    lines += _wrap(
+        f"Together they must reach {_range(*need)} at {frequency} over {over}; the trimmer must "
+        f"supply {_range(*split.required_f)}, and its range there is "
+        f"{_range(*split.trimmer_range_f)}, assuming {series_inductance_text(split)}.",
+        _INDENT,
+    )
+    lines += _wrap(_trimmer_details(split.trimmer), _INDENT)
+    lines += _wrap(_source_text(split.trimmer), _INDENT)
+    return lines
+
+
+def adjustable_coupling_lines(parts: ResolvedParts) -> list[str]:
+    """The table's Adjustable Coupling section; empty without an adjustable T or end."""
+    entries = []
+    for name, coupler in parts.couplers.items():
+        tee = parts.adjustable_tee(name)
+        if tee is not None:
+            arm = format_capacitance(tee.arm_f)
+            over = (
+                f"both arms ({arm} ±{_pf(tee.arm_tolerance_f)} pF each) and the junction "
+                f"stray (0 to {_pf(coupler.junction_stray_f)} pF)"
+            )
+            label = f"{display_component_name(name)} ({arm} arms)"
+            entries.append(
+                (
+                    tee.frequency_hz,
+                    _adjustable_lines(label, tee.split, tee.need_f, over, tee.frequency_hz),
+                )
+            )
+    for name in ("CIN", "COUT"):
+        end = parts.adjustable_end(name)
+        if end is None:
+            continue
+        table = "Ce_in" if name == "CIN" else "Ce_out"
+        series = format_capacitance(end.series_f)
+        over = f"both ends of {table}1 ({series} ±{_pf(end.series_tolerance_f)} pF)"
+        label = f"{table}2 (beside {table}1, {series})"
+        entries.append(
+            (
+                end.frequency_hz,
+                _adjustable_lines(label, end.split, end.need_f, over, end.frequency_hz),
+            )
+        )
+    if not entries:
+        return []
+    lines = [f"\n{ADJUSTABLE_COUPLING_HEADING}", SECTION_RULE]
+    lines += _wrap(adjustable_coupling_intro(entries[0][0]), "")
+    for _frequency, entry in entries:
+        lines.append("")
+        lines.extend(entry)
+    return lines
+
+
+def adjustable_payload(
+    split: TankSplit, need: tuple[float, float], frequency_hz: float
+) -> dict[str, Any]:
+    """The JSON record of an adjustable T's or tapped end's part to ground."""
+    return {
+        "fixed_part_f": split.fixed_parts_f[0] if split.fixed_parts_f else None,
+        "fixed_tolerance_f": split.fixed_tolerances_f[0] if split.fixed_tolerances_f else None,
+        "need_f": list(need),
+        "trimmer": _trimmer_payload(split.trimmer),
+        "series_inductance_h": split.series_inductance_h,
+        "series_inductance_basis": _inductance_basis(split),
+        "trimmer_range_f": list(split.trimmer_range_f),
+        "required_trimmer_f": list(split.required_f),
+        "tuning_frequency_hz": frequency_hz,
+        # Every fit rests on the stated series inductance; none is guaranteed.
+        "fit": "conditional_on_series_inductance",
+    }
+
+
+def adjustable_split(parts: ResolvedParts, circuit_name: str) -> TankSplit | None:
+    """The trimmer split of an adjustable T (``CK1``) or of an adjustable end's part to ground
+    (``CIN2``); ``None`` for any other row."""
+    from ..shared.end_coupling import end_coupler_of, tapped_shunt_name
+
+    tee = parts.adjustable_tee(circuit_name)
+    if tee is not None:
+        return tee.split
+    coupler = end_coupler_of(circuit_name)
+    end = parts.adjustable_end(coupler) if coupler is not None else None
+    if end is not None and circuit_name == tapped_shunt_name(coupler):
+        return end.split
+    return None
+
+
+def adjustable_csv_columns(split: TankSplit) -> list[str]:
+    """An adjustable T's or tapped end's trimmer columns (its tank-need columns blank)."""
+    return [
+        _parallel_text(split.fixed_parts_f) or "none",
+        split.trimmer.part_name,
+        _pf(split.required_f[0]),
+        _pf(split.required_f[1]),
+        _pf(split.trimmer_range_f[0]),
+        _pf(split.trimmer_range_f[1]),
+        format_fixed(split.series_inductance_h * 1e9, 3),
+        _inductance_basis(split),
+        "conditional_on_series_inductance",
+        "",
+        "",
+        "",
+        "",
+    ]
 
 
 def _trimmer_payload(trimmer: TrimmerPart) -> dict[str, Any]:

@@ -148,6 +148,49 @@ stability or select parts. For a real loss model:
 3. Adjust inductors (if adjustable) to center frequency
 4. Fine-tune coupling capacitors for bandwidth
 
+### Aligning adjustable couplers and ends
+
+With `--coupler-parts adjustable-tee` (**Adjustable capacitor T**) each coupler between
+resonators has a trimmer to ground (`Cs12 trimmer`, …), and with `--end-coupling
+adjustable-tapped` (**Adjustable tapped capacitors**) each end's part to ground has one
+(`Ce_in trimmer`, `Ce_out trimmer`), beside the tanks' own trimmers. The table's
+**Adjustable Coupling** and **Tank Trimmers** sections name each trimmer and its range. The
+procedure below is the one recorded, with quotations, on the evidence page
+([DISHAL-1951 and HAGENSEN-MWJ](component-data-sources-band-edges.md#design-citations)); read
+it there before you start.
+
+1. **Resonators, in turn** [DISHAL-1951]. Couple a detector very loosely to the first
+   resonator. Proceeding in order, tune each odd-numbered resonator for maximum detector
+   output and each even-numbered one for minimum, always with the resonator after the one
+   being tuned completely detuned.
+2. **Each coupling** [DISHAL-1951]. Treat resonators r and r + 1 as a double-tuned circuit,
+   every other resonator completely detuned, and set the bandwidth between the two response
+   peaks to the required value with that coupler's trimmer.
+3. **Each end's loading** [DISHAL-1951]. Treat the end resonator as a single-tuned circuit,
+   every other resonator completely detuned, and set its 3 dB bandwidth to the required value
+   with the end's trimmer. By Hagensen's Qext = f0/Δf3dB, which assumes the unloaded Q is much
+   larger than the loaded Q, that value is f0 divided by the **External Q** the table prints.
+
+**On a sweep** [HAGENSEN-MWJ], with a loosely coupled "sniffer" port: an end's external Q is
+f0 over the 3 dB bandwidth of its resonance curve, and the sniffer's influence can be neglected
+"if the resonance peak stays below about 25 to 30 dB"; a coupling is "the distance between the
+two resonance peaks", measured with the ports loose enough that the two peaks (or the valley
+between them) stay below about −30 dB. Hagensen treats cavity filters, so these measurements
+carry over to LC resonators only when their unloaded Q is high enough for that assumption.
+
+**What the sources do not cover.** Dishal uses a detector at one frequency, not a swept
+response. The evidence page records no published source for repeating the passes, so how many
+times to go round, and in what order, is your judgement against the measured response. The
+calculator prints no target peak spacing for a pair; its chosen-parts SPICE deck holds every
+trimmer at its simulated setting.
+
+**What the calculator simulates.** Its alignment is one ideal pass, in a fixed order: every
+coupling trimmer, then every end trimmer, then every tank trimmer, each set exactly at the tank
+frequency (a coupling so the T couples its tanks as the calculated coupler does, an end so the
+port takes the calculated design's loading from the end tank); a bench alignment is not. See
+[Adjustable coupling](user-guide.md#adjustable-coupling) and the
+[caveats](caveats-and-known-issues.md#build-simulation).
+
 ---
 
 ## Output Format Selection

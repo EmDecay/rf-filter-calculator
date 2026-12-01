@@ -323,6 +323,20 @@ the tolerance cases, so making a SPICE deck never runs them:
   `tapped_end_part`); with no catalogued pair, both hold the calculated values `fixed` with the
   reason (method `tapped_end_calculated`), never a series part. Tank sizing takes the pair and
   the port as one branch (`size_tanks(…, ends=)`);
+- an adjustable T or tapped end (`CouplerRealization.adjustable`, `EndRealization.adjustable`)
+  adds a `fixed` trimmer `CTRIM_CK<i>` or `CTRIM_CIN`/`CTRIM_COUT` (with its series inductance,
+  `LTRIM_…` in SPICE) beside its fixed part to ground, if any (methods
+  `adjustable_capacitor_tee`, `adjustable_tapped_end_part`). `tank_tuning.tune` sets the
+  coupling knobs, then the end knobs, each alone (`coupling_tuning.solve_knob`: a T's transfer
+  susceptance, an end's port-delivered loading), then the tanks, in the nominal case, each
+  tolerance case and the chosen-parts deck alike; a knob is reached within
+  `coupling_tuning.REACHED_RELATIVE` or its target's own absolute allowance (in siemens,
+  `TRANSFER_SUSCEPTANCE_ALLOWANCE_S`, `PORT_CONDUCTANCE_ALLOWANCE_S`) and is otherwise clamped
+  and counted out of range;
+- each part's seeded draws come from its own generator keyed by the seed and its name, drawn
+  as each case is asked for (`tolerance_screening.iter_case_factors`), so adding, removing or
+  holding a part (`hold=`) never changes another part's draws, and a cancelled build never
+  draws the rest;
 - Q is converted to constant series resistance at a stated reference frequency;
 - a custom loss reference without an effective Q is rejected;
 - fixed tolerance cases and seeded extra random cases are not measurements, probabilities,
@@ -405,7 +419,16 @@ range), `bandpass/display.py` (`RESPONSE_CHECK_PASSED_TEXT`, `response_check_lin
 `BUILD_INDUCTORS_CHOICES`, and their own `BUILD_INDUCTORS_HELP`),
 `design/coupler_option_inputs.py` (`COUPLER_PARTS_LABEL`, `COUPLER_PARTS_OPTION_CHOICES`,
 `COUPLER_PARTS_HELP` for the wizard and web, `COUPLER_PARTS_CLI_HELP`,
-`COUPLER_PARTS_BANDPASS_ONLY_MESSAGE`), `shared/coupler_tee.py` (`COUPLER_PARTS_MESSAGE`),
+`COUPLER_PARTS_BANDPASS_ONLY_MESSAGE`), `shared/coupling_tuning.py` (`ALIGNMENT_GUIDE`, the
+pointer every help text for an adjustable choice, the Adjustable Coupling section and the
+build's alignment limitation give), `shared/coupler_tee.py` (`COUPLER_PARTS_MESSAGE`,
+`adjustable_tee_parts_text`, the adjustable T text the table, CSV and coupling advice share,
+and `adjustable_end_parts_text`),
+`bandpass/coupler_display.py` (`ADJUSTABLE_SECTION_NOTE`, `adjustable_fallback_text`),
+`bandpass/trimmer_display.py` (`ADJUSTABLE_COUPLING_HEADING`, `adjustable_coupling_intro`),
+`design/buildability_text.py` (`adjustable_tee_offer`, `ADJUSTABLE_END_OFFER`,
+`adjustable_tee_fallback_line`, `adjustable_end_fallback_line`),
+`shared/nominal_realization.py` (`alignment_limitation`),
 `bandpass/coupler_display.py` (`TEE_SECTION_NOTE`, `tee_values_text`, `tee_coupling_text`,
 `fallback_text`, `no_fit_text`, `tank_plain_note`), `shared/coupler_tee.py` (`tee_parts_text`,
 the one T text the table, CSV, build and advice share), `shared/nominal_realization.py`

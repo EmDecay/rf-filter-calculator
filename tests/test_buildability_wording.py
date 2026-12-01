@@ -16,6 +16,7 @@ import pytest
 
 from filter_lib.design import buildability_text as text
 from filter_lib.design.coupler_option_inputs import COUPLER_PARTS_LABEL
+from filter_lib.design.end_coupling_option_inputs import END_COUPLING_LABEL
 from filter_lib.design.inductor_option_inputs import BUILD_INDUCTORS_LABEL, INDUCTOR_DETAIL_LABEL
 from filter_lib.design.render_options import (
     BUILD_OPTION_LABEL,
@@ -50,13 +51,26 @@ BUILDERS = {
         (("L1", "L2"), "air-coil", True),
         (("L1",), "chip", False),
     ],
-    "coupler_error_line": [(ONE, "16.3%", 10.0), (MANY, "14.5%", 10.0), (ONE, "10.04%", 10.0)],
+    "coupler_error_line": [
+        (ONE, "16.3%", 10.0),
+        (MANY, "14.5%", 10.0),
+        (ONE, "10.04%", 10.0),
+        (MANY, "14.5%", 10.0, text.adjustable_tee_offer(2)),
+        (ONE, "14.5%", 10.0, text.adjustable_tee_offer(1)),
+    ],
     "end_error_line": [
         (("Ce_in",), 1, "34.0%", 20.0),
         (("Ce_in1", "Ce_in2"), 1, "27.0%", 20.0),
         (("Ce_in", "Ce_out"), 2, "20.4%", 20.0),
+        (("Ce_in", "Ce_out"), 2, "46.0%", 20.0, text.ADJUSTABLE_END_OFFER),
     ],
-    "no_tapped_pair_line": [(("Ce_in1", "Ce_in2"),), (("Ce_in1", "Ce_in2", "Ce_out1", "Ce_out2"),)],
+    "no_tapped_pair_line": [
+        (("Ce_in1", "Ce_in2"),),
+        (("Ce_in1", "Ce_in2", "Ce_out1", "Ce_out2"),),
+        (("Ce_in1", "Ce_in2"), text.ADJUSTABLE_END_OFFER),
+    ],
+    "adjustable_tee_fallback_line": [(ONE, True), (MANY, False)],
+    "adjustable_end_fallback_line": [(("Ce_in1", "Ce_in2"),), (("Ce_in1", "Ce_out2"),)],
     "coupler_fallback_line": [(ONE, "Cp2", False), (MANY, "Cp1, Cp2", True), (ONE, None, True)],
     "missed_check_line": [("passband shape not confirmed: shape error 0.51 dB (limit 0.30 dB)",)],
     "mask_missed_line": [(MASK, 0.1)],
@@ -108,6 +122,7 @@ CONTROLS = (
     INDUCTOR_DETAIL_LABEL,
     BUILD_INDUCTORS_LABEL,
     COUPLER_PARTS_LABEL,
+    END_COUPLING_LABEL,
     text.RESONATOR_IMPEDANCE_LABEL,
 )
 BANNED = ("realized", "nominal build", "screened", "expert override", "tolerance corners")

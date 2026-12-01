@@ -69,14 +69,30 @@ def _measurement_payload(
 
 
 def trimmer_setting_payload(setting: TrimmerSetting) -> dict[str, Any]:
-    """One tank's trimmer setting (capacitances at the tank frequency, in farads)."""
-    return {
+    """One trimmer's setting (capacitances at the tank frequency, in farads).
+
+    A coupling or end knob also gives its role, its target and what it set (siemens), its
+    normalized residual and the conductance left over (a coupling's transfer conductance, an
+    end's dissipated loading); a tank's record keeps its five keys.
+    """
+    payload: dict[str, Any] = {
         "tank": setting.tank,
         "required_capacitance_f": setting.required_f,
         "setting_f": setting.setting_f,
         "effective_capacitance_f": setting.effective_f,
         "in_range": setting.in_range,
     }
+    if setting.role != "tank":
+        payload.update(
+            {
+                "role": setting.role,
+                "target_s": setting.target_s,
+                "achieved_s": setting.achieved_s,
+                "residual": setting.residual,
+                "leftover_conductance_s": setting.leftover_conductance_s,
+            }
+        )
+    return payload
 
 
 def _trimmer_payload(trimmer: TrimmerUse | None) -> dict[str, Any] | None:

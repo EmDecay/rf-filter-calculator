@@ -789,6 +789,106 @@ only labels changed.
   `tests/test_web_end_coupling_option.py` checks the web control against the CLI. The HF
   baseline is unchanged: no recorded HF design taps.
 
+### Adjustable coupling
+
+- **Added `--coupler-parts adjustable-tee`** (wizard and web **Coupler parts**: Adjustable
+  capacitor T; web `coupler_parts=adjustable-tee`). Every coupler between resonators is a
+  capacitor T with equal catalogued arms and a part to ground that is a catalogued fixed part
+  plus a trimmer, or the trimmer alone (`CK<i>A`, `CK<i>B`, `CK<i>G` if any, `CTRIM_CK<i>`,
+  "Cs12 trimmer"). Alignment sets the trimmer so the T's transfer susceptance, with its
+  junction eliminated, equals the calculated coupler's at the tank frequency; with losses only
+  the susceptance is set and the transfer conductance left over is reported. It follows the
+  capacitor choices' applicability rule, like `tee`, and adds n − 1 trimmers.
+- **Added `--end-coupling adjustable-tapped`** (wizard and web **End coupling**: Adjustable
+  tapped capacitors; web `end_coupling=adjustable-tapped`). It forces the tapped design (the
+  same calculated values as `tapped`; JSON `end_coupling.requested` is `adjustable-tapped`) and
+  builds each end's part to ground as a catalogued fixed part plus a trimmer, or the trimmer
+  alone (`CIN2` if any, `CTRIM_CIN`, "Ce_in trimmer"); the part to the tank is one catalogued
+  part. Alignment sets the loading the port takes from the end tank,
+  `|Ya/(Ya + Yb + 1/R)|²/R`, not the end's total conductance, which with part losses also
+  counts the power the end's parts dissipate (at 435 MHz with C1 4.18 pF, capacitor Q 100 and
+  C2 35.107 pF the total is 0.32051 mS, the port's 0.21803 mS: aligning the total would leave
+  the external Q 47% high). It adds two trimmers.
+- **Sizing.** A trimmer fits when its guaranteed range at the tank frequency, under its series
+  inductance (so every fit is conditional), holds the knob's whole travel over every corner of
+  the other parts: the arms, the fixed part and the junction stray for a T; the part to the
+  tank and the fixed part for an end. Its worst case is then 0%. The adjustable options join
+  the joint coupler search first, with fixed Ts and the direct part (or fixed tapped pairs) as
+  substitutes; the tanks are sized with each aligned T's and end's loading over its corners. A
+  substitute adds an `Assumes:` line (`adjustable_tee_fallback`, `adjustable_end_fallback`); a
+  coupler's also adds a row note. JSON `end_parts.adjustable_asked_but_not_used` marks any end
+  asked as adjustable and not built so. An adjustable end with no catalogued pair either holds
+  its calculated values and gets only the `no_tapped_pair` cause.
+- **Build simulation.** Each case sets every coupling trimmer, then every end trimmer, then
+  tunes the tanks, in one ideal pass (`tank_tuning.TuningPlan` gains `couplers` and `ends`
+  stages; the nominal case, every tolerance case and the chosen-parts SPICE deck use the same
+  settings). A coupling or end trimmer counts as reached when `|value − target|/target` is at
+  most 1e-9 or `|value − target|` is within its target's absolute allowance (1e-18 S for a
+  transfer susceptance and for a port's loading); otherwise it is clamped at a stop and the
+  case counts as one with a trimmer that could not reach its setting. Each coupling or end entry of `tuning.settings` and
+  `trimmer.nominal_setting` adds `role`, `target_s`, `achieved_s`, `residual` and
+  `leftover_conductance_s`; tank entries are unchanged. A new model-limit line says the
+  simulated alignment is ideal. Build methods `adjustable_capacitor_tee` and
+  `adjustable_tapped_end_part`; the SPICE deck writes `LTRIM_CK<i>`, `LTRIM_CIN`, `LTRIM_COUT`
+  in series with the trimmers and maps `CK1A,CK1B,CTRIM_CK1=Cs12`, `CIN2+CTRIM_CIN=Ce_in2`.
+- **Outputs.** The standard-values rows give the adjustable T (`Use: adjustable capacitor T,
+  1.60 pF arms, trimmer alone to ground (trimmer KP4HV); alignment sets the coupling (see
+  Adjustable Coupling)`) and the adjustable end's parts under a new note, and a new table
+  section, **Adjustable Coupling**, follows Tank Trimmers. JSON adds `coupler_parts.adjustable`
+  (`arm`, `shunt`, `tank_loading_farads`) and `end_parts.adjustable` (`to_tank`, `to_ground`,
+  `port_loading_target_s`, `tank_loading_farads`) only for adjustable parts; other records do
+  not change. CSV gives `RecommendedStdKind` `adjustable-tee` or `adjustable-tapped` (reason
+  `adjustable_capacitor_tee` or `adjustable_tapped_end`) and fills the trimmer columns
+  (`TankFixedParts` … `TrimmerFit`) on those rows.
+- **Verdict offers.** When a coupler between resonators misses the 10% limit and part
+  resolution finds an adjustable T for every coupler with every tank keeping a fit, the
+  coupler line ends "An adjustable capacitor T would let alignment set the coupling, with 2
+  more trimmers, when "Coupler parts" is Adjustable capacitor T (--coupler-parts
+  adjustable-tee)."; when an end misses the 20% limit or a tapped end has no catalogued pair
+  and an adjustable end fits both ends, the end line ends "An adjustable tapped end would let
+  alignment set the input and output loading, with two more trimmers, when "End coupling" is
+  Adjustable tapped capacitors (--end-coupling adjustable-tapped)." A series-end design's
+  offer uses the divider rule at its tank frequency and external Q; the option then
+  calibrates the tapped design itself. The offers are searched once per design, never inside
+  a coupling advice trial. Default outputs whose verdict misses either limit now end that line
+  with the offer (R1, the 2 m preset, 430–440 MHz).
+- **Extra random tolerance cases (behaviour change).** Each part now draws from its own
+  generator seeded with the seed and the part's name, so a given `--seed` gives different
+  extra random cases than before, and two builds of one design (fixed and adjustable) give
+  every part they share the same draw. `run_screening_cases` gains `hold=` (parts held at
+  nominal). The HF baseline records no random cases and is unchanged.
+- **Measured outcomes** (owner decisions PD26 and PD27). Of the 26 coupling-limited cells of
+  the buildable acceptance matrix (each judged from its fixed-T build), 21 meet the build limit
+  Z (10% of the reference bandwidth) in every case with `adjustable-tee`; R1 (144 MHz, 5 MHz)
+  meets it in all 27 cases. The 70 cm preset and 430–440 MHz miss Z even at nominal values
+  (bandwidth 12.3% and 11.6% narrow): each trimmer's assumed 10 nH series inductance raises the
+  tank capacitance with frequency, so a single-frequency alignment narrows a UHF passband.
+  432–434 MHz misses only in the all-low case and the 10 m preset (with and without its build)
+  only in the all-high case. The nine-resonator 2 m preset meets Z in all 99 cases with
+  `adjustable-tapped` alone; it, R3 and 60 MHz 1% are limited both ways and meet Z in every case
+  with both options (R3 and 60 MHz 1% miss one case with the end option alone, because their
+  fixed Ts still spread the coupling).
+- **Python API.** New modules `shared/coupling_tuning.py` (the coupling and end targets, the
+  knob helpers moved from `tank_tuning.py`, closed-form and numeric knob solves),
+  `shared/adjustable_parts.py` (the adjustable T and end candidates and their sizing) and
+  `shared/build_limits.py` (the band-pass Z measurement of a build case: an edge moved, or the
+  bandwidth off, by more than 10% of the reference bandwidth; a split passband or a clamped
+  trimmer misses; an unusable measurement is not checked; not yet read by the verdict). `TrimmerSetting` gains
+  `role`, `residual`, `target_s`, `achieved_s` and `leftover_conductance_s`;
+  `CouplerRealization` and `EndRealization` gain `adjustable` (`EndRealization` also `asked`
+  and `substituted`); `ResolvedParts` gains `offers`, `adjustable_tee()` and
+  `adjustable_end()`; `resolve_parts_for` gains `end_coupling=` and `offers=`; `tune` and
+  `realize_nominal_build` gain `should_cancel=`; `end_coupling.py` gains
+  `synthesis_end_coupling`; `coupling_tuning.py` holds `ALIGNMENT_GUIDE`.
+- **Tests.** `tests/test_coupling_tuning.py` (targets, including the lossy end
+  counterexample, closed form against numeric, clamps and residuals),
+  `tests/test_adjustable_parts.py`, `tests/test_build_limits.py` and
+  `tests/test_adjustable_coupling_cells.py` with `tests/adjustable_cell_definitions.py` (the
+  coupling-limited and end-limited cells classified independently, each judged against Z on
+  one common perturbation set).
+- **Docs.** [Aligning adjustable couplers and ends](tips-and-best-practices.md#aligning-adjustable-couplers-and-ends),
+  sourced from the alignment guide on the evidence page ([DISHAL-1951, HAGENSEN-MWJ](component-data-sources-band-edges.md#design-citations)).
+
 ### Changed
 
 Wording now follows the terms used in the ARRL Handbook (102nd edition, chapter 10) and common

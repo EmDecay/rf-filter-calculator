@@ -195,7 +195,7 @@ def design(request: DesignRequest, should_cancel: CancellationCheck | None = Non
     """
     budget = CalibrationBudget()
     result = synthesize(request, should_cancel, budget=budget)
-    parts = resolve_parts(request, result, should_cancel)
+    parts = resolve_parts(request, result, should_cancel, offers=True)
     advice = advise_coupling(request, result, parts, should_cancel, budget=budget)
     analysis = None
     if request.run_build_analysis:

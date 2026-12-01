@@ -177,3 +177,72 @@ def test_a_cancel_inside_the_coupler_search_stops_the_design_quickly(monkeypatch
         design(FAILED_TEES, should_cancel=should_cancel)
     assert state["set_at"] is not None
     assert time.perf_counter() - state["set_at"] < 0.25 * _machine_speed_factor()
+
+
+# 2 m, nine resonators: the default design's couplers and ends both miss their limits, so the
+# verdict's two adjustable offers are searched (once each); then the same design with both
+# adjustable options, whose couplers and ends are adjustable.
+NINE_2M = dict(band="2m")
+# On the reference machine each takes about 4.6 s.
+REFERENCE_OFFER_S = 5.0
+
+
+@pytest.mark.runtime_budget
+@pytest.mark.parametrize(
+    ("coupler_parts", "end_coupling", "offers"),
+    [
+        ("auto", "auto", {"adjustable-tee", "adjustable-tapped"}),
+        ("adjustable-tee", "adjustable-tapped", set()),
+    ],
+    ids=["default-with-offers", "both-adjustable"],
+)
+def test_nine_resonators_with_the_adjustable_search_fit_the_budget(
+    coupler_parts, end_coupling, offers
+):
+    request = DesignRequest(
+        "bandpass",
+        "chebyshev",
+        "top",
+        None,
+        50.0,
+        9,
+        0.1,
+        coupler_parts=coupler_parts,
+        end_coupling=end_coupling,
+        **NINE_2M,
+    )
+    speed = _machine_speed_factor()
+    started = time.perf_counter()
+    outcome = design(request)
+    elapsed = time.perf_counter() - started
+
+    assert set(outcome.parts.offers) == offers
+    if coupler_parts == "adjustable-tee":
+        assert all(c.kind == "adjustable-tee" for c in outcome.parts.couplers.values())
+        assert all(end.adjustable is not None for end in outcome.parts.ends.values())
+    limit = min(WEB_TIMEOUT_S, 4 * REFERENCE_OFFER_S) * speed
+    assert elapsed < limit, f"{elapsed:.1f} s, over the {limit:.1f} s this machine is allowed"
+
+
+@pytest.mark.runtime_budget
+@pytest.mark.parametrize(
+    ("entry", "options"),
+    [
+        ("adjustable_tee_options", {"coupler_parts": "adjustable-tee"}),
+        ("adjustable_end_options", {"end_coupling": "adjustable-tapped"}),
+        ("_adjustable_offers", {}),
+    ],
+)
+def test_a_cancel_inside_the_adjustable_search_stops_the_design_quickly(
+    monkeypatch, entry, options
+):
+    """The flag is set as the adjustable Ts, the adjustable ends or the offer search start; the
+    design stops within a fraction of a second."""
+    state, should_cancel = _cancel_inside(monkeypatch, entry)
+    request = DesignRequest(
+        "bandpass", "chebyshev", "top", None, 50.0, 9, 0.1, band="2m", **options
+    )
+    with pytest.raises(DesignCancelled):
+        design(request, should_cancel=should_cancel)
+    assert state["set_at"] is not None
+    assert time.perf_counter() - state["set_at"] < 0.25 * _machine_speed_factor()

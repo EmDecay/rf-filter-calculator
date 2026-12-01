@@ -685,3 +685,100 @@ def test_band_pass_csv_rows_carry_their_own_parts_lines(stress):
     assert by_name["Cp1"][-1].startswith("Because: the trimmer fits of Cp1–Cp3")
     assert by_name["L1"][-1].startswith("Assumes: L1–L3 are toroid windings")
     assert all(row[-3] == text.HEADLINES[text.CANNOT_BE_BUILT] for row in rows[1:])
+
+
+# --- The adjustable offers (spec sections 6 and 8) --------------------------------------------
+
+
+def _bp(**overrides):
+    from filter_lib.design import DesignRequest, design
+
+    values = dict(ripple_db=0.1, bandwidth_hz=5e6)
+    values.update(overrides)
+    frequency = values.pop("frequency_hz", 144e6)
+    return design(DesignRequest("bandpass", "chebyshev", "top", frequency, 50.0, 3, **values))
+
+
+def _line(outcome, code):
+    return next(finding.text for finding in outcome.findings if finding.code == code)
+
+
+def test_a_coupler_over_its_limit_offers_the_adjustable_t_when_it_fits():
+    from filter_lib.design.buildability_text import adjustable_tee_offer
+
+    outcome = _bp()
+
+    assert outcome.parts.offers == frozenset({"adjustable-tee"})
+    assert _line(outcome, "coupler_error").endswith(adjustable_tee_offer(2))
+
+
+def test_an_end_over_its_limit_offers_the_adjustable_tapped_end_when_it_fits():
+    from filter_lib.design.buildability_text import ADJUSTABLE_END_OFFER
+
+    outcome = _bp(frequency_hz=145e6, bandwidth_hz=1.5e6)
+
+    assert "adjustable-tapped" in outcome.parts.offers
+    assert _line(outcome, "end_error").endswith(ADJUSTABLE_END_OFFER)
+
+
+def test_with_the_adjustable_options_nothing_is_offered_and_no_limit_is_missed():
+    outcome = _bp(
+        frequency_hz=145e6,
+        bandwidth_hz=1.5e6,
+        coupler_parts="adjustable-tee",
+        end_coupling="adjustable-tapped",
+    )
+
+    assert outcome.parts.offers == frozenset()
+    codes = {finding.code for finding in outcome.findings}
+    assert not codes & {"coupler_error", "end_error"}
+    assert "trimmer_series_inductance" in codes
+
+
+def test_no_offer_without_a_missed_part_level_limit():
+    outcome = _bp(coupler_parts="direct", frequency_hz=14.2e6, bandwidth_hz=1e6)
+
+    assert not any(finding.code == "coupler_error" for finding in outcome.findings)
+    assert "adjustable-tee" not in outcome.parts.offers
+
+
+def test_the_offer_is_not_searched_inside_a_coupling_advice_trial(monkeypatch):
+    from filter_lib.design import part_resolution
+
+    calls = []
+    real = part_resolution._adjustable_offers
+
+    def counting(*args, **kwargs):
+        calls.append(args)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(part_resolution, "_adjustable_offers", counting)
+    # 430-440 MHz at 200 ohm tanks: the advice runs trials.
+    outcome = _bp(frequency_hz=435e6, bandwidth_hz=10e6, resonator_impedance=200.0)
+
+    assert outcome.coupling_advice is not None and outcome.coupling_advice.trials
+    assert len(calls) <= 1
+
+
+def test_the_offer_searches_let_the_neighbours_be_chosen_again(monkeypatch):
+    """Choosing an adjustable option chooses its neighbours again, so each offer search sees
+    the other positions' own options, not only the ones the chain chose (430-440 MHz: tapped
+    ends with many catalogued pairs, Ts with several candidates)."""
+    from filter_lib.design import part_resolution
+
+    calls = []
+    real = part_resolution.select_chain
+
+    def spy(positions, fit, should_cancel=None, *, ends=False):
+        calls.append([[option.kind for option in options] for options in positions])
+        return real(positions, fit, should_cancel, ends=ends)
+
+    monkeypatch.setattr(part_resolution, "select_chain", spy)
+    outcome = _bp(frequency_hz=435e6, bandwidth_hz=10e6)
+
+    assert outcome.parts.offers == frozenset({"adjustable-tee", "adjustable-tapped"})
+    tee_offer, end_offer = calls[-2:]
+    assert all(kind == "adjustable-tee" for kind in tee_offer[1])
+    assert len(tee_offer[0]) > 1 and len(tee_offer[-1]) > 1
+    assert all(kind == "adjustable-tapped" for kind in end_offer[0])
+    assert len(end_offer[1]) > 1 and "tee" in end_offer[1]

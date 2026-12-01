@@ -17,8 +17,8 @@ from typing import TYPE_CHECKING
 
 from .capacitor_choice import part_pf
 from .capacitor_grades import is_made
-from .coupler_tee import COUPLER_TEE, TeeCandidate
-from .end_coupling import END_TAPPED
+from .coupler_tee import COUPLER_ADJUSTABLE_TEE, COUPLER_TEE, TeeCandidate
+from .end_coupling import END_ADJUSTABLE_TAPPED, END_TAPPED
 from .eseries import ESeriesMatch, MatchPolicy
 from .inductor_suggestion import (
     DEFAULT_BUILD_INDUCTORS,
@@ -29,6 +29,7 @@ from .inductor_suggestion import (
 from .srf_screen import CheckWindow, common_range
 
 if TYPE_CHECKING:
+    from .adjustable_parts import AdjustableEnd, AdjustableTee
     from .tank_trimmers import TankParts
     from .tapped_end_parts import TappedCandidate
 
@@ -98,9 +99,10 @@ class InductorParts:
 class CouplerRealization:
     """How one inter-resonator coupler (``CK1`` ...) is built.
 
-    ``asked`` is what the coupler option asked for it (``tee`` or ``direct``) and ``kind``
-    what the joint search chose: a capacitor T (``tee``, its parts in ``tee``) or the direct
-    part (the plain choice ``ResolvedParts.capacitors`` holds); ``no_tee_possible`` says no
+    ``asked`` is what the coupler option asked for it (``tee``, ``adjustable-tee`` or
+    ``direct``) and ``kind`` what the joint search chose: a capacitor T (``tee``, its parts in
+    ``tee``), an adjustable T (``adjustable-tee``, its arms and shunt split in ``adjustable``)
+    or the direct part (the plain choice ``ResolvedParts.capacitors`` holds); ``no_tee_possible`` says no
     catalogued part can make a T for this coupler (each arm must be more than twice it),
     whatever was asked. ``worst_case`` is the exact
     worst-case relative error of what is built (``None`` for a direct coupler with no part or
@@ -120,6 +122,7 @@ class CouplerRealization:
     tee: TeeCandidate | None = None
     worst_case: Fraction | None = None
     junction_stray_f: float = 0.0
+    adjustable: AdjustableTee | None = None
     fallback_tanks: tuple[str, ...] = ()
     no_tee_possible: bool = False
     chain_feasible: bool = True
@@ -137,8 +140,8 @@ class CouplerRealization:
 
     @property
     def forced(self) -> bool:
-        """The T was asked by ``--coupler-parts tee``, not by ``auto``."""
-        return self.mode == COUPLER_TEE
+        """The T was asked by ``--coupler-parts tee`` or ``adjustable-tee``, not by ``auto``."""
+        return self.mode in (COUPLER_TEE, COUPLER_ADJUSTABLE_TEE)
 
 
 @dataclass(frozen=True)
@@ -147,7 +150,9 @@ class EndRealization:
 
     ``kind`` is the calculated design's end (``series`` or ``tapped``; parts never change it).
     A series end is its plain choice (``ResolvedParts.capacitors``); a tapped end is the pair
-    the joint search chose (``tapped``), or none when no catalogued pair was found
+    the joint search chose (``tapped``), an adjustable tapped end (``adjustable``: its part to
+    the tank and its part to ground as a split with a trimmer; ``asked`` is then
+    ``adjustable-tapped``), or none when no catalogued pair was found
     (``no_pair``: the build then holds the calculated values). ``target_f`` is the series
     capacitor or a tapped end's part to the tank, ``shunt_target_f`` a tapped end's part to
     ground. ``worst_case`` is the exact worst-case relative error of the external Q its parts
@@ -165,6 +170,10 @@ class EndRealization:
     candidates: int = 0
     candidates_cut: bool = False
     chain_feasible: bool = True
+    adjustable: AdjustableEnd | None = None
+    # What ``--end-coupling`` asked for this end when it differs from ``kind``
+    # (``adjustable-tapped``); ``None`` when what was asked is ``kind``.
+    asked: str | None = None
 
     @property
     def worst_case_pct(self) -> float | None:
@@ -173,7 +182,12 @@ class EndRealization:
     @property
     def no_pair(self) -> bool:
         """A tapped end with no catalogued pair: a hard failure (spec section 7)."""
-        return self.kind == END_TAPPED and self.tapped is None
+        return self.kind == END_TAPPED and self.tapped is None and self.adjustable is None
+
+    @property
+    def substituted(self) -> bool:
+        """An adjustable tapped end was asked and a fixed pair (or none) is used."""
+        return self.asked == END_ADJUSTABLE_TAPPED and self.adjustable is None
 
 
 @dataclass(frozen=True)
@@ -195,8 +209,11 @@ class TankPlainChoice:
 class CouplerParts:
     """The parts of one coupler as every output and check reads them.
 
-    ``kind`` is ``tee`` or ``direct``; ``parts_f`` the physical parts (a T's arm, arm and
-    shunt; the direct part or pair; empty when none is chosen). ``catalogued``: every part is
+    ``kind`` is ``tee``, ``adjustable-tee``, ``tapped``, ``adjustable-tapped`` or ``direct``;
+    ``parts_f`` the physical
+    parts (a T's arm, arm and shunt; an adjustable T's arms and fixed shunt part, if any, beside
+    its trimmer; a tapped end's two parts, or an adjustable end's part to the tank and fixed
+    part to ground, if any; the direct part or pair; empty when none is chosen). ``catalogued``: every part is
     in the sourced table (always so for a T). ``fits``: every tank beside the coupler has a
     trimmer fit whose need is demonstrated (no part held at its calculated value).
     """
@@ -227,7 +244,9 @@ class ResolvedParts:
     the tank sizing; empty for ladders and without standard values. ``tank_plain`` holds,
     for each tank beside a T, its plain part net of what the T adds (``TankPlainChoice``).
     ``ends`` holds how each band-pass end is built (``CIN``, ``COUT``), chosen with the
-    couplers; empty for ladders and without standard values.
+    couplers; empty for ladders and without standard values. ``offers`` names each adjustable
+    realization the verdict offers (``part_resolution``: found only when its part-level limit
+    failed, once per design).
     """
 
     eseries: str | None
@@ -241,6 +260,9 @@ class ResolvedParts:
     couplers: Mapping[str, CouplerRealization] = field(default_factory=dict)
     tank_plain: Mapping[str, TankPlainChoice] = field(default_factory=dict)
     ends: Mapping[str, EndRealization] = field(default_factory=dict)
+    # The adjustable realizations part resolution found a fit for while a part-level limit
+    # failed (``adjustable-tee``, ``adjustable-tapped``): what the verdict offers.
+    offers: frozenset[str] = frozenset()
 
     def __post_init__(self) -> None:
         # Own copies, so a caller's later change to its mapping cannot reach the parts.
@@ -303,6 +325,18 @@ class ResolvedParts:
         realization = self.couplers.get(name)
         return realization.tee if realization is not None and realization.kind == "tee" else None
 
+    def adjustable_tee(self, name: str) -> AdjustableTee | None:
+        """The adjustable T coupler ``name`` is built as, or ``None``."""
+        realization = self.couplers.get(name)
+        if realization is None or realization.kind != COUPLER_ADJUSTABLE_TEE:
+            return None
+        return realization.adjustable
+
+    def adjustable_end(self, name: str) -> AdjustableEnd | None:
+        """The adjustable tapped end ``name`` (``CIN``, ``COUT``) is built as, or ``None``."""
+        end = self.tapped_end(name)
+        return None if end is None else end.adjustable
+
     def _end_tank(self, name: str) -> tuple[int, ...]:
         """The tank number beside a tapped end coupler ``name`` (``CIN``: 1; ``COUT``: the
         last); none for a series end, whose part is judged alone, as before."""
@@ -326,8 +360,16 @@ class ResolvedParts:
         )
         if tee is not None:
             return CouplerParts(name, "tee", (tee.arm_f, tee.arm_f, tee.shunt_f), True, fits)
+        adjustable = self.adjustable_tee(name)
+        if adjustable is not None:
+            parts = (adjustable.arm_f, adjustable.arm_f, *adjustable.split.fixed_parts_f)
+            return CouplerParts(name, COUPLER_ADJUSTABLE_TEE, parts, True, fits)
         tapped = self.tapped_end(name)
         if tapped is not None:
+            if tapped.adjustable is not None:
+                end = tapped.adjustable
+                parts = (end.series_f, *end.split.fixed_parts_f)
+                return CouplerParts(name, END_ADJUSTABLE_TAPPED, parts, True, fits)
             pair = tapped.tapped
             if pair is None:
                 return CouplerParts(name, END_TAPPED, (), False, fits)

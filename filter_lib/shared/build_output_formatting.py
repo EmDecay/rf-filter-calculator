@@ -18,6 +18,8 @@ from .capacitor_grades import (
 )
 from .circuit_display_names import display_component_name
 from .component_realization import (
+    ADJUSTABLE_END_METHOD,
+    ADJUSTABLE_TEE_METHOD,
     CAPACITOR_TEE_METHOD,
     FIXED_PLUS_TRIMMER_METHOD,
     inductor_case_tolerance_pct,
@@ -225,7 +227,8 @@ def _measurement_row(
 
 
 def trimmer_part_text(substitution: ComponentSubstitution) -> str:
-    """A tank's fixed part plus its trimmer and nominal setting (``Parts used`` row)."""
+    """A tank's (or an adjustable end's part to ground's) fixed part plus its trimmer and
+    nominal setting (``Parts used`` row)."""
     trimmer = substitution.trimmer
     assert trimmer is not None
     setting = trimmer.setting
@@ -241,17 +244,43 @@ def trimmer_part_text(substitution: ComponentSubstitution) -> str:
     )
     if not setting.in_range:
         text += f" (end of its range; {format_capacitance(setting.required_f)} needed)"
-    if substitution.stray_capacitance_f:
+    if substitution.stray_capacitance_f and substitution.method != ADJUSTABLE_TEE_METHOD:
         text += f", plus {format_capacitance(substitution.stray_capacitance_f)} stray (assumed)"
     return text
+
+
+def adjustable_tee_part_text(substitution: ComponentSubstitution) -> str:
+    """An adjustable T's arms, its part to ground with its trimmer, and the coupling it sets."""
+    trimmer = substitution.trimmer
+    assert trimmer is not None
+    arm = substitution.physical_parts[0]
+    fixed = substitution.physical_parts[2:]
+    shunt = f"{format_capacitance(fixed[0])} + " if fixed else ""
+    setting = trimmer.setting
+    text = (
+        f"adjustable capacitor T, {format_capacitance(arm)} arms, {shunt}trimmer "
+        f"{trimmer.part_numbers[0]} set to {format_capacitance(setting.setting_f)} "
+        f"({format_capacitance(setting.effective_f)} effective at "
+        f"{format_tank_frequency(trimmer.tuning_frequency_hz)}) to ground"
+    )
+    if substitution.stray_capacitance_f:
+        text += (
+            f", plus {format_capacitance(substitution.stray_capacitance_f)} junction stray "
+            "(assumed)"
+        )
+    if not setting.in_range:
+        return f"{text}; the trimmer is at the end of its range, so the coupling is not set"
+    return f"{text}; {format_capacitance(substitution.nominal_value)} coupling"
 
 
 def _format_substitution(substitution: ComponentSubstitution, eseries: str | None = None) -> str:
     """Return one ``Parts used`` row (without alignment padding)."""
     formatter = format_capacitance if substitution.kind == "C" else format_inductance
     name = display_component_name(substitution.logical_name)
-    if substitution.method == FIXED_PLUS_TRIMMER_METHOD:
+    if substitution.method in (FIXED_PLUS_TRIMMER_METHOD, ADJUSTABLE_END_METHOD):
         return f"  {name}: {trimmer_part_text(substitution)}"
+    if substitution.method == ADJUSTABLE_TEE_METHOD:
+        return f"  {name}: {adjustable_tee_part_text(substitution)}"
     if substitution.method == CAPACITOR_TEE_METHOD:
         arm, _arm, shunt = substitution.physical_parts
         detail = tee_parts_text(arm, shunt)

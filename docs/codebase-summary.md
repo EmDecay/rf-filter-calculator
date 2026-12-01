@@ -245,6 +245,17 @@ and their loading of the end tank, and scores a series end's plain choice the sa
 object and the end rows' CSV columns. Tank sizing takes a tapped end's loading as one branch
 (`size_tanks(…, ends=)`, `EndLoading`).
 
+`--coupler-parts adjustable-tee` and `--end-coupling adjustable-tapped` put a trimmer in a T's
+or a tapped end's part to ground: `shared/adjustable_parts.py` lists each coupler's adjustable
+Ts and each end's adjustable ends, sized so the trimmer's range holds its whole travel over
+every corner of the other parts, and they join the same search first, with the fixed options as
+substitutes (`CouplerRealization.adjustable`, `EndRealization.adjustable`;
+`ResolvedParts.adjustable_tee()`, `adjustable_end()`). When a coupler or end misses its limit,
+`part_resolution._adjustable_offers` searches, once per design and never in a coupling-advice
+trial, whether an adjustable option fits (`ResolvedParts.offers`), which the verdict offers.
+`bandpass/trimmer_display.py` renders the Adjustable Coupling section and the trimmer
+records, `bandpass/coupler_display.py` and `bandpass/end_display.py` the rows.
+
 ## Build simulation
 
 `--sim-build` (user-facing name: build simulation) creates a named circuit from the chosen
@@ -268,7 +279,18 @@ A coupler built as a capacitor T is its arms `CK<i>A`, `CK<i>B` and shunt `CK<i>
 junction node, with the fixed junction stray `CSTRAY_CK<i>G`
 (`component_realization.realize_coupler_tee`). A tapped end is its two parts `CIN1`/`CIN2`
 (`COUT1`/`COUT2`) with the port at the tap (`component_realization.realize_tapped_part`); with
-no catalogued pair it holds the calculated values in every case.
+no catalogued pair it holds the calculated values in every case. An adjustable T or end adds
+its trimmer `CTRIM_CK<i>` or `CTRIM_CIN`/`CTRIM_COUT` (`realize_adjustable_tee`,
+`realize_adjustable_end_part`); `shared/coupling_tuning.py` holds their targets (a T's transfer
+susceptance, the port-delivered loading of an end) and knob solves, and
+`tank_tuning.tune` sets the coupling knobs, then the end knobs, then the tanks
+(`TuningPlan.couplers`, `ends`, `trimmers`), recording each `TrimmerSetting`'s `role` and
+residual. Each part's extra random draws come from its own generator, seeded with the seed and
+its name, drawn as each case is asked for (`tolerance_screening.iter_case_factors`), and
+`run_screening_cases(…, hold=)` holds named
+parts at nominal. `shared/build_limits.py` measures a band-pass case against Z, how far its
+edges and bandwidth may move (a split passband or a clamped trimmer misses it); the verdict
+does not read it yet.
 
 The AC nodal solver reports transducer power gain and uses scale-normalized log-polar
 admittances. LP/HP output reports a category-appropriate cutoff; BP reports lower and
@@ -366,6 +388,9 @@ calculated design, so every output accepts it; only `--explain` refuses it.
 - `coupler_tee.py`, `coupler_chain.py`, `tapped_end_parts.py` — capacitor-T coupler candidates,
   tapped-end pairs and the end limit, and the joint choice of couplers and ends (see
   [Physical-part realization](#physical-part-realization))
+- `adjustable_parts.py` — adjustable-T and adjustable-end candidates and their sizing
+- `coupling_tuning.py` — the coupling and end targets, the knob helpers the tank tuner shares,
+  and the closed-form and numeric knob solves
 - `end_coupling.py` — the `--end-coupling` choices and the readers of a result's end
   capacitors and their kinds
 - `toroid_core_data.py`, `toroid_inductance.py`, `toroid_selection.py`, `toroid_wire.py`
@@ -376,6 +401,9 @@ calculated design, so every output accepts it; only `--explain` refuses it.
 - `cancellation.py` — `DesignCancelled` and the cancellation check that synthesis, part
   resolution and the build poll
 - `build_loss_models.py`, `tolerance_screening.py`, `build_analysis.py`
+- `tank_tuning.py` — the ordered tuning plan (coupling knobs, end knobs, tanks) and the tank
+  trimmer solve
+- `build_limits.py` — a band-pass build case against Z (its edges and bandwidth)
 - `build_output*.py`, `spice_export.py`
 
 ## Wizard structure

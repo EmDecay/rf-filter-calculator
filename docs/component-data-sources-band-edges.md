@@ -6,13 +6,15 @@ source:
 - the U.S. amateur band edges behind the band presets (`--band`);
 - the published filter specifications used to check the buildability thresholds (policy
   references, not component evidence);
-- the published derivations and the alignment guide that the planned coupling features
-  rest on.
+- the published derivations and the alignment guide that the coupling features rest on.
 
 **Status.** The band edges are used by the band presets (`--band`): they are packaged as
 `filter_lib/shared/band_presets.json`, which `tests/test_band_presets_data.py` checks against
 the band table and source index on this page. The policy references and design citations are
-still evidence only: no calculator output uses them. The sources were requested on 2026-11-29. The source index at the end gives the URL, revision or date and
+evidence only: no calculator output computes from them. The capacitor T and the tapped end
+implement the transformations they cite, and the alignment guide is the source of the user's
+alignment instructions for the adjustable couplers and ends
+([tips-and-best-practices.md](tips-and-best-practices.md)). The sources were requested on 2026-11-29. The source index at the end gives the URL, revision or date and
 SHA-256 of every downloaded copy the page relies on. Pages that refused direct downloads were read
 through a fetch service, which returns extracted text only; they are listed after the index
 without a hash. Three policy references could not be read at all and are replaced by other

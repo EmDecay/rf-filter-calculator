@@ -100,7 +100,7 @@ uses the chosen parts: the standard capacitor values and the inductor suggestion
 | `--inductor-q Q`, `--capacitor-q Q` | Part losses (Q), 0.01 to 1e9, for `--sim-build` and the chosen-parts SPICE deck. Each Q becomes a fixed series resistance at the frequency where the Q values apply. Omit for lossless parts |
 | `--source-resistance`, `--load-resistance` | Simulation source and load resistance (1e-6 to 1e6 times `-z`). Component values are still designed for equal source and load impedance |
 | `--loss-reference-frequency` | Frequency at which the Q values apply (default: cutoff or center frequency); needs a Q option |
-| `--sample-count N` (alias `--samples`), `--seed S` | Extra random tolerance cases, 0 to 10000, each part drawn uniformly within its tolerance; the same seed repeats the same cases. Not a production-yield estimate |
+| `--sample-count N` (alias `--samples`), `--seed S` | Extra random tolerance cases, 0 to 10000, each part drawn uniformly within its tolerance; the same seed repeats the same cases. Each part draws from its own generator, seeded with the seed and the part's name, so two builds of one design (with fixed and with adjustable couplers, say) give every part they share the same draws. Not a production-yield estimate |
 | `--analysis-points N` | Frequency points in the `--sim-build` sweep, 51–5001 (default 601); measurements are refined between points automatically |
 | `--build-inductors` | What `--sim-build` and the chosen-parts SPICE deck use for each inductor: `auto` (default), `toroid`, `air-coil`, `chip`, or `calculated`; see [Inductors in the build](#inductors-in-the-build) |
 | `--format spice --spice-realization exact` (or `calculated`) | SPICE deck with the calculated values, without losses |
@@ -216,8 +216,8 @@ lowpass. Band-pass adds:
 | `--ql`, `--qc` | - | Resonator inductor Q and resonator capacitor Q at the center frequency (each 0.01 to 1e9), instead of `--qu`; combined as `1/Qu = 1/(inductor Q) + 1/(capacitor Q)` |
 | `--resonator-impedance` (alias `--tank-impedance`) | `-z` | Resonator (L–C tank) impedance `sqrt(L/C)`; it can differ from the source and load impedance |
 | `--resonator-inductance` (alias `--tank-inductance`) | - | Inductance of every resonator, e.g. `1.2uH`; cannot be combined with `--resonator-impedance` |
-| `--coupler-parts` | auto | How each coupler between resonators (Cs12 …) is built: `auto`, `direct` or `tee`; see [Couplers between resonators](#couplers-between-resonators) |
-| `--end-coupling` | auto | How the source and load connect to the end resonators: `auto`, `series` or `tapped`; it changes the calculated design. See [End coupling](#end-coupling) |
+| `--coupler-parts` | auto | How each coupler between resonators (Cs12 …) is built: `auto`, `direct`, `tee` or `adjustable-tee`; see [Couplers between resonators](#couplers-between-resonators) |
+| `--end-coupling` | auto | How the source and load connect to the end resonators: `auto`, `series`, `tapped` or `adjustable-tapped`; it changes the calculated design. See [End coupling](#end-coupling) |
 
 ### Examples
 
@@ -276,6 +276,7 @@ is built. The end couplers are set by [End coupling](#end-coupling).
 | Auto (default) | `auto` | A capacitor T below 1 pF, the direct part from 1 pF up |
 | Direct part | `direct` | One capacitor or a parallel pair, chosen like any other capacitor: below 1 pF only with **Allow capacitors below 1 pF** (`--allow-sub-pf`), never below 0.5 pF |
 | Capacitor T | `tee` | A capacitor T, whatever the coupler's value |
+| Adjustable capacitor T | `adjustable-tee` | A capacitor T whose part to ground includes a trimmer that alignment sets, whatever the coupler's value; see [Adjustable coupling](#adjustable-coupling) |
 
 A **capacitor T** is two equal arms in series through a junction and a part from the junction
 to ground, each a catalogued single part of 1 pF or more, plus the assumed stray (**Stray
@@ -324,8 +325,8 @@ total shunt and the lowest values ([coupler_tee.py](../filter_lib/shared/coupler
 - **The coupler limit.** Every coupler between resonators with parts, a T or a direct part,
   whose worst case is above 10% adds a line to the [verdict](#buildability-verdict):
   `Missed limit: couplers Cs12, Cs23 may each be off by up to 14.5% (limit 10%), with every
-  part at either end of its tolerance; the bandwidth follows the coupling.` The limit is
-  advisory. A direct part near 1 pF misses it too (1.00 pF at ±0.25 pF is ±25%), so some HF
+  part at either end of its tolerance; the bandwidth follows the coupling.`, followed by the
+  [offer](#buildability-verdict) of an adjustable T when one fits. The limit is advisory. A direct part near 1 pF misses it too (1.00 pF at ±0.25 pF is ±25%), so some HF
   designs report it. For comparison, the direct 0.5 pF fine steps of the design above are off
   by up to 21.1%:
 
@@ -363,6 +364,7 @@ it: the table, values only, raw units, JSON, CSV, both SPICE decks and the respo
 | Auto (default) | `auto` | Tapped where its series capacitor would be below 1 pF, otherwise a series capacitor |
 | Series capacitor | `series` | One capacitor from the port to the end resonator (Ce_in, Ce_out) |
 | Tapped capacitors | `tapped` | The port connects to a tap between two capacitors: one to the end resonator (Ce_in1, Ce_out1) and one to ground (Ce_in2, Ce_out2) |
+| Adjustable tapped capacitors | `adjustable-tapped` | The tapped design (the same calculated values as Tapped capacitors), with each part to ground including a trimmer that alignment sets; see [Adjustable coupling](#adjustable-coupling) |
 
 At UHF a series end capacitor is often below 1 pF, where no part is chosen automatically. A
 tapped end takes half the end resonator's capacitance instead, as two larger capacitors (the
@@ -434,7 +436,8 @@ is "Cannot be built with catalogued parts".
   above 20% adds a line to the [verdict](#buildability-verdict) (plan decision PD24):
   `Missed limit: the external Q set by Ce_in1, Ce_in2 may be off by up to 27.0% (limit 20%),
   with every part at either end of its tolerance; the passband's shape and its match to the
-  source and load follow it.` The limit is advisory
+  source and load follow it.`, followed by the [offer](#buildability-verdict) of an
+  adjustable tapped end when one fits. The limit is advisory
   ([its basis](component-data-sources-band-edges.md#policy-references)). A series end near
   1 pF misses it too: the 2.20 pF end capacitors of the 70 cm band-pass preset are off by up
   to 23.0%.
@@ -591,7 +594,7 @@ about 190 pF beside the fixed part's own tolerance), so it keeps its standard-va
 
 **In the build.** A tank with a trimmer is built as its fixed part, a fixed `CSTRAY_CT<i>`
 across it, and the trimmer `CTRIM_CT<i>` with its series inductance (written to the chosen-parts
-SPICE deck as `LTRIM_CT<i>` in series). The nominal build sets each trimmer so that its node's
+SPICE deck as `LTRIM_CT<i>` in series). The build at nominal values sets each trimmer so that its node's
 susceptance, with every built branch, its Q and the ports, equals the calculated design's at the
 tank frequency; the deck holds those settings. Every tolerance case is simulated twice: with each
 trimmer at its nominal setting (the untuned response) and after retuning each trimmer for that
@@ -599,11 +602,98 @@ case within its range (the tuned response). The table prints both spreads; JSON 
 `tuning` (the settings, `in_range` for each, and the tuned measurement) beside its untuned
 `measurement`, and `trimmer_out_of_range_cases`. A trimmer that cannot reach its setting stays at
 the end of its range and is flagged. Retuning restores each tank's resonance, not the coupling
-between tanks or the external Q, so the tuned response is not the design's response.
+between tanks or the external Q, so the tuned response is not the design's response (unless the
+couplers and ends are [adjustable](#adjustable-coupling): their trimmers are set first).
 
 ```bash
 uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --tank-inductance 21nH --sim-build
 ```
+
+### Adjustable coupling
+
+A fixed coupler or end spreads with its parts' tolerances (the [coupler](#couplers-between-resonators)
+and [end](#end-coupling) limits). Two opt-in band-pass choices put a trimmer where alignment can
+set the coupling or the loading instead; the trimmers are chosen with the standard values:
+
+- **Adjustable capacitor T** (`--coupler-parts adjustable-tee`): every coupler between
+  resonators is a capacitor T with equal catalogued arms and a part to ground that is a
+  catalogued fixed part plus a trimmer, or the trimmer alone. Alignment sets the trimmer so the
+  T couples its two tanks as the calculated coupler does at the tank frequency. It adds one
+  trimmer per coupler (n − 1). Like the other coupler choices it needs an E-series.
+- **Adjustable tapped capacitors** (`--end-coupling adjustable-tapped`): the tapped design,
+  forced at any frequency, with the same calculated values as Tapped capacitors (JSON
+  `end_coupling.requested` is `adjustable-tapped`, `input` and `output` are `tapped`). Each
+  end's part to the tank (Ce_in1, Ce_out1) is one catalogued part, and its part to ground
+  (Ce_in2, Ce_out2) a catalogued fixed part plus a trimmer, or the trimmer alone. Alignment sets
+  the trimmer so the port takes the calculated design's loading from the end tank. It adds two
+  trimmers.
+
+```bash
+uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24 --coupler-parts adjustable-tee
+```
+
+```text
+Cs12 calculated 507.10 fF
+  Use:            adjustable capacitor T, 1.60 pF arms, trimmer alone to ground
+                  (trimmer KP4HV); alignment sets the coupling (see Adjustable
+                  Coupling)
+```
+
+- **Sizing.** A trimmer fits when its guaranteed range at the tank frequency holds everything
+  its setting must reach with every other part of its T or end at either end of its tolerance:
+  both arms, the fixed part and the junction stray (0 to the assumed stray) for a T; the part
+  to the tank and the fixed part for an end. The knob then reaches its target at every corner,
+  so the worst case shown is 0%. As for a [tank trimmer](#tank-trimmers), the range rests on the
+  trimmer's series inductance, so **every fit is conditional on it**. The couplers and ends are
+  still chosen together with the tanks: the tanks are sized with each aligned T's and end's
+  loading over its corners.
+- **The end's target is the port's loading.** The trimmer sets the conductance the port takes
+  from the end tank, `|Ya/(Ya + Yb + 1/R)|²/R` (Ya the part to the tank, Yb the part to ground,
+  R the port), not the end's total conductance. With part losses the total also counts the
+  power the end's own parts dissipate: at 435 MHz with Ce_in1 = 4.18 pF, capacitor Q 100 and
+  Ce_in2 = 35.107 pF the total is 0.32051 mS but the port takes only 0.21803 mS, so aligning
+  the total would leave the external Q 47% high
+  ([coupling_tuning.py](../filter_lib/shared/coupling_tuning.py)).
+- **Fallback.** When no adjustable T fits a coupler while every tank keeps a fit, a fixed
+  capacitor T or the direct part is used; its standard-values row adds a note and the verdict
+  an `Assumes:` line naming it. When no adjustable end fits, a fixed tapped pair is used
+  instead, with an `Assumes:` line. JSON `end_parts.adjustable_asked_but_not_used` is `true`
+  whenever an adjustable end was asked for and not used.
+  When there is no catalogued pair either, the end holds its calculated values like any
+  [tapped end with no pair](#end-coupling), and the verdict gives only that cause (no
+  fallback line).
+- **Outputs.** The standard-values rows give the T's arms and its part to ground (above) or the
+  end's parts (`Use: 2.70 pF (the adjustable tapped end: Ce_in2 is trimmer BFC280820508 alone)`),
+  under a note that explains them, and a table section **Adjustable Coupling**, after Tank
+  Trimmers, gives each trimmer's fixed part, guaranteed range, what it must reach and its range
+  at the tank frequency, like the Tank Trimmers section. JSON adds `adjustable` to an adjustable
+  T's `coupler_parts` (`arm`, `shunt`, `tank_loading_farads`) and to an adjustable end's
+  `end_parts` (`to_tank`, `to_ground`, `port_loading_target_s`, `tank_loading_farads`); `shunt`
+  and `to_ground` give the fixed part, the need, the trimmer, its series inductance and range,
+  and `fit: "conditional_on_series_inductance"`. Other records do not change. In CSV their rows
+  give `RecommendedStdKind` `adjustable-tee` or `adjustable-tapped` (reason
+  `adjustable_capacitor_tee` or `adjustable_tapped_end`) and fill the trimmer columns
+  (`TankFixedParts` to `TrimmerFit`) on the T's row and on the end's part to ground.
+- **In the build.** The T is `CK<i>A`, `CK<i>B`, the fixed part `CK<i>G` if any, the fixed
+  junction stray `CSTRAY_CK<i>G` and the trimmer `CTRIM_CK<i>` ("Cs12 trimmer"); the end is
+  `CIN1`, `CIN2` if it has a fixed part, and `CTRIM_CIN` ("Ce_in trimmer"; `COUT…` at the
+  output). Each trimmer carries its series inductance (`LTRIM_CK<i>`, `LTRIM_CIN`, `LTRIM_COUT`
+  in the chosen-parts SPICE deck), and the build methods are `adjustable_capacitor_tee` and
+  `adjustable_tapped_end_part`. Each case sets every coupling trimmer, then every end trimmer,
+  then tunes the tanks, in one pass. A coupling or end trimmer counts as reached when its
+  residual `|value − target|/target` is at most 1e-9, or when `|value − target|` is within the
+  target's own absolute allowance (1e-18 S, for a transfer susceptance and for a port's
+  loading alike); otherwise it stays at the end of its range and the case counts as one with a
+  trimmer that could not reach its setting. In JSON, each coupling or
+  end entry of a case's `tuning.settings` (and of `trimmer.nominal_setting`) adds `role`
+  (`coupling` or `end`), `target_s`, `achieved_s`, `residual` and `leftover_conductance_s` (a
+  coupling's residual transfer conductance, an end's conductance dissipated in its own parts);
+  tank entries are unchanged. A model-limit line says the simulated alignment is ideal: each
+  trimmer set exactly, once, in that order. A builder aligns iteratively against a sweep; see
+  [aligning adjustable couplers and ends](tips-and-best-practices.md#aligning-adjustable-couplers-and-ends)
+  and the [caveats](caveats-and-known-issues.md#build-simulation).
+- **The verdict** offers either choice when its limit is missed and an adjustable fit exists
+  (see [Buildability Verdict](#buildability-verdict)).
 
 ## Band Presets
 
@@ -728,9 +818,9 @@ Under *Choose a filter*, pick **Low-Pass**, **High-Pass**, or **Band-Pass** and 
   ripple for Chebyshev. *Passband*: *Specify the band by* **Center and width** (`14.175MHz`,
   `350kHz`) or **Band edges** (lower and upper −3 dB edges, `14MHz` and `14.35MHz`, the same as
   `--fl`/`--fh`), with a fractional bandwidth note shown as you type; number of resonators
-  (2-9), impedance, and **End coupling**: Auto (default), Series capacitor, or Tapped capacitors
-  (`--end-coupling auto|series|tapped`; see [End coupling](#end-coupling)), which every format
-  uses. *Resonators and losses (optional)*: resonator impedance `sqrt(L/C)` or
+  (2-9), impedance, and **End coupling**: Auto (default), Series capacitor, Tapped capacitors, or
+  Adjustable tapped capacitors (`--end-coupling auto|series|tapped|adjustable-tapped`; see
+  [End coupling](#end-coupling)), which every format uses. *Resonators and losses (optional)*: resonator impedance `sqrt(L/C)` or
   resonator inductance, not both; and **Resonator Qu**, or **Resonator inductor Q** and
   **Resonator capacitor Q** (`--qu`, `--ql`, `--qc`). These are disabled, with the reason,
   when the format chosen on the next screen cannot show them (Values only and CSV).
@@ -742,8 +832,9 @@ Under *Choose a filter*, pick **Low-Pass**, **High-Pass**, or **Band-Pass** and 
 - *Format*: Table (default), Values only (`-q`), JSON, or CSV.
 - *Standard capacitor values*: E12, E24 (default), E96, or None (`--no-match`), plus **Allow
   capacitors below 1 pF** (`--allow-sub-pf`; needs E12, E24, or E96). For a band-pass design,
-  **Coupler parts** follows the capacitor choices: Auto (default), Direct part, or Capacitor T
-  (`--coupler-parts auto|direct|tee`; see [Couplers between resonators](#couplers-between-resonators)).
+  **Coupler parts** follows the capacitor choices: Auto (default), Direct part, Capacitor T, or
+  Adjustable capacitor T (`--coupler-parts auto|direct|tee|adjustable-tee`; see
+  [Couplers between resonators](#couplers-between-resonators)).
 - *Inductor suggestions (table detail)*: Best, detailed (default), Up to 3 per kind, detailed,
   Best, one line, or None (`--inductor-suggestions best|full|compact|none`); see
   [Inductor Suggestions](#inductor-suggestions).
@@ -859,7 +950,7 @@ Field names mirror the CLI flags, so a design can move between the two.
 | Lower / Upper edge (−3 dB) (`f_low`, `f_high`) | `--fl`, `--fh` | Bandpass, when `band_spec` is `edges` |
 | Order / Number of resonators (`components`, `resonators`) | `-n` | |
 | Impedance (`impedance`) | `-z` | |
-| End coupling (`end_coupling`: auto, series, tapped) | `--end-coupling` | Bandpass form only; a lowpass or highpass request that sends it is refused, Auto included. Auto (default) / Series capacitor / Tapped capacitors; never disabled, since every output shows the calculated design |
+| End coupling (`end_coupling`: auto, series, tapped, adjustable-tapped) | `--end-coupling` | Bandpass form only; a lowpass or highpass request that sends it is refused, Auto included. Auto (default) / Series capacitor / Tapped capacitors / Adjustable tapped capacitors; never disabled, since every output shows the calculated design |
 | Passband ripple (`ripple`) | `-r` | Shown and used for Chebyshev only |
 | Resonator impedance / inductance (`resonator_impedance`, `resonator_inductance`) | `--resonator-impedance`, `--resonator-inductance` | Bandpass |
 | Resonator Qu, Resonator inductor Q, Resonator capacitor Q (`qu`, `ql`, `qc`) | `--qu`, `--ql`, `--qc` | Bandpass; disabled with Values only and CSV |
@@ -869,7 +960,7 @@ Field names mirror the CLI flags, so a design can move between the two.
 | Capacitor grade (`capacitor_grade`: standard, tight) | `--capacitor-grade` | Needs E12, E24, or E96 |
 | Capacitor tolerance (±%) (`capacitor_tolerance_pct`) | `--capacitor-tolerance` | Blank by default (the grade's tolerance); needs E12, E24, or E96 |
 | Stray capacitance per extra part (`stray_capacitance`) | `--stray-capacitance` | Blank by default (0.2 pF); needs E12, E24, or E96 |
-| Coupler parts (`coupler_parts`: auto, direct, tee) | `--coupler-parts` | Bandpass form only; a lowpass or highpass request that sends it is refused. Auto (default) / Direct part / Capacitor T; Direct part and Capacitor T need E12, E24, or E96 |
+| Coupler parts (`coupler_parts`: auto, direct, tee, adjustable-tee) | `--coupler-parts` | Bandpass form only; a lowpass or highpass request that sends it is refused. Auto (default) / Direct part / Capacitor T / Adjustable capacitor T; every choice but Auto needs E12, E24, or E96 |
 | Inductor suggestions (table detail) (`inductor_suggestions`: best, full, compact, none) | `--inductor-suggestions` | Best, detailed (default) / Up to 3 per kind, detailed / Best, one line / None; full and compact need Table |
 | Text plot in the table (`plot`) | `--plot` | Table only |
 | Raw units (F, H) (`raw`) | `--raw` | Table or Values only |
@@ -930,7 +1021,7 @@ The headline is the first of these that applies:
 |---|---|
 | Cannot be built with catalogued parts | A part has no catalogued choice: a capacitor below 1 pF (without "Allow capacitors below 1 pF") or below 0.5 pF, a chosen part that is not in the sourced data, a capacitor whose tolerance cannot be given, a band-pass [tapped end](#end-coupling) with no catalogued pair, a band-pass tank that no trimmer fits or whose fit is not demonstrated, an inductor with no qualifying part, or a forced inductor kind with no part |
 | Buildability was not checked: part selection is turned off | "Standard capacitor values" is None (`--no-match`), "Raw units (F, H)" (`--raw`) hides the capacitor parts of a table without a build, "Inductor suggestions (table detail)" is None, or "Inductors in the build" is Calculated values |
-| Can be built with catalogued parts, but misses a limit | Every part is catalogued, and a check that ran failed: a band-pass response check, a band preset's mask, a band-pass [coupler between resonators](#couplers-between-resonators) whose worst case is above 10%, a band-pass [end](#end-coupling) whose external Q worst case is above 20%, a split passband in the build simulation (the response above its half-power level, 3 dB below the case's reference peak, in separate ranges), or a trimmer that cannot reach its setting |
+| Can be built with catalogued parts, but misses a limit | Every part is catalogued, and a check that ran failed: a band-pass response check, a band preset's mask, a band-pass [coupler between resonators](#couplers-between-resonators) whose worst case is above 10%, a band-pass [end](#end-coupling) whose external Q worst case is above 20%, a split passband in the build simulation (the response above its half-power level, 3 dB below the case's reference peak, in separate ranges), or a trimmer (a tank's, an adjustable T's or an adjustable end's) that cannot reach its setting |
 | Can be built with catalogued parts; some checks did not run | Every part is catalogued, nothing failed, and something was not checked |
 | Can be built with catalogued parts; every check the calculator runs passed | Every check ran and passed |
 
@@ -960,6 +1051,22 @@ checked", never a pass.
   band edges or cutoff, whether every case keeps a preset's band inside the passband, or the
   loss, and one "Not checked" line says so. Until it does, no result with a build gets the
   last headline.
+- **Adjustable offers.** When a coupler between resonators misses the 10% limit and an
+  [adjustable capacitor T](#adjustable-coupling) fits every coupler (every tank keeping a fit),
+  the coupler line ends `An adjustable capacitor T would let alignment set the coupling, with 2
+  more trimmers, when "Coupler parts" is Adjustable capacitor T (--coupler-parts
+  adjustable-tee).` (n − 1 trimmers). When an end misses the 20% limit, or a tapped end has no
+  catalogued pair, and an adjustable tapped end fits both ends, that line ends `An adjustable
+  tapped end would let alignment set the input and output loading, with two more trimmers,
+  when "End coupling" is Adjustable tapped capacitors (--end-coupling adjustable-tapped).` For a
+  design with series ends the offer's tapped values are estimated by the divider rule at that
+  design's tank frequency and external Q; choosing the option then calculates the tapped
+  design itself. The offers are judged from the parts, never the build, and searched once per
+  design (not inside a [coupling advice](#coupling-advice) trial). An adjustable choice that
+  falls back to a fixed T, the direct part or a fixed tapped pair adds an `Assumes:` line (an
+  adjustable end with no catalogued pair at all gives only the no-pair cause), and
+  every trimmer (a tank's, a T's or an end's) is named in the `Assumes:` line for the series
+  inductance its fit assumes.
 - **A band-pass tank** is judged as its fixed part plus trimmer when one fits; when none
   does, the plain standard-value choice the build uses is judged as well. Each trimmer fit
   assumes the trimmer's series inductance and, where the parts beside the tank have assumed
@@ -1039,7 +1146,8 @@ relationship. Comment lines say which values it uses (`* values: calculated, los
 or `* values: chosen parts (nominal-build)`), list each part of a chosen-parts deck
 (`* part used: … part=T50-2 turns=18`), and, for bandpass, map SPICE names to table names
 (`* names: CT1=Cp1 LT1=L1 … CK1=Cs12 … CIN=Ce_in COUT=Ce_out`; a pair is `CT2A+CT2B=Cp2`, a
-capacitor T `CK1A,CK1B,CK1G=Cs12`, a tapped end `CIN1=Ce_in1 CIN2=Ce_in2`).
+capacitor T `CK1A,CK1B,CK1G=Cs12`, a tapped end `CIN1=Ce_in1 CIN2=Ce_in2`, an adjustable T
+`CK1A,CK1B,CTRIM_CK1=Cs12`, an adjustable end `CIN2+CTRIM_CIN=Ce_in2`).
 As in the build simulation block, each warning appears once with its parts, and the toroid
 limitation only when a toroid was used. BP decks sweep linearly with at least 128 intervals per
 resonator per requested bandwidth, LP/HP with 200 points per decade, over the build-simulation

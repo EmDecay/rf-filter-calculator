@@ -281,6 +281,7 @@ def test_bandpass_journey_updates_fbw_feedback_and_stores_tank_inductance() -> N
                 "end-auto": "Auto (default)",
                 "end-series": "Series capacitor",
                 "end-tapped": "Tapped capacitors",
+                "end-adjustable-tapped": "Adjustable tapped capacitors",
             }
             await pilot.press("down", "down", "space", "enter")
             assert _pressed(screen, "end-coupling") == "end-tapped"

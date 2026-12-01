@@ -11,7 +11,12 @@ from __future__ import annotations
 from typing import Any
 
 from ..shared.circuit_display_names import display_component_name, format_name_list
-from ..shared.coupler_tee import COUPLER_ERROR_LIMIT, tee_parts_text
+from ..shared.coupler_tee import (
+    COUPLER_ADJUSTABLE_TEE,
+    COUPLER_ERROR_LIMIT,
+    adjustable_tee_parts_text,
+    tee_parts_text,
+)
 from ..shared.display_helpers import wrap_keeping_units
 from ..shared.formatting import format_capacitance, format_fixed
 from ..shared.resolved_parts import CouplerRealization, ResolvedParts
@@ -22,6 +27,12 @@ _NOTE_INDENT = "    "
 _WIDTH = 80
 LIMIT_PCT = float(COUPLER_ERROR_LIMIT * 100)
 
+# One sentence for the standard-values section when a coupler or an end is adjustable.
+ADJUSTABLE_SECTION_NOTE = (
+    "An adjustable capacitor T, or an adjustable tapped end, has a fixed part plus a trimmer "
+    "(or the trimmer alone) as its part to ground; aligning the trimmer sets the coupling or "
+    "the end's loading, so its parts' tolerances do not spread it (see Adjustable Coupling)."
+)
 # One sentence for the standard-values section when a coupler is a capacitor T.
 TEE_SECTION_NOTE = (
     "A coupler between resonators below 1 pF is built as a capacitor T: two equal arms "
@@ -101,10 +112,29 @@ def tank_plain_note(net_f: float, calculated_f: float) -> str:
     )
 
 
+def adjustable_tee_text(parts: ResolvedParts, circuit_name: str) -> str:
+    """``adjustable capacitor T, 1.60 pF arms, trimmer alone to ground (trimmer KP4HV)``."""
+    tee = parts.adjustable_tee(circuit_name)
+    assert tee is not None
+    return (
+        f"{adjustable_tee_parts_text(tee.arm_f, tee.split.fixed_parts_f)} (trimmer "
+        f"{tee.split.trimmer.part_name})"
+    )
+
+
 def coupler_use_lines(parts: ResolvedParts, circuit_name: str) -> list[str] | None:
-    """The standard-values lines of a coupler built as a T; ``None`` for a direct part."""
+    """The standard-values lines of a coupler built as a T or an adjustable T; ``None`` for a
+    direct part."""
     coupler = parts.coupler(circuit_name)
-    if coupler is None or coupler.tee is None:
+    if coupler is not None and parts.adjustable_tee(circuit_name) is not None:
+        return wrap_keeping_units(
+            f"{adjustable_tee_text(parts, circuit_name)}; alignment sets the coupling (see "
+            "Adjustable Coupling)",
+            _WIDTH,
+            initial_indent=_USE_LABEL,
+            subsequent_indent=_CONTINUATION,
+        )
+    if coupler is None or coupler.tee is None or coupler.kind != "tee":
         return None
     lines = wrap_keeping_units(
         f"{tee_values_text(coupler)}; {tee_coupling_text(coupler)}",
@@ -120,11 +150,28 @@ def coupler_use_lines(parts: ResolvedParts, circuit_name: str) -> list[str] | No
     return lines
 
 
+def adjustable_fallback_text(coupler: CouplerRealization) -> str:
+    """Why an adjustable T that was asked for is not used."""
+    used = "a capacitor T" if coupler.kind == "tee" else "the direct part"
+    return (
+        f'The adjustable capacitor T asked for ("Coupler parts" Adjustable capacitor T) is not '
+        "used: no packaged trimmer covers what its part to ground must reach while every tank "
+        f"beside it keeps a fit, so {used} is used."
+    )
+
+
 def coupler_note_lines(parts: ResolvedParts, circuit_name: str) -> list[str]:
-    """The note under a direct coupler that was asked to be a T (its fallback)."""
+    """The note under a coupler that was asked to be a T or an adjustable T (its fallback)."""
     coupler = parts.coupler(circuit_name)
     if coupler is None or not coupler.substituted:
         return []
+    if coupler.asked == COUPLER_ADJUSTABLE_TEE:
+        return wrap_keeping_units(
+            f"Note: {adjustable_fallback_text(coupler)}",
+            _WIDTH,
+            initial_indent="  ",
+            subsequent_indent="    ",
+        )
     return wrap_keeping_units(
         f"Note: {fallback_text(coupler)}", _WIDTH, initial_indent="  ", subsequent_indent="    "
     )
@@ -160,6 +207,24 @@ def coupler_payload(parts: ResolvedParts, circuit_name: str) -> dict[str, Any] |
         "kept_as_asked_without_fit": not coupler.chain_feasible,
         "tee_candidates_considered": coupler.candidates,
         "tee_candidates_cut": coupler.candidates_cut,
+        **_adjustable_fields(parts, circuit_name),
+    }
+
+
+def _adjustable_fields(parts: ResolvedParts, circuit_name: str) -> dict[str, Any]:
+    """An adjustable T's JSON object (``adjustable``); nothing for any other coupler, so their
+    records are unchanged."""
+    from .trimmer_display import adjustable_payload
+
+    tee = parts.adjustable_tee(circuit_name)
+    if tee is None:
+        return {}
+    return {
+        "adjustable": {
+            "arm": {"value_farads": tee.arm_f, "tolerance_farads": tee.arm_tolerance_f},
+            "shunt": adjustable_payload(tee.split, tee.need_f, tee.frequency_hz),
+            "tank_loading_farads": list(tee.loading_f),
+        }
     }
 
 
@@ -176,8 +241,21 @@ CSV_COUPLER_HEADER = [
 TEE_RECOMMENDATION_KIND = "tee"
 
 
+ADJUSTABLE_TEE_RECOMMENDATION_KIND = COUPLER_ADJUSTABLE_TEE
+
+
 def tee_recommendation(parts: ResolvedParts, circuit_name: str) -> dict[str, str] | None:
-    """The recommendation columns of a coupler built as a T (``None`` for any other row)."""
+    """The recommendation columns of a coupler built as a T or an adjustable T (``None`` for
+    any other row)."""
+    if parts.adjustable_tee(circuit_name) is not None:
+        return {
+            "RecommendedStdKind": ADJUSTABLE_TEE_RECOMMENDATION_KIND,
+            "RecommendedStdValues": adjustable_tee_text(parts, circuit_name),
+            "RecommendedStdErrorPct": format_fixed(0.0, 1),
+            "RecommendationStatus": "recommended",
+            "RecommendationReason": "adjustable_capacitor_tee",
+            "RecommendationWarnings": "",
+        }
     tee = parts.tee(circuit_name)
     if tee is None:
         return None
@@ -199,8 +277,20 @@ def coupler_csv_columns(parts: ResolvedParts, circuit_name: str) -> list[str]:
     coupler = parts.coupler(circuit_name)
     if coupler is None:
         return [""] * len(CSV_COUPLER_HEADER)
-    tee = coupler.tee
     worst = coupler.worst_case_pct
+    adjustable = parts.adjustable_tee(circuit_name)
+    if adjustable is not None:
+        fixed = adjustable.split.fixed_parts_f
+        return [
+            coupler.kind,
+            format_fixed(adjustable.arm_f * 1e12, 2),
+            format_fixed(fixed[0] * 1e12, 2) if fixed else "",
+            "",
+            "",
+            format_fixed(worst, 2),
+            "",
+        ]
+    tee = coupler.tee if coupler.kind == "tee" else None
     return [
         coupler.kind,
         "" if tee is None else format_fixed(tee.arm_f * 1e12, 2),

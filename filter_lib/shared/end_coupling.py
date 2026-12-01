@@ -8,7 +8,9 @@ rule, ``bandpass/tapped_end.py``), so the option is a design input, not a part p
 
 ``auto`` taps an end whose series capacitor, calibrated first, would be below 1 pF (plan
 decision PD8: a design constant, never the part policy's smallest value); ``series`` and
-``tapped`` force the kind at both ends.
+``tapped`` force the kind at both ends. ``adjustable-tapped`` forces the tapped design too, and
+builds each end's part to ground as a fixed part plus a trimmer (or the trimmer alone) that
+alignment sets (``adjustable_parts``); its calculated design is the tapped one.
 
 A synthesis result carries a tapped end as its series part in ``c_end_in`` (``c_end_out``) and
 its shunt part in ``c_tap_in`` (``c_tap_out``); a series end has no ``c_tap_*`` key, so a
@@ -23,10 +25,11 @@ from collections.abc import Mapping
 END_AUTO = "auto"
 END_SERIES = "series"
 END_TAPPED = "tapped"
-END_COUPLING_CHOICES = (END_AUTO, END_SERIES, END_TAPPED)
+END_ADJUSTABLE_TAPPED = "adjustable-tapped"
+END_COUPLING_CHOICES = (END_AUTO, END_SERIES, END_TAPPED, END_ADJUSTABLE_TAPPED)
 DEFAULT_END_COUPLING = END_AUTO
 END_COUPLING_FLAG = "--end-coupling"
-END_COUPLING_MESSAGE = "End coupling must be auto, series, or tapped"
+END_COUPLING_MESSAGE = "End coupling must be auto, series, tapped, or adjustable-tapped"
 # ``auto`` taps an end whose calibrated series capacitor is below this (plan decision PD8).
 AUTO_TAPPED_BELOW_F = 1e-12
 
@@ -46,6 +49,12 @@ def require_end_coupling(value: object) -> str:
     if not isinstance(value, str) or value not in END_COUPLING_CHOICES:
         raise ValueError(END_COUPLING_MESSAGE)
     return value
+
+
+def synthesis_end_coupling(mode: str) -> str:
+    """The end coupling synthesis calculates for ``mode``: ``adjustable-tapped`` is the tapped
+    design (only its parts differ)."""
+    return END_TAPPED if mode == END_ADJUSTABLE_TAPPED else mode
 
 
 def has_end_coupling(result: Mapping) -> bool:

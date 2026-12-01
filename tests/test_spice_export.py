@@ -458,3 +458,55 @@ def test_a_capacitor_tee_is_written_as_two_arms_and_a_shunt_on_its_own_junction(
     assert "CK1" not in lines
     assert "CK1A,CK1B,CK1G=Cs12" in deck and "CK2A,CK2B,CK2G=Cs23" in deck
     assert "* part used: CK1 E24 capacitor T calculated=" in deck
+
+
+def test_adjustable_parts_are_written_with_their_trimmers_and_series_inductances(
+    monkeypatch, capsys
+):
+    """R1 with an adjustable T and adjustable tapped ends: each T's trimmer ``CTRIM_CK<i>`` runs
+    from its junction to ground through ``LTRIM_CK<i>``; each end's trimmer ``CTRIM_CIN``
+    (``CTRIM_COUT``) runs from its tap to ground through ``LTRIM_CIN``; the names comment lists
+    a T's parts with commas, its trimmer among them, and joins an end's part to ground and its
+    trimmer with ``+``."""
+    from filter_lib.design import DesignRequest, design, export_spice
+    from tests.cli_parity_helpers import cli_stdout
+
+    deck = cli_stdout(
+        monkeypatch,
+        capsys,
+        *("bp", "ch", "top", "-f", "144MHz", "-b", "5MHz", "-n", "3", "-r", "0.1"),
+        *("--coupler-parts", "adjustable-tee", "--end-coupling", "adjustable-tapped"),
+        *("--format", "spice", "--spice-realization", "chosen-parts"),
+    )
+    lines = {line.split()[0]: line.split()[1:] for line in deck.splitlines() if line[:1] in "CL"}
+    for index in (1, 2):
+        junction = lines[f"CK{index}A"][1]
+        trimmer = lines[f"CTRIM_CK{index}"]
+        assert trimmer[0] == junction
+        assert lines[f"LTRIM_CK{index}"] == [trimmer[1], "0", "1e-08"]
+        assert lines[f"CSTRAY_CK{index}G"][:2] == [junction, "0"]
+    for name, tap in (("CIN", "4"), ("COUT", "5")):
+        trimmer = lines[f"CTRIM_{name}"]
+        assert trimmer[0] == tap
+        assert lines[f"LTRIM_{name}"][1] == "0"
+    names = next(line for line in deck.splitlines() if line.startswith("* names:"))
+    assert "CK1A,CK1B,CTRIM_CK1=Cs12" in names
+    assert "CIN2+CTRIM_CIN=Ce_in2" in names
+    assert "* part used: CK1 E24 adjustable capacitor T calculated=" in deck
+    assert "* trimmer: CTRIM_CIN is this tapped end's trimmer" in deck
+    assert "CTRIM_CK1" not in export_spice(
+        design(
+            DesignRequest(
+                "bandpass",
+                "chebyshev",
+                "top",
+                144e6,
+                50.0,
+                3,
+                0.1,
+                bandwidth_hz=5e6,
+                coupler_parts="adjustable-tee",
+            )
+        ),
+        "exact",
+    )

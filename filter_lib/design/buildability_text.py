@@ -29,7 +29,16 @@ from ..shared.inductor_suggestion import (
     INDUCTOR_SUGGESTIONS_FLAG,
     KIND_LABELS,
 )
-from .coupler_option_inputs import COUPLER_PARTS_FLAG, COUPLER_PARTS_LABEL
+from .coupler_option_inputs import (
+    COUPLER_PARTS_FLAG,
+    COUPLER_PARTS_LABEL,
+    COUPLER_PARTS_OPTION_CHOICES,
+)
+from .end_coupling_option_inputs import (
+    END_COUPLING_FLAG,
+    END_COUPLING_LABEL,
+    END_COUPLING_OPTION_CHOICES,
+)
 from .inductor_option_inputs import (
     BUILD_INDUCTORS_CHOICES,
     BUILD_INDUCTORS_LABEL,
@@ -96,6 +105,39 @@ def _plural(parts: tuple[str, ...], one: str, many: str) -> str:
 
 SUB_PF_HINT = control_hint(SUB_PF_OPTION_LABEL, SUB_PF_CLI_FLAG)
 COUPLER_PARTS_HINT = control_hint(COUPLER_PARTS_LABEL, f"{COUPLER_PARTS_FLAG} tee")
+ADJUSTABLE_TEE = "adjustable-tee"
+ADJUSTABLE_TAPPED = "adjustable-tapped"
+
+
+def _set_choice(label: str, choices, flag: str, value: str) -> str:
+    """``"Coupler parts" is Adjustable capacitor T (--coupler-parts adjustable-tee)``."""
+    return f'"{label}" is {_choice_label(choices, value)} ({flag} {value})'
+
+
+ADJUSTABLE_TEE_SETTING = _set_choice(
+    COUPLER_PARTS_LABEL, COUPLER_PARTS_OPTION_CHOICES, COUPLER_PARTS_FLAG, ADJUSTABLE_TEE
+)
+ADJUSTABLE_END_SETTING = _set_choice(
+    END_COUPLING_LABEL, END_COUPLING_OPTION_CHOICES, END_COUPLING_FLAG, ADJUSTABLE_TAPPED
+)
+
+
+def adjustable_tee_offer(trimmers: int) -> str:
+    """The verdict's offer of adjustable Ts (spec section 6), after the coupler limit's line:
+    shown only when part resolution found an adjustable fit for every coupler."""
+    more = "one more trimmer" if trimmers == 1 else f"{trimmers} more trimmers"
+    return (
+        f" An adjustable capacitor T would let alignment set the coupling, with {more}, when "
+        f"{ADJUSTABLE_TEE_SETTING}."
+    )
+
+
+# The verdict's offer of adjustable tapped ends (spec section 8), after the end limit's line or
+# a tapped end with no catalogued pair: shown only when part resolution found a fit for both.
+ADJUSTABLE_END_OFFER = (
+    " An adjustable tapped end would let alignment set the input and output loading, with two "
+    f"more trimmers, when {ADJUSTABLE_END_SETTING}."
+)
 BUILD_HINT = control_hint(BUILD_OPTION_LABEL, SIM_BUILD_FLAG)
 # The tank impedance control (its wizard and web label is the coupling advice's too).
 RESONATOR_IMPEDANCE_LABEL = "Resonator impedance"
@@ -160,13 +202,16 @@ def fit_not_demonstrated_line(parts: tuple[str, ...]) -> str:
     )
 
 
-def no_tapped_pair_line(parts: tuple[str, ...]) -> str:
-    """A tapped end with no catalogued pair: a series part would change the design."""
+def no_tapped_pair_line(parts: tuple[str, ...], offer: str = "") -> str:
+    """A tapped end with no catalogued pair: a series part would change the design.
+
+    ``offer`` is ``ADJUSTABLE_END_OFFER`` when an adjustable tapped end fits.
+    """
     return _line(
         BECAUSE,
         f"no catalogued pair of parts fits the tapped end {_names(parts)} at its calculated "
         "values, and a series part would change the design. A lower "
-        f"{RESONATOR_IMPEDANCE_HINT} gives the tap larger values.",
+        f"{RESONATOR_IMPEDANCE_HINT} gives the tap larger values.{offer}",
     )
 
 
@@ -244,27 +289,35 @@ def over_limit_pct(pct, limit_pct: float) -> str:
     return f"{float(exact):.15f}%"
 
 
-def coupler_error_line(parts: tuple[str, ...], worst_case: str, limit_pct: float) -> str:
-    """Couplers between resonators whose worst case is above the coupler limit (X_CK)."""
+def coupler_error_line(
+    parts: tuple[str, ...], worst_case: str, limit_pct: float, offer: str = ""
+) -> str:
+    """Couplers between resonators whose worst case is above the coupler limit (X_CK).
+
+    ``offer`` is ``adjustable_tee_offer`` when an adjustable T fits every coupler.
+    """
     subject = _plural(parts, f"coupler {_names(parts)} may", f"couplers {_names(parts)} may each")
     return _line(
         MISSED_LIMIT,
         f"{subject} be off by up to {worst_case} (limit {limit_pct:g}%), with every part at "
-        "either end of its tolerance; the bandwidth follows the coupling.",
+        f"either end of its tolerance; the bandwidth follows the coupling.{offer}",
     )
 
 
-def end_error_line(parts: tuple[str, ...], ends: int, worst_case: str, limit_pct: float) -> str:
+def end_error_line(
+    parts: tuple[str, ...], ends: int, worst_case: str, limit_pct: float, offer: str = ""
+) -> str:
     """Ends whose parts may set the external Q further off than the end limit (X_end).
 
-    ``parts`` are the end capacitors (a tapped end's two parts) of ``ends`` ends.
+    ``parts`` are the end capacitors (a tapped end's two parts) of ``ends`` ends; ``offer`` is
+    ``ADJUSTABLE_END_OFFER`` when an adjustable tapped end fits.
     """
     each = " each" if ends > 1 else ""
     return _line(
         MISSED_LIMIT,
         f"the external Q set by {_names(parts)} may{each} be off by up to {worst_case} (limit "
         f"{limit_pct:g}%), with every part at either end of its tolerance; the passband's "
-        "shape and its match to the source and load follow it.",
+        f"shape and its match to the source and load follow it.{offer}",
     )
 
 
@@ -397,6 +450,37 @@ def coupler_fallback_line(parts: tuple[str, ...], tanks: str | None, forced: boo
     return _line(ASSUMES, f"{_names(parts)} {built}{asked}: {reason}.")
 
 
+ADJUSTABLE_TEE_HINT = control_hint(COUPLER_PARTS_LABEL, f"{COUPLER_PARTS_FLAG} {ADJUSTABLE_TEE}")
+ADJUSTABLE_END_HINT = control_hint(END_COUPLING_LABEL, f"{END_COUPLING_FLAG} {ADJUSTABLE_TAPPED}")
+
+
+def adjustable_tee_fallback_line(parts: tuple[str, ...], as_tee: bool) -> str:
+    """Couplers asked as adjustable Ts but built as fixed capacitor Ts (``as_tee``) or as their
+    direct parts: no adjustable T's trimmer covers what its part to ground must reach while
+    the tanks keep a fit."""
+    if as_tee:
+        built = _plural(parts, "is built as a capacitor T", "are built as capacitor Ts")
+    else:
+        built = _plural(parts, "is built as its direct part", "are built as their direct parts")
+    return _line(
+        ASSUMES,
+        f"{_names(parts)} {built} although {ADJUSTABLE_TEE_HINT} asked for an adjustable "
+        "capacitor T: no packaged trimmer covers what its part to ground must reach while every "
+        "tank beside it keeps a fit.",
+    )
+
+
+def adjustable_end_fallback_line(parts: tuple[str, ...]) -> str:
+    """Tapped ends asked as adjustable but built as a fixed pair."""
+    built = _plural(parts, "is built as a fixed tapped pair", "are built as fixed tapped pairs")
+    return _line(
+        ASSUMES,
+        f"{_names(parts)} {built} although {ADJUSTABLE_END_HINT} asked for an adjustable "
+        "tapped end: no packaged trimmer covers what its part to ground must reach while the end "
+        "tank keeps a fit.",
+    )
+
+
 def toroid_line(parts: tuple[str, ...], tolerance_pct: float) -> str:
     """Toroid windings: an assumed tolerance, and no RF Q or self-resonance check."""
     are = _plural(parts, "is a toroid winding", "are toroid windings")
@@ -409,7 +493,8 @@ def toroid_line(parts: tuple[str, ...], tolerance_pct: float) -> str:
 
 
 def trimmer_series_inductance_line(parts: tuple[str, ...], inductance_text: str) -> str:
-    """Tank trimmers: every fit holds only up to the series inductance it assumes."""
+    """Trimmers (of tanks, adjustable Ts and adjustable tapped ends): every fit holds only up
+    to the series inductance it assumes."""
     trimmer = _plural(parts, "the trimmer of", "the trimmers of")
     has = _plural(parts, "has", "have")
     return _line(ASSUMES, f"{trimmer} {_names(parts)} {has} {inductance_text}.")

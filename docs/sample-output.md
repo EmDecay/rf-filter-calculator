@@ -230,7 +230,9 @@ uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5
 Verdict: Can be built with catalogued parts, but misses a limit
   Missed limit: couplers Cs12, Cs23 may each be off by up to 14.6% (limit 10%),
     with every part at either end of its tolerance; the bandwidth follows the
-    coupling.
+    coupling. An adjustable capacitor T would let alignment set the coupling,
+    with 2 more trimmers, when "Coupler parts" is Adjustable capacitor T
+    (--coupler-parts adjustable-tee).
   Not checked: how much part tolerances move the band edges. Turn on "Simulate
     the built filter" (--sim-build) to check it.
   Assumes: the trimmers of Cp1–Cp3 have at most 10.00 nH series inductance (an
@@ -435,10 +437,16 @@ Response Check:      Passed (simulated circuit matches the requested response)
 Verdict: Can be built with catalogued parts, but misses a limit
   Missed limit: the external Q set by Ce_in1, Ce_in2 may be off by up to 27.0%
     (limit 20%), with every part at either end of its tolerance; the passband's
-    shape and its match to the source and load follow it.
+    shape and its match to the source and load follow it. An adjustable tapped
+    end would let alignment set the input and output loading, with two more
+    trimmers, when "End coupling" is Adjustable tapped capacitors
+    (--end-coupling adjustable-tapped).
   Missed limit: the external Q set by Ce_out1, Ce_out2 may be off by up to 24.0%
     (limit 20%), with every part at either end of its tolerance; the passband's
-    shape and its match to the source and load follow it.
+    shape and its match to the source and load follow it. An adjustable tapped
+    end would let alignment set the input and output loading, with two more
+    trimmers, when "End coupling" is Adjustable tapped capacitors
+    (--end-coupling adjustable-tapped).
 ...
 Tapped ends change the response far from the passband: each tap's part to ground shunts high
 frequencies, so far above the band the rejection differs from series end capacitors.
@@ -557,6 +565,83 @@ COUT1 3 5 4.17470185446e-12
 COUT2 5 0 2.7988940805e-11
 RLOAD 5 0 50
 ```
+
+## Band-Pass Adjustable Coupling
+
+The 144 MHz, 5 MHz band-pass builds its couplers as capacitor Ts whose worst case misses the
+10% coupler limit, so its verdict offers the [adjustable capacitor T](user-guide.md#adjustable-coupling)
+(excerpt):
+
+```bash
+uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24
+```
+
+```text
+Verdict: Can be built with catalogued parts, but misses a limit
+  Missed limit: couplers Cs12, Cs23 may each be off by up to 14.5% (limit 10%),
+    with every part at either end of its tolerance; the bandwidth follows the
+    coupling. An adjustable capacitor T would let alignment set the coupling,
+    with 2 more trimmers, when "Coupler parts" is Adjustable capacitor T
+    (--coupler-parts adjustable-tee).
+```
+
+With that option each coupler's part to ground is a trimmer that alignment sets: its worst case
+is 0%, so no coupler misses the limit, and its trimmer joins the series-inductance assumption
+(excerpt):
+
+```bash
+uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24 --coupler-parts adjustable-tee
+```
+
+```text
+Verdict: Can be built with catalogued parts; some checks did not run
+  Not checked: how much part tolerances move the band edges. Turn on "Simulate
+    the built filter" (--sim-build) to check it.
+  Assumes: the trimmers of Cp1, Cp3, Cs12, Cs23 have at most 10.00 nH series
+    inductance (an assumption; the maker states no bound).
+  Assumes: the trimmer of Cp2 has at most 6.37 nH series inductance (the bound
+    from its minimum SRF of 850 MHz at its maximum).
+...
+An adjustable capacitor T, or an adjustable tapped end, has a fixed part plus a
+trimmer (or the trimmer alone) as its part to ground; aligning the trimmer sets
+the coupling or the end's loading, so its parts' tolerances do not spread it (see
+Adjustable Coupling).
+...
+Cs12 calculated 507.10 fF
+  Use:            adjustable capacitor T, 1.60 pF arms, trimmer alone to ground
+                  (trimmer KP4HV); alignment sets the coupling (see Adjustable
+                  Coupling)
+...
+Adjustable Coupling
+──────────────────────────────────────────────────
+Each adjustable capacitor T's part to ground, and each adjustable tapped end's, is a
+  fixed part plus a trimmer (or the trimmer alone). Alignment sets the trimmer so the T
+  couples its tanks as the calculated coupler does, or so the port takes the calculated
+  design's loading from the end tank, at the tank frequency (143.962 MHz); then the
+  tanks are tuned. A trimmer fits when its guaranteed range there holds what it must
+  supply with every other part of its T or tapped end at either end of its tolerance.
+  Every fit assumes the trimmer's series inductance, so it is not guaranteed. See the
+  alignment guide in docs/tips-and-best-practices.md.
+
+Cs12 (1.60 pF arms): no fixed part, trimmer Knowles KP4HV (or KF4HV, KT4HV, KJ4HV,
+  KM4HV), 0.60–4.00 pF guaranteed
+  Together they must reach 0.69–3.05 pF at 143.962 MHz over both arms (1.60 pF ±0.25 pF
+    each) and the junction stray (0 to 0.20 pF); the trimmer must supply 0.69–3.05 pF,
+    and its range there is 0.60–4.00 pF, assuming at most 10.00 nH series inductance (an
+    assumption; the maker states no bound).
+  Voltronics K_HV series PTFE trimmer; KP4HV: lead style P; KF4HV: lead style F; KT4HV:
+    lead style T; KJ4HV: lead style J; KM4HV: lead style M; PTFE, TC 50±50 ppm/C, 1000
+    V; Q as stated: 2000 at 100 MHz, maximum rated C, without terminals (not labelled a
+    minimum); range measurement frequency not stated.
+  Source: Knowles, Trimmers and Non-Magnetic Components catalog, R5 (PDF dated
+    2024-08-22), p. 33
+...
+```
+
+The section follows Tank Trimmers and lists Cs23 the same way. JSON gives each adjustable T's
+`coupler_parts.adjustable` (`arm`, `shunt`, `tank_loading_farads`), and with `--sim-build`
+each case's coupling settings add `role`, `target_s`, `achieved_s`, `residual` and
+`leftover_conductance_s`; see [Adjustable coupling](user-guide.md#adjustable-coupling).
 
 ## Band Presets
 
@@ -690,7 +775,9 @@ uv run filter-calc bp ch top --band 2m -n 3 -r 0.1
 Verdict: Can be built with catalogued parts, but misses a limit
   Missed limit: couplers Cs12, Cs23 may each be off by up to 13.3% (limit 10%),
     with every part at either end of its tolerance; the bandwidth follows the
-    coupling.
+    coupling. An adjustable capacitor T would let alignment set the coupling,
+    with 2 more trimmers, when "Coupler parts" is Adjustable capacitor T
+    (--coupler-parts adjustable-tee).
   Not checked: how much part tolerances move the band edges. Turn on "Simulate
     the built filter" (--sim-build) to check it.
   Assumes: the trimmers of Cp1, Cp3 have at most 10.00 nH series inductance (an

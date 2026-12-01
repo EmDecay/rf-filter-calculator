@@ -27,7 +27,7 @@ from tests.cli_parity_helpers import cli_stdout
 # oracle's within this relative tolerance (both calibrations converge far tighter).
 CALIBRATED_REL = 1e-6
 
-IMPLEMENTED_THROUGH_PHASE = 8
+IMPLEMENTED_THROUGH_PHASE = 9
 LAST_PHASE = 11
 FIXTURE = Path(__file__).parent / "fixtures" / "buildable_matrix_expectations.json"
 INDUCTOR_KINDS = ("toroid", "air-coil", "chip")
@@ -132,7 +132,7 @@ NAMED_CELLS = {
     "S1": ("preset-2m-bp", None),
     "S2": ("narrow-bp-430-440", None),
     "S3": ("regression-r1", ["--coupler-parts", "adjustable-tee"]),
-    "S4": (None, None),
+    "S4": ("preset-2m-bp-n9", ["--end-coupling", "adjustable-tapped"]),
     "S5": ("preset-2m-bp", None),
     "S6": (["preset-160m-bp", "preset-80m-bp"], None),
     "F1": ("non-us-bp-70mhz-1pct", None),
@@ -810,8 +810,45 @@ def _tapped_ends_build(item: dict) -> None:
     assert verdict["value"]["headline"] in ("H3", "H4", "H5")
 
 
+def _adjustable_meets_z(item: dict):
+    """The named cell, built with its adjustable option, has a nonempty set of cases whose
+    trimmers all reach their settings, and every one of them meets Z (spec section 13), as an
+    independent Z measures it (``tests/adjustable_cell_definitions.py``)."""
+    from tests.adjustable_cell_definitions import MET, adjustable_run
+
+    cell = next(cell for cell in _cells() if cell["id"] == item["cell"])
+    run = adjustable_run(_argv(cell, IMPLEMENTED_THROUGH_PHASE), item["extra_argv"])
+    assert run.reachable
+    assert [case.case_id for case in run.reachable if case.status != MET] == []
+    return run
+
+
+def _adjustable_tee_success(item: dict) -> None:
+    """S3: every coupler between resonators is an adjustable T, and the cell meets Z."""
+    run = _adjustable_meets_z(item)
+    couplers = run.outcome.parts.couplers
+    assert couplers and all(coupler.kind == "adjustable-tee" for coupler in couplers.values())
+    assert item["cell"] in _fixture()["limited_cells"]["coupling_limited"]
+
+
+def _adjustable_end_success(item: dict) -> None:
+    """S4: both ends are adjustable tapped ends, every end trimmer reaches its setting in every
+    reachable case (so X_end is met: the external Q is the calculated design's), and the
+    end-limited cell meets Z."""
+    run = _adjustable_meets_z(item)
+    ends = run.outcome.parts.ends
+    assert ends and all(end.adjustable is not None for end in ends.values())
+    assert all(end.worst_case == 0 for end in ends.values())
+    for case, ok in zip(run.outcome.build_analysis.cases, run.reached):
+        if ok:
+            assert all(s.in_range for s in case.tuning.settings if s.role == "end"), case.case_id
+    assert item["cell"] in _fixture()["limited_cells"]["end_limited"]
+
+
 # Named outcomes that hold through a cell's own fields; the rest get checkers in their phases.
 NAMED_CHECKERS = {
+    "S3": _adjustable_tee_success,
+    "S4": _adjustable_end_success,
     "S1": _tee_on_preset,
     "S2": _tapped_ends_build,
     "F2": _every_inductor_has_a_part,

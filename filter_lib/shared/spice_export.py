@@ -25,10 +25,14 @@ from .circuit_display_names import (
 )
 from .circuit_model import CircuitElement
 from .component_realization import (
+    ADJUSTABLE_END_METHOD,
+    ADJUSTABLE_TEE_METHOD,
     CAPACITOR_TEE_METHOD,
     FIXED_PLUS_TRIMMER_METHOD,
     TAPPED_END_METHOD,
 )
+from .coupling_tuning import ROLE_COUPLING, ROLE_END
+from .end_coupling import end_coupler_of
 from .eseries import BELOW_FLOOR_STATUS, BELOW_SMALLEST_SOURCED_STATUS, TOLERANCE_NOT_SOURCED
 from .inductor_suggestion import (
     KIND_LABELS,
@@ -131,7 +135,9 @@ def _part_description(substitution: ComponentSubstitution, eseries: str) -> str:
         return f"{eseries} capacitor T"
     if substitution.method == TAPPED_END_METHOD:
         return f"{eseries} part of a tapped pair"
-    if substitution.method == FIXED_PLUS_TRIMMER_METHOD:
+    if substitution.method == ADJUSTABLE_TEE_METHOD:
+        return f"{eseries} adjustable capacitor T"
+    if substitution.method in (FIXED_PLUS_TRIMMER_METHOD, ADJUSTABLE_END_METHOD):
         return (
             f"{eseries} fixed part{fine} plus trimmer"
             if substitution.physical_parts
@@ -184,6 +190,12 @@ def _nominal_comments(realization: NominalRealization, parts: ResolvedParts) -> 
         if substitution.method == CAPACITOR_TEE_METHOD:
             arm, _arm, shunt = substitution.physical_parts
             details[3:3] = [f"arms={_number(arm)}", f"shunt={_number(shunt)}"]
+        if substitution.method == ADJUSTABLE_TEE_METHOD:
+            arm, _arm, *fixed = substitution.physical_parts
+            shunt = f"shunt={_number(fixed[0])}" if fixed else "shunt=none"
+            details[3:4] = [f"arms={_number(arm)}", shunt]
+        if trimmer is not None and trimmer.setting.residual is not None:
+            details.append(f"residual={trimmer.setting.residual:.3g}")
         comments.append("* part used: " + _comment(" ".join(details)))
         if substitution.method == CAPACITOR_TEE_METHOD:
             name = substitution.logical_name
@@ -192,7 +204,18 @@ def _nominal_comments(realization: NominalRealization, parts: ResolvedParts) -> 
                 f"{name}G the shunt from the junction to ground; nominal is the coupling the T "
                 "gives with its junction stray"
             )
-        if substitution.stray_capacitance_f and substitution.method == CAPACITOR_TEE_METHOD:
+        if substitution.method == ADJUSTABLE_TEE_METHOD:
+            name = substitution.logical_name
+            shunt = f"{name}G and " if len(substitution.physical_parts) > 2 else ""
+            comments.append(
+                f"* adjustable capacitor T: {name}A and {name}B are its arms through a junction "
+                f"node, {shunt}{TRIMMER_PREFIX}{name} its part to ground; alignment sets the "
+                "trimmer so the T couples as the calculated coupler at the tank frequency"
+            )
+        if substitution.stray_capacitance_f and substitution.method in (
+            CAPACITOR_TEE_METHOD,
+            ADJUSTABLE_TEE_METHOD,
+        ):
             comments.append(
                 f"* stray: {STRAY_PREFIX}{substitution.logical_name}G is the assumed stray at "
                 "this T's junction, the same in every tolerance case"
@@ -208,20 +231,47 @@ def _nominal_comments(realization: NominalRealization, parts: ResolvedParts) -> 
                 f"across {across}, the same in every tolerance case"
             )
         if trimmer is not None:
+            role = trimmer.setting.role
+            # A trimmer is named after its tank, its coupler or its end (``CTRIM_CIN``).
+            owner = (
+                end_coupler_of(substitution.logical_name)
+                if role == ROLE_END
+                else substitution.logical_name
+            )
             inductance = (
-                f" in series with {TRIMMER_INDUCTANCE_PREFIX}{substitution.logical_name}, the "
+                f" in series with {TRIMMER_INDUCTANCE_PREFIX}{owner}, the "
                 "series inductance its fit assumes"
                 if trimmer.series_inductance_h
                 else ""
             )
-            outcome = (
-                "the setting restores the calculated design's susceptance at the tank frequency"
-                if trimmer.setting.in_range
-                else "the trimmer cannot reach what the tank needs there, so it is at the end of "
-                "its range and the tank is not tuned"
+            whose, sets, fails = {
+                ROLE_COUPLING: (
+                    "this T's",
+                    "the setting sets the T's coupling to the calculated coupler's at the tank "
+                    "frequency",
+                    "the trimmer cannot reach the coupling, so it is at the end of its range and "
+                    "the coupling is not set",
+                ),
+                ROLE_END: (
+                    "this tapped end's",
+                    "the setting sets the loading the port takes from the end tank to the "
+                    "calculated design's at the tank frequency",
+                    "the trimmer cannot reach the loading, so it is at the end of its range and "
+                    "the loading is not set",
+                ),
+            }.get(
+                role,
+                (
+                    "this tank's",
+                    "the setting restores the calculated design's susceptance at the tank "
+                    "frequency",
+                    "the trimmer cannot reach what the tank needs there, so it is at the end of "
+                    "its range and the tank is not tuned",
+                ),
             )
+            outcome = sets if trimmer.setting.in_range else fails
             comments.append(
-                f"* trimmer: {TRIMMER_PREFIX}{substitution.logical_name} is this tank's trimmer "
+                f"* trimmer: {TRIMMER_PREFIX}{owner} is {whose} trimmer "
                 f"at its nominal setting{inductance}; {outcome}"
             )
         if substitution.self_capacitance_f is not None:
@@ -257,9 +307,15 @@ def _limitations_comment(nominal: NominalRealization | None) -> str:
             if has_self_capacitance
             else ""
         )
+        # A design with an adjustable T or tapped end has trimmers beside its tanks' too.
+        adjustable = any(
+            item.trimmer is not None and item.trimmer.setting.role != "tank"
+            for item in nominal.substitutions
+        )
+        whose = "each trimmer" if adjustable else "each tank's trimmer"
         return (
-            f"* limitations: chosen parts at nominal values plus{stray}{chips} and each tank's "
-            "trimmer at its nominal setting with its assumed series inductance; no other "
+            f"* limitations: chosen parts at nominal values plus{stray}{chips} and {whose} "
+            "at its nominal setting with its assumed series inductance; no other "
             "layout, parasitic (capacitor ESL, package), SRF, temperature, or power effects"
         )
     if has_self_capacitance:

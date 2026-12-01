@@ -733,6 +733,10 @@ SELECTORS = {
     # The tapped ends: every pair within the bounds, and the kept list.
     "tapped_options": {"shared/tapped_end_parts.py"},
     "tapped_candidates": set(),
+    # The adjustable T and tapped end (their splits come from the knob split search).
+    "adjustable_tee_options": set(),
+    "adjustable_end_options": set(),
+    "knob_splits": {"shared/adjustable_parts.py"},
 }
 
 

@@ -10,12 +10,19 @@ from .build_types import (
     TrimmerSetting,
     TrimmerUse,
 )
-from .circuit_display_names import SELF_CAPACITANCE_PREFIX, STRAY_PREFIX, display_component_name
+from .circuit_display_names import (
+    SELF_CAPACITANCE_PREFIX,
+    STRAY_PREFIX,
+    TRIMMER_PREFIX,
+    display_component_name,
+)
 from .circuit_model import CircuitElement
-from .end_coupling import tapped_shunt_name
+from .coupling_tuning import ROLE_COUPLING, ROLE_END, KnobPlan, knob_range
+from .end_coupling import tapped_series_name, tapped_shunt_name
 from .eseries import ESeriesMatch, MatchPolicy
 from .inductor_suggestion import SUGGESTED_INDUCTOR_METHOD, InductorSuggestion
 from .resolved_parts import CouplerRealization, EndRealization, InductorParts
+from .tank_susceptance import TWO_PI
 from .tank_trimmers import TankParts
 from .tank_tuning import TrimmerPlan, plan_trimmer, trimmer_element
 
@@ -27,6 +34,10 @@ CAPACITOR_TEE_METHOD = "capacitor_tee"
 # with no catalogued pair, held at its calculated values.
 TAPPED_END_METHOD = "tapped_end_part"
 TAPPED_END_HELD_METHOD = "tapped_end_calculated"
+# The JSON ``method`` of a coupler built as an adjustable capacitor T (its shunt a fixed part
+# plus a trimmer, or the trimmer alone), and of an adjustable tapped end's part to ground.
+ADJUSTABLE_TEE_METHOD = "adjustable_capacitor_tee"
+ADJUSTABLE_END_METHOD = "adjustable_tapped_end_part"
 
 
 def no_tapped_pair_warning(element_name: str) -> str:
@@ -246,6 +257,230 @@ def realize_tapped_part(
         status="recommended",
     )
     return [physical], substitution, []
+
+
+def _part(
+    element: CircuitElement, name: str, node1: int, node2: int, value, fraction, q, reference
+):
+    """A catalogued part standing for ``element`` (its logical part) at its own tolerance."""
+    return _with_loss(
+        replace(
+            element,
+            name=name,
+            node1=node1,
+            node2=node2,
+            value=value,
+            logical_name=element.name,
+            series_resistance_ohm=0.0,
+            quality_factor=None,
+            loss_reference_frequency_hz=None,
+            tolerance=fraction,
+        ),
+        q,
+        reference,
+    )
+
+
+def _knob_trimmer(
+    name: str,
+    logical_name: str,
+    node: int,
+    split,
+    q: float | None,
+    reference_hz: float,
+) -> CircuitElement:
+    """A coupling or end trimmer from ``node`` to ground at its lowest setting, with the series
+    inductance its fit assumes (``coupling_tuning`` sets it once the circuit is built)."""
+    base = CircuitElement(name.removeprefix(TRIMMER_PREFIX), node, 0, "C", 1.0)
+    trimmer = trimmer_element(
+        base, split.series_inductance_h, split.trimmer.cmin_max_f, q, reference_hz
+    )
+    return replace(trimmer, logical_name=logical_name)
+
+
+def _trimmer_use(split, range_f, frequency_hz: float, name: str, role: str) -> TrimmerUse:
+    trimmer = split.trimmer
+    return TrimmerUse(
+        maker=trimmer.maker,
+        family=trimmer.family,
+        part_numbers=trimmer.part_numbers,
+        series_inductance_h=split.series_inductance_h,
+        series_inductance_assumed=split.series_inductance_assumed,
+        range_f=range_f,
+        tuning_frequency_hz=frequency_hz,
+        # Replaced by the setting once the circuit is complete.
+        setting=TrimmerSetting(name, 0.0, trimmer.cmin_max_f, 0.0, False, role=role),
+    )
+
+
+def realize_adjustable_tee(
+    element: CircuitElement,
+    coupler: CouplerRealization,
+    junction: int,
+    quality_factor: float | None,
+    reference_frequency_hz: float,
+    frequency_hz: float,
+) -> tuple[list[CircuitElement], ComponentSubstitution, KnobPlan]:
+    """Realize coupler ``element`` as its adjustable T on the new node ``junction``.
+
+    The arms ``CK<i>A`` and ``CK<i>B`` and the fixed part ``CK<i>G`` (if any) vary by their own
+    tolerances; the junction stray ``CSTRAY_CK<i>G`` and the trimmer ``CTRIM_CK<i>`` (with its
+    series inductance) are fixed. The knob plan sets the trimmer so the T's transfer
+    susceptance is the calculated coupler's at ``frequency_hz``.
+    """
+    tee = coupler.adjustable
+    assert tee is not None
+    q, reference = quality_factor, reference_frequency_hz
+    fraction = tee.arm_tolerance_fraction
+    physical = [
+        _part(
+            element, f"{element.name}A", element.node1, junction, tee.arm_f, fraction, q, reference
+        ),
+        _part(
+            element, f"{element.name}B", junction, element.node2, tee.arm_f, fraction, q, reference
+        ),
+    ]
+    split = tee.split
+    shunt_names = []
+    if split.fixed_parts_f:
+        name = f"{element.name}{TEE_SHUNT_SUFFIX}"
+        physical.append(
+            _part(
+                element,
+                name,
+                junction,
+                0,
+                split.fixed_parts_f[0],
+                split.fixed_tolerance_fractions[0],
+                q,
+                reference,
+            )
+        )
+        shunt_names.append(name)
+    stray = coupler.junction_stray_f
+    if stray:
+        shunt = CircuitElement(f"{element.name}{TEE_SHUNT_SUFFIX}", junction, 0, "C", 1.0)
+        physical.append(stray_element(shunt, stray))
+        shunt_names.append(physical[-1].name)
+    trimmer_name = f"{TRIMMER_PREFIX}{element.name}"
+    physical.append(_knob_trimmer(trimmer_name, element.name, junction, split, q, reference))
+    knob, relied = knob_range(split.trimmer, split.series_inductance_h, frequency_hz, q, reference)
+    plan = KnobPlan(
+        role=ROLE_COUPLING,
+        name=element.name,
+        trimmer_element=trimmer_name,
+        series=(physical[0].name, physical[1].name),
+        shunt=tuple(shunt_names),
+        series_inductance_h=split.series_inductance_h,
+        knob_f=knob,
+        range_f=relied,
+        frequency_hz=frequency_hz,
+        target=TWO_PI * frequency_hz * element.value,
+        q=q,
+        reference_hz=reference,
+    )
+    substitution = ComponentSubstitution(
+        logical_name=element.name,
+        kind="C",
+        calculated_value=element.value,
+        # Aligned, the T couples as the calculated coupler.
+        nominal_value=element.value,
+        physical_parts=(tee.arm_f, tee.arm_f, *split.fixed_parts_f),
+        method=ADJUSTABLE_TEE_METHOD,
+        status="recommended",
+        stray_capacitance_f=stray or None,
+        trimmer=_trimmer_use(split, relied, frequency_hz, element.name, ROLE_COUPLING),
+    )
+    return physical, substitution, plan
+
+
+def realize_adjustable_end_part(
+    element: CircuitElement,
+    end: EndRealization,
+    quality_factor: float | None,
+    reference_frequency_hz: float,
+    frequency_hz: float,
+    port_ohm: float,
+) -> tuple[list[CircuitElement], ComponentSubstitution, KnobPlan | None]:
+    """Realize one part of an adjustable tapped end.
+
+    Its part to the tank (``CIN1``) is the catalogued C1 at its own tolerance. Its part to
+    ground (``CIN2``) is the fixed part (if any) at its tolerance and the trimmer
+    ``CTRIM_CIN`` with its series inductance, whose knob plan sets the loading the port
+    (``port_ohm`` in the build) takes from the end tank to the calculated design's.
+    """
+    adjustable = end.adjustable
+    assert adjustable is not None
+    q, reference = quality_factor, reference_frequency_hz
+    if element.name == tapped_series_name(end.name):
+        value = adjustable.series_f
+        physical = _part(
+            element,
+            element.name,
+            element.node1,
+            element.node2,
+            value,
+            adjustable.series_tolerance_fraction,
+            q,
+            reference,
+        )
+        substitution = ComponentSubstitution(
+            logical_name=element.name,
+            kind="C",
+            calculated_value=element.value,
+            nominal_value=value,
+            physical_parts=(value,),
+            method=TAPPED_END_METHOD,
+            status="recommended",
+        )
+        return [physical], substitution, None
+    split = adjustable.split
+    tap = element.node1 if element.node2 == 0 else element.node2
+    physical = []
+    shunt_names = []
+    if split.fixed_parts_f:
+        physical.append(
+            _part(
+                element,
+                element.name,
+                element.node1,
+                element.node2,
+                split.fixed_parts_f[0],
+                split.fixed_tolerance_fractions[0],
+                q,
+                reference,
+            )
+        )
+        shunt_names.append(element.name)
+    trimmer_name = f"{TRIMMER_PREFIX}{end.name}"
+    physical.append(_knob_trimmer(trimmer_name, element.name, tap, split, q, reference))
+    knob, relied = knob_range(split.trimmer, split.series_inductance_h, frequency_hz, q, reference)
+    plan = KnobPlan(
+        role=ROLE_END,
+        name=end.name,
+        trimmer_element=trimmer_name,
+        series=(tapped_series_name(end.name),),
+        shunt=tuple(shunt_names),
+        series_inductance_h=split.series_inductance_h,
+        knob_f=knob,
+        range_f=relied,
+        frequency_hz=frequency_hz,
+        target=adjustable.target_s,
+        q=q,
+        reference_hz=reference,
+        port_ohm=port_ohm,
+    )
+    substitution = ComponentSubstitution(
+        logical_name=element.name,
+        kind="C",
+        calculated_value=element.value,
+        nominal_value=split.fixed_value_f,
+        physical_parts=split.fixed_parts_f,
+        method=ADJUSTABLE_END_METHOD,
+        status="recommended",
+        trimmer=_trimmer_use(split, relied, frequency_hz, end.name, ROLE_END),
+    )
+    return physical, substitution, plan
 
 
 def stray_element(element: CircuitElement, value: float) -> CircuitElement:
