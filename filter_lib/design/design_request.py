@@ -25,6 +25,7 @@ from ..shared.cli_aliases import (
 )
 from ..shared.cli_bandpass_output_validation import RESONATOR_Q_LABELS, loss_q_not_shown_message
 from ..shared.coupler_tee import DEFAULT_COUPLER_PARTS, require_coupler_parts
+from ..shared.end_coupling import DEFAULT_END_COUPLING, require_end_coupling
 from ..shared.eseries import (
     CAPACITOR_GRADE_LABEL,
     CAPACITOR_TOLERANCE_LABEL,
@@ -45,6 +46,7 @@ from ..shared.inductor_suggestion import (
 from ..shared.numeric import is_finite_real, positive_geometric_mean, require_positive_finite
 from ..shared.physical_input_limits import require_stray_capacitance
 from .coupler_option_inputs import COUPLER_PARTS_BANDPASS_ONLY_MESSAGE, COUPLER_PARTS_LABEL
+from .end_coupling_option_inputs import END_COUPLING_BANDPASS_ONLY_MESSAGE
 from .render_options import (
     BUILD_NEEDS_ESERIES_MESSAGE,
     SUB_PF_NEEDS_ESERIES_MESSAGE,
@@ -114,6 +116,11 @@ class DesignRequest:
     capacitor T below 1 pF; ``direct``; ``tee``); a part policy choice, so it needs standard
     values unless it is ``auto``, and only a band-pass design has such couplers.
 
+    ``end_coupling`` is how a band-pass filter's ends couple to the source and load
+    (``auto``: tapped where a series end capacitor would be below 1 pF; ``series``;
+    ``tapped``). It changes the calculated design, so it is a design input: it needs no
+    E-series and applies to every output, and only a band-pass design has ends.
+
     ``band`` names a band preset (``shared/band_presets.py``), one complete way to give the
     frequencies: with it, ``frequency_hz``, ``bandwidth_hz`` and the requested edges are all
     ``None``, and synthesis derives its targets from the preset without writing them back
@@ -147,6 +154,7 @@ class DesignRequest:
     run_build_analysis: bool = False
     band: str | None = field(default=None, kw_only=True)
     coupler_parts: str = field(default=DEFAULT_COUPLER_PARTS, kw_only=True)
+    end_coupling: str = field(default=DEFAULT_END_COUPLING, kw_only=True)
 
     def __post_init__(self) -> None:
         if self.category not in CATEGORIES:
@@ -191,6 +199,7 @@ class DesignRequest:
             raise ValueError(SUB_PF_NEEDS_ESERIES_MESSAGE)
         self._validate_capacitor_policy()
         self._validate_coupler_parts()
+        self._validate_end_coupling()
         require_inductor_detail(self.inductor_suggestions)
         require_build_inductors(self.build_inductors)
         require_build_with_suggestions(self.inductor_suggestions, self.build_inductors)
@@ -223,6 +232,11 @@ class DesignRequest:
             raise ValueError(COUPLER_PARTS_BANDPASS_ONLY_MESSAGE)
         if self.eseries is None:
             raise ValueError(needs_eseries_message(f'"{COUPLER_PARTS_LABEL}"'))
+
+    def _validate_end_coupling(self) -> None:
+        require_end_coupling(self.end_coupling)
+        if self.end_coupling != DEFAULT_END_COUPLING and self.category != "bandpass":
+            raise ValueError(END_COUPLING_BANDPASS_ONLY_MESSAGE)
 
     def without_table_detail(self) -> DesignRequest:
         """This request with the table-only inductor detail (full, compact) as ``best``.

@@ -14,6 +14,7 @@ from ..design import (
 )
 from ..design.coupler_option_inputs import COUPLER_PARTS_CLI_HELP, COUPLER_PARTS_FLAG
 from ..design.design_request import check_q_safety
+from ..design.end_coupling_option_inputs import END_COUPLING_CLI_HELP, END_COUPLING_FLAG
 from ..design.render_options import shows_design_warnings
 from ..shared.band_presets import (
     BAND_EXCLUSIVE_MESSAGE,
@@ -61,6 +62,7 @@ from ..shared.cli_helpers import (
     validate_output_mode_args,
 )
 from ..shared.coupler_tee import COUPLER_PARTS_CHOICES
+from ..shared.end_coupling import DEFAULT_END_COUPLING, END_COUPLING_CHOICES
 from ..shared.parsing import parse_frequency, parse_impedance, parse_inductance
 from .design_output_args import (
     part_policy_args,
@@ -200,6 +202,14 @@ def setup_parser(parser: ArgumentParser) -> None:
         help="Inductance of every resonator, e.g. 1.2uH (a bare number is henries). "
         "Cannot be combined with --resonator-impedance",
     )
+    # default=None is a sentinel: "given" is what --explain refuses; auto is applied in run().
+    parser.add_argument(
+        END_COUPLING_FLAG,
+        dest="end_coupling",
+        choices=END_COUPLING_CHOICES,
+        default=None,
+        help=END_COUPLING_CLI_HELP,
+    )
 
     add_output_args(parser)
     add_eseries_args(parser)
@@ -301,6 +311,7 @@ def run(args: Namespace) -> None:
         resonator_impedance=resonator_impedance,
         resonator_inductance=resonator_inductance,
         band=band,
+        end_coupling=getattr(args, "end_coupling", None) or DEFAULT_END_COUPLING,
         **part_policy_args(args),
     )
     if request.run_build_analysis:

@@ -22,6 +22,7 @@ from ..shared.display_helpers import (
     format_eseries_match,
     wrap_keeping_units,
 )
+from ..shared.end_coupling import END_TAPPED, INPUT, OUTPUT, end_kind, has_end_coupling, is_tapped
 from ..shared.formatting import (
     band_edge_digits,
     format_capacitance,
@@ -49,6 +50,7 @@ from .coupler_display import (
     tank_plain_note,
 )
 from .diagrams import format_top_c_diagram
+from .end_display import TAPPED_SECTION_NOTE, end_use_lines, external_q_source
 from .formatters import RESONATOR_INDUCTOR, capacitor_parts, coupling_capacitor_rows
 from .response_check_text import response_check_findings
 from .response_verification import OUTSIDE_TESTED_RANGE, VALIDATED
@@ -147,7 +149,10 @@ def format_table_lines(
         for name in parts.couplers
         if parts.tee(name) is not None and parts.eseries and not raw
     )
-    lines.extend(["\nTopology:", format_top_c_diagram(result["n_resonators"], tees)])
+    tapped = tuple(
+        has_end_coupling(result) and end_kind(result, end) == END_TAPPED for end in (INPUT, OUTPUT)
+    )
+    lines.extend(["\nTopology:", format_top_c_diagram(result["n_resonators"], tees, tapped)])
     resonator = parts.inductor(RESONATOR_INDUCTOR) if parts.shows_suggestions else None
     lines.extend(
         _component_table_lines(
@@ -199,6 +204,8 @@ def format_header_lines(result: BandpassResult) -> list[str]:
         lines.extend(preset_remedy_lines(preset))
     lines.append(f"Resonators:          {result['n_resonators']}")
     lines.append("Coupling:            Top-coupled (series capacitors)")
+    if is_tapped(result):
+        lines.append(f"End Coupling:        {_end_coupling_text(result)}")
     if preset is not None:
         # Two independent results: the mask and the response shape.
         lines.append(f"Mask Check:          {mask_check_text(preset['containment'])}")
@@ -207,6 +214,23 @@ def format_header_lines(result: BandpassResult) -> list[str]:
         lines.extend(response_check_lines("Response Check", result, RESPONSE_CHECK_PASSED_TEXT))
     lines.append("=" * 50)
     return lines
+
+
+def _end_coupling_text(result: BandpassResult) -> str:
+    """The header's end-coupling line of a design with a tapped end."""
+    kinds = {end_kind(result, end) for end in (INPUT, OUTPUT)}
+    if kinds == {END_TAPPED}:
+        return "Tapped capacitors at both ends"
+    tapped = "input" if end_kind(result, INPUT) == END_TAPPED else "output"
+    return f"Tapped capacitors at the {tapped}, a series capacitor at the other end"
+
+
+# The far stopband of a tapped design (spec section 7: the topology note says it differs).
+TAPPED_STOPBAND_NOTE = (
+    "Tapped ends change the response far from the passband: each tap's part to ground "
+    "shunts high frequencies, so far above the band the rejection differs from series end "
+    "capacitors."
+)
 
 
 def format_insertion_loss_line(result: BandpassResult) -> str:
@@ -299,6 +323,8 @@ def format_validation_scope_lines(result: BandpassResult) -> list[str]:
         f"Farther out, top-coupled rejection can differ from the ideal "
         f"{result['filter_type'].title()} response and is not checked."
     )
+    if is_tapped(result):
+        lines.extend(wrap_keeping_units(TAPPED_STOPBAND_NOTE, WARNING_WRAP_WIDTH))
     parts = []
     for sample in result["harmonic_response"]["samples"]:
         gain = sample["transducer_gain_db"]
@@ -379,8 +405,8 @@ def _component_table_lines(
 
 def _external_q_lines(result: BandpassResult) -> list[str]:
     """External Q at each port, naming the end capacitor that sets it."""
-    realized_in = " (set by Ce_in)" if result.get("c_end_in") is not None else ""
-    realized_out = " (set by Ce_out)" if result.get("c_end_out") is not None else ""
+    realized_in = external_q_source(result, INPUT)
+    realized_out = external_q_source(result, OUTPUT)
     return [
         f"\nExternal Q (input):  {result['qe_in']:.2f}{realized_in}",
         f"External Q (output): {result['qe_out']:.2f}{realized_out}",
@@ -397,9 +423,13 @@ def format_eseries_lines(result: BandpassResult, parts: ResolvedParts) -> list[s
     lines = eseries_section_lines(parts.eseries, policy=parts.match_policy)
     if any(parts.tee(name) is not None for name in parts.couplers):
         lines.extend([*wrap_keeping_units(TEE_SECTION_NOTE, 82), ""])
+    if any(parts.tapped_end(name) is not None for name in parts.ends):
+        lines.extend([*wrap_keeping_units(TAPPED_SECTION_NOTE, 82), ""])
     for label, circuit_name, value in capacitor_parts(result):
         lines.append(f"{label} calculated {format_capacitance(value)}")
         tee_lines = coupler_use_lines(parts, circuit_name)
+        if tee_lines is None:
+            tee_lines = end_use_lines(parts, circuit_name)
         if tee_lines is not None:
             # A coupler built as a capacitor T: its parts replace the plain choice.
             lines.extend(tee_lines)

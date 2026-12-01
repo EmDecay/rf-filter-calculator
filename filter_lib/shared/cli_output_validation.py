@@ -10,6 +10,7 @@ from .cli_aliases import (
 )
 from .cli_validation_error import usage_error
 from .coupler_tee import COUPLER_PARTS_FLAG
+from .end_coupling import END_COUPLING_FLAG
 from .eseries import (
     CAPACITOR_GRADE_FLAG,
     CAPACITOR_TOLERANCE_FLAG,
@@ -117,6 +118,7 @@ def _enabled_explain_design_options(args: Namespace) -> list[str]:
             (getattr(args, "qc", None) is not None, "--qc"),
             (getattr(args, "resonator_impedance", None) is not None, "--resonator-impedance"),
             (getattr(args, "resonator_inductance", None) is not None, "--resonator-inductance"),
+            (getattr(args, "end_coupling", None) is not None, END_COUPLING_FLAG),
         )
         if enabled
     ]

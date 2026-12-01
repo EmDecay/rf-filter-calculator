@@ -263,6 +263,10 @@ def prepare(result: dict, parts, policy: MatchPolicy, eseries: str) -> Cell:
                 continue
             if element.name.startswith("CK"):
                 continue
+            if element.name in ("CIN1", "COUT1"):
+                # A tapped end's part to the tank: the pair and the port are one branch, which
+                # the end oracle adds as its loading (``tests/tapped_end_oracle.py``).
+                continue
             if element.kind == "L":
                 lo, hi, _ = tt._inductor_range(element, parts.inductor(element.name), omega, losses)
             else:

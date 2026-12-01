@@ -353,9 +353,9 @@ Part availability: Cs12, Cs23 get no catalogued part of 1 pF or more that fits b
   capacitor.
 Rerun with "Resonator inductance" set to 21 nH (--tank-inductance 21nH). Recalculated
   with that value, every coupling capacitor gets catalogued parts of 1 pF or more
-  (Ce_in, Ce_out: 4.30 pF; Cs12, Cs23: 1.00 pF, worst case ±25.2%), and its tanks are
-  built with air-core coil B07TFLC. Every capacitor of the design changes; use the
-  rerun's own output.
+  (Ce_in, Ce_out: 4.30 pF, worst case ±14.3%; Cs12, Cs23: 1.00 pF, worst case ±25.2%),
+  and its tanks are built with air-core coil B07TFLC. Every capacitor of the design
+  changes; use the rerun's own output.
 
 Tank Trimmers
 ──────────────────────────────────────────────────
@@ -415,6 +415,148 @@ Spread after retuning the trimmers in each case:
 Retuning brings every case's center back to 146 MHz, but not its bandwidth: the 1 pF coupling
 capacitors keep their ±0.25 pF tolerance (±25.2%, which the rerun's verdict reports against the
 coupler limit), and retuning restores each tank's resonance, not the coupling between tanks.
+
+## Band-Pass Tapped End Coupling
+
+A 430–440 MHz band-pass would need 934.13 fF series end capacitors. By default
+(`--end-coupling auto`, **End coupling** Auto in the wizard and web UI) each end is
+[tapped](user-guide.md#end-coupling) instead, which changes the calculated design (excerpt):
+
+```bash
+uv run filter-calc bp ch top --fl 430MHz --fh 440MHz -n 3 -r 0.1
+```
+
+```text
+Coupling:            Top-coupled (series capacitors)
+End Coupling:        Tapped capacitors at both ends
+Response Check:      Passed (simulated circuit matches the requested response)
+==================================================
+
+Verdict: Can be built with catalogued parts, but misses a limit
+  Missed limit: the external Q set by Ce_in1, Ce_in2 may be off by up to 27.0%
+    (limit 20%), with every part at either end of its tolerance; the passband's
+    shape and its match to the source and load follow it.
+  Missed limit: the external Q set by Ce_out1, Ce_out2 may be off by up to 24.0%
+    (limit 20%), with every part at either end of its tolerance; the passband's
+    shape and its match to the source and load follow it.
+...
+Tapped ends change the response far from the passband: each tap's part to ground shunts high
+frequencies, so far above the band the rejection differs from series end capacitors.
+  Attenuation at 2×f₀: 100.76 dB; at 3×f₀: 108.65 dB (ideal lossless parts)
+
+Topology:
+        Ce_in1     Cs12           Cs23      Ce_out1       
+  IN ──┬──┤├──┬─┤├───┬──┤├───┬─┤├───┬──┤├───┬──┤├──┬── OUT
+       │      │      │       │      │       │      │      
+       │   ┌──┴──┐   │    ┌──┴──┐   │    ┌──┴──┐   │      
+      ─┴─  │     │  ─┴─   │     │  ─┴─   │     │  ─┴─     
+Ce_in2─┬─  Cp1  L1  ─┬─   Cp2  L2  ─┬─   Cp3  L3  ─┬─ Ce_out2
+       │   │     │   │    │     │   │    │     │   │      
+       │   └──┬──┘   │    └──┬──┘   │    └──┬──┘   │      
+       │      │      │       │      │       │      │      
+      GND    GND    GND     GND    GND     GND    GND     
+...
+│ Cp1: 3.55 pF           │ L1: 18.30 nH           │
+│ Cp2: 7.10 pF           │ L2: 18.30 nH           │
+│ Cp3: 3.55 pF           │ L3: 18.30 nH           │
+...
+│ Ce_in1: 4.17 pF        │
+│ Ce_in2: 27.99 pF       │
+│ Cs12: 111.16 fF        │
+│ Cs23: 111.16 fF        │
+│ Ce_out1: 4.17 pF       │
+│ Ce_out2: 27.99 pF      │
+└────────────────────────┘
+
+External Q (input):  62.43 (set by Ce_in1 and Ce_in2)
+External Q (output): 62.43 (set by Ce_out1 and Ce_out2)
+...
+A tapped end connects its port to a tap between two catalogued parts of 1 pF or
+more: one to the end resonator (Ce_in1, Ce_out1) and one to ground (Ce_in2,
+Ce_out2). Its worst case is the external Q's with both parts at either end of
+their tolerance (limit 20%).
+...
+Ce_in1 calculated 4.17 pF
+  Use:            3.30 pF (the tapped pair: Ce_in1 3.30 pF and Ce_in2 22.00 pF;
+                  external Q worst case ±27.0%)
+Ce_in2 calculated 27.99 pF
+  Use:            22.00 pF (the tapped pair with Ce_in1)
+...
+```
+
+The tap takes half of each end resonator's capacitance, so the end tanks (Cp1, Cp3) are half the
+middle one. Each pair is chosen for the external Q it gives, together with the capacitor Ts
+between the resonators, so its values differ from the calculated ones; each tank's trimmer
+absorbs the difference in loading. JSON records how the ends were decided in a top-level
+`end_coupling` object, and gives each row of `components.end_coupling_capacitors` an
+`end_parts` object (fragments; the row's `standard_match` is left out):
+
+```bash
+uv run filter-calc bp ch top --fl 430MHz --fh 440MHz -n 3 -r 0.1 --format json
+```
+
+```json
+"end_coupling": {
+  "requested": "auto",
+  "input": "tapped",
+  "output": "tapped",
+  "series_reference_f": {
+    "input": 9.341320971128416e-13,
+    "output": 9.341320971128416e-13
+  },
+  "series_kept_reason": null
+}
+```
+
+```json
+{
+  "name": "Ce_in1",
+  "value_farads": 4.174701854456537e-12,
+  "end_parts": {
+    "end": "input",
+    "kind": "tapped",
+    "worst_case_pct": 26.96758434240002,
+    "limit_pct": 20.0,
+    "part": "to_tank",
+    "pair": {
+      "to_tank": {
+        "value_farads": 3.3e-12,
+        "tolerance_farads": 2.5e-13
+      },
+      "to_ground": {
+        "value_farads": 2.2e-11,
+        "tolerance_farads": 1.1e-12
+      },
+      "tank_loading_farads": [
+        2.694762078019397e-12,
+        3.110276719512688e-12
+      ]
+    },
+    "no_catalogued_pair": false,
+    "tank_beside_fits": true,
+    "kept_without_fit": false,
+    "pair_candidates_considered": 3650,
+    "pair_candidates_cut": true
+  }
+}
+```
+
+Both SPICE decks connect each port to its tap (excerpt of the calculated-values deck):
+
+```bash
+uv run filter-calc bp ch top --fl 430MHz --fh 440MHz -n 3 -r 0.1 --format spice --spice-realization exact
+```
+
+```spice
+* ports: input=4 output=5 ground=0 source=NSOURCE
+* names: CT1=Cp1 LT1=L1 CT2=Cp2 LT2=L2 CT3=Cp3 LT3=L3 CK1=Cs12 CK2=Cs23 CIN1=Ce_in1 CIN2=Ce_in2 COUT1=Ce_out1 COUT2=Ce_out2
+...
+CIN1 4 1 4.17470185446e-12
+CIN2 4 0 2.7988940805e-11
+COUT1 3 5 4.17470185446e-12
+COUT2 5 0 2.7988940805e-11
+RLOAD 5 0 50
+```
 
 ## Band Presets
 

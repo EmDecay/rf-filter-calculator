@@ -27,6 +27,12 @@ built: a capacitor T has catalogued parts, so its plain choice gives no cause an
 tank need at an assumed tolerance; a T asked but not used is a ``coupler_fallback``; every
 coupler with parts whose worst case is above X_CK (10 %) is a ``coupler_error`` (plan decision
 PD23).
+
+Its ``end_coupling`` outcome (phase 8) says how each end is built: a tapped end's pair is
+catalogued, so its parts' plain choices give no cause and enter no tank need at an assumed
+tolerance; a tapped end with no pair is ``no_tapped_pair`` on both its parts (``because``);
+every end with parts whose worst case is above X_end (20 %) is an ``end_error`` naming its
+parts (``["end_error", [parts]]``, before the coupler errors; plan decision PD24).
 """
 
 from __future__ import annotations
@@ -68,6 +74,23 @@ def _coupler_errors(couplers: dict) -> list:
     return [["coupler_error", names] for names in groups.values()]
 
 
+# The end limit X_end, in percent (spec section 13).
+X_END_PCT = 20.0
+
+
+def _end_errors(end_coupling: dict) -> list:
+    """One ``end_error`` entry per worst case as printed, input end first, naming its parts."""
+    groups: dict[str, list[str]] = {}
+    for side, table in (("input", "Ce_in"), ("output", "Ce_out")):
+        pct = end_coupling["worst_case_pct"][side]
+        if pct is None or pct <= X_END_PCT:
+            continue
+        digits = next(d for d in range(1, 8) if round(pct, d) > X_END_PCT)
+        names = [name for name in end_coupling["parts"] if name.startswith(table)]
+        groups.setdefault(f"{pct:.{digits}f}", []).extend(names)
+    return [["end_error", names] for names in groups.values()]
+
+
 def _assumed(want: dict) -> bool:
     """Whether a capacitor beside a tank enters its need at an assumed tolerance.
 
@@ -80,17 +103,18 @@ def _assumed(want: dict) -> bool:
     return want["basis"] != "sourced"
 
 
-def _beside(tank: str, count: int) -> list[str]:
-    """The couplers and end capacitors at a band-pass tank ``Cp<i>``."""
+def _beside(tank: str, count: int, tapped: set[str]) -> list[str]:
+    """The couplers and series end capacitors at a band-pass tank ``Cp<i>`` (a tapped end's
+    pair is catalogued, never an assumed input)."""
     index = int(tank.removeprefix("Cp"))
     names = []
-    if index == 1:
+    if index == 1 and "Ce_in" not in tapped:
         names.append("Ce_in")
     if index > 1:
         names.append(f"Cs{index - 1}{index}")
     if index < count:
         names.append(f"Cs{index}{index + 1}")
-    if index == count:
+    if index == count and "Ce_out" not in tapped:
         names.append("Ce_out")
     return names
 
@@ -111,6 +135,14 @@ def expected_verdict(expected: dict, build: bool, tanks_without_fit: list[str] |
     tanks = [name for name, want in capacitors.items() if "tank_need_held_fixed" in want]
     couplers = expected.get("couplers") or {}
     tees = {name for name, want in couplers.items() if want["realization"] == "tee"}
+    end_coupling = expected.get("end_coupling")
+    # Each tapped end's parts (``Ce_in1``, ``Ce_in2``) and whether it has a catalogued pair.
+    tapped_parts: dict[str, bool] = {}
+    tapped: set[str] = set()
+    if end_coupling is not None and end_coupling["realization"] == "tapped":
+        for name, want in end_coupling["parts"].items():
+            tapped_parts[name] = "part_pf" in want
+            tapped.add(name[:-1])
     for name, want in couplers.items():
         if want["realization"] == "direct" and want["asked"] == "tee":
             assumes.setdefault("coupler_fallback", []).append(name)
@@ -132,7 +164,7 @@ def expected_verdict(expected: dict, build: bool, tanks_without_fit: list[str] |
                     or default["kind"] == "toroid"
                     or any(
                         other not in tees and _assumed(capacitors[other])
-                        for other in _beside(name, len(tanks))
+                        for other in _beside(name, len(tanks), tapped)
                     )
                 ):
                     assumes.setdefault("trimmer_assumed_tolerances", []).append(name)
@@ -143,6 +175,9 @@ def expected_verdict(expected: dict, build: bool, tanks_without_fit: list[str] |
                 codes += _capacitor_because(name, want)
         elif name in tees:
             codes = []
+        elif name in tapped_parts:
+            # A tapped end's part: its pair decides, never its plain choice.
+            codes = [] if tapped_parts[name] else ["no_tapped_pair"]
         else:
             codes = _capacitor_because(name, want)
         if codes:
@@ -153,7 +188,7 @@ def expected_verdict(expected: dict, build: bool, tanks_without_fit: list[str] |
         elif want["default"]["kind"] == "toroid":
             assumes.setdefault("toroid_winding", []).append(name)
 
-    missed: list = _coupler_errors(couplers)
+    missed: list = (_end_errors(end_coupling) if end_coupling else []) + _coupler_errors(couplers)
     not_checked: list[str] = []
     response = expected.get("response_check")
     if response is not None:

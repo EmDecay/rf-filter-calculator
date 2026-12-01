@@ -472,3 +472,77 @@ def test_coupler_parts_applies_exactly_where_the_option_table_says(capsys, cell)
 
     assert (COUPLER_PARTS not in reasons) is applies
     assert cli_accepts is applies
+
+
+# The --end-coupling column of the same table: "yes" in every row. It is a design input
+# (it changes the calculated design), so it is not one of the rule's options: no choice
+# or document disables or refuses it, and the request every output and document is made
+# from carries it, on the CLI, the wizard and the web.
+END_COUPLING_COLUMN = {
+    cell: (flags, choices, document)
+    for cell, (flags, choices, document, _applies) in COUPLER_PARTS_COLUMN.items()
+}
+_TAPPED = "tapped"
+
+
+def _wizard_request(choices: OutputChoices, document: str | None):
+    """The wizard's request for the result shown with ``choices``, or for a saved document."""
+    from filter_lib.wizard.state import FilterState
+
+    state = FilterState(
+        category="bandpass",
+        topology="top",
+        frequency_hz=14e6,
+        bandwidth_hz=500e3,
+        output_format=choices.output_format,
+        eseries=choices.eseries or "none",
+        raw_units=choices.raw,
+        build_analysis_enabled=choices.build,
+        end_coupling=_TAPPED,
+    )
+    return state.to_design_request() if document is None else state.document_request(document)
+
+
+def _web_request(choices: OutputChoices, document: str | None):
+    """The web's request for the result shown with ``choices``, or for a download."""
+    from filter_lib.web.download_inputs import download_fields
+    from filter_lib.web.form_parsing import parse_design_form
+
+    fields = {
+        "frequency": "14MHz",
+        "bandwidth": "500kHz",
+        "output_format": choices.output_format,
+        "eseries": choices.eseries or "none",
+        "end_coupling": _TAPPED,
+        **({"raw": "on"} if choices.raw else {}),
+        **({"sim_build": "on"} if choices.build else {}),
+    }
+    if document is not None:
+        return parse_design_form("bandpass", download_fields(fields, document)).request
+    submitted = parse_design_form("bandpass", fields)
+    submitted.require_applicable_options()
+    return submitted.request
+
+
+def test_end_coupling_is_a_design_input_not_a_rule_option():
+    assert "end_coupling" not in OPTIONS
+    with pytest.raises(ValueError, match="^Unknown option: end_coupling$"):
+        require_applicable(OutputChoices(), ["end_coupling"])
+
+
+@pytest.mark.parametrize("cell", list(END_COUPLING_COLUMN))
+def test_end_coupling_applies_to_every_output_of_the_option_table(capsys, cell):
+    flags, choices, document = END_COUPLING_COLUMN[cell]
+
+    reasons = (
+        inapplicable_options(choices) if document is None else document_reasons(choices, document)
+    )
+    cli_accepts = _cli_accepts(
+        "bandpass", [*CATEGORIES["bandpass"][0], *flags, "--end-coupling", _TAPPED]
+    )
+    capsys.readouterr()
+
+    assert "end_coupling" not in reasons
+    assert cli_accepts
+    assert _wizard_request(choices, document).end_coupling == _TAPPED
+    assert _web_request(choices, document).end_coupling == _TAPPED

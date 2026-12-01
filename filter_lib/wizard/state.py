@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Literal
 from filter_lib.shared.build_types import BuildConfig
 from filter_lib.shared.cli_aliases import DEFAULT_ESERIES, DEFAULT_RIPPLE_DB
 from filter_lib.shared.coupler_tee import DEFAULT_COUPLER_PARTS
+from filter_lib.shared.end_coupling import DEFAULT_END_COUPLING
 from filter_lib.shared.eseries import DEFAULT_STRAY_CAPACITANCE_F
 from filter_lib.shared.inductor_suggestion import DEFAULT_BUILD_INDUCTORS
 
@@ -117,6 +118,10 @@ class FilterState(DesignInputsMixin):
     qu: float | None = None
     ql: float | None = None
     qc: float | None = None
+    # "End coupling" (CLI --end-coupling): auto, series, or tapped. A band-pass design
+    # input (it changes the calculated design), so every result and saved file uses it; a
+    # ladder design never does.
+    end_coupling: str = field(default=DEFAULT_END_COUPLING, kw_only=True)
 
     # Output options, as shown (see the module docstring for disabled controls).
     eseries: str = DEFAULT_ESERIES  # E12, E24, E96, or "none"

@@ -37,6 +37,7 @@ class TestFilterState:
         assert (state.capacitor_grade, state.capacitor_tolerance_pct) == ("standard", None)
         assert (state.capacitor_tolerance_text, state.stray_capacitance_text) == ("", "")
         assert state.coupler_parts == "auto"
+        assert state.end_coupling == "auto"
         assert state.build_inductor_q is None
         assert state.build_capacitor_q is None
         assert state.build_reference_frequency_hz is None
@@ -255,6 +256,28 @@ class TestFilterState:
         state.output_format = "csv"
         assert state.to_design_request().qu is None
         assert state.document_request("json").qu == 200.0
+
+    @pytest.mark.parametrize("output_format", ["table", "quiet", "json", "csv"])
+    def test_end_coupling_reaches_every_bandpass_request(self, output_format):
+        """A design input: the result shown and every saved file use it, whatever the format."""
+        state = FilterState(
+            category="bandpass",
+            frequency_hz=14.175e6,
+            bandwidth_hz=350e3,
+            output_format=output_format,
+            end_coupling="tapped",
+        )
+
+        assert state.to_design_request().end_coupling == "tapped"
+        for document in ("json", "csv", "response-json", "response-csv"):
+            assert state.document_request(document).end_coupling == "tapped", document
+
+    def test_a_ladder_request_never_carries_the_end_coupling(self):
+        """A value left from a band-pass design does not reach a ladder (which has no ends)."""
+        state = FilterState(category="lowpass", frequency_hz=10e6, end_coupling="tapped")
+
+        assert state.to_design_request().end_coupling == "auto"
+        assert state.document_request("json").end_coupling == "auto"
 
     @pytest.mark.parametrize("detail", ["best", "full", "compact", "none"])
     def test_inductor_choices_map_to_the_cli_values(self, detail):

@@ -17,11 +17,17 @@ from filter_lib.web.form_parsing import parse_design_form  # noqa: E402
 from tests.cli_parity_helpers import cli_stdout  # noqa: E402
 from tests.web_helpers import HTMX, output_text, web_client  # noqa: E402
 
-# Designs whose capacitors fall below 1 pF (LP: 636.62 fF; BP: coupling and end caps).
+# Designs whose capacitors fall below 1 pF (LP: 636.62 fF; BP: coupling and end caps, with
+# series ends, which "auto" would tap).
 LP = {"filter_type": "butterworth", "topology": "pi", "frequency": "5GHz", "components": "3"}
 LP_ARGV = ("lp", "bw", "pi", "5GHz", "-n", "3")
-BP = {"filter_type": "butterworth", "frequency": "500MHz", "bandwidth": "10MHz"}
-BP_ARGV = ("bp", "bw", "top", "-f", "500MHz", "-b", "10MHz")
+BP = {
+    "filter_type": "butterworth",
+    "frequency": "500MHz",
+    "bandwidth": "10MHz",
+    "end_coupling": "series",
+}
+BP_ARGV = ("bp", "bw", "top", "-f", "500MHz", "-b", "10MHz", "--end-coupling", "series")
 DESIGNS = [("lowpass", LP, LP_ARGV), ("bandpass", BP, BP_ARGV)]
 DESIGN_IDS = ["lowpass", "bandpass"]
 ON = {"allow_sub_pf": "on"}

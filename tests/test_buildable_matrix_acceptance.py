@@ -27,7 +27,7 @@ from tests.cli_parity_helpers import cli_stdout
 # oracle's within this relative tolerance (both calibrations converge far tighter).
 CALIBRATED_REL = 1e-6
 
-IMPLEMENTED_THROUGH_PHASE = 7
+IMPLEMENTED_THROUGH_PHASE = 8
 LAST_PHASE = 11
 FIXTURE = Path(__file__).parent / "fixtures" / "buildable_matrix_expectations.json"
 INDUCTOR_KINDS = ("toroid", "air-coil", "chip")
@@ -272,12 +272,20 @@ def test_every_named_outcome_names_matrix_cells_and_a_phase():
             assert set(cells) <= ids, item["id"]
 
 
+# Hand-entered cells whose inductor outcome a later phase refixed, and why: under ``auto`` the
+# 430–440 MHz design taps its ends (phase 8), which moves its calibrated tank frequency and so
+# its tank inductance by 33 ppm; the picks are the phase 3 picks (the chip ranking's margin is
+# between parts of one catalog value, which the shift moves alike).
+INDUCTORS_REFIXED = {"narrow-bp-430-440": 8}
+
+
 def test_the_outcomes_the_evidence_decided_stay_fixed():
     cells = {cell["id"]: cell for cell in _cells()}
     for cell in cells.values():
         if cell["group"] in HAND_ENTERED_GROUPS:
             field = cell["expected"]["inductors"]
-            assert field.get("holds_from_phase") == 3 and "value" in field, cell["id"]
+            phase = INDUCTORS_REFIXED.get(cell["id"], 3)
+            assert field.get("holds_from_phase") == phase and "value" in field, cell["id"]
     for (cell, name), phase in EVIDENCE_VALUES.items():
         field = cells[cell]["expected"][name]
         assert field.get("holds_from_phase") == phase and "value" in field, (cell, name)
@@ -658,7 +666,47 @@ def _check_couplers(monkeypatch, capsys, argv: list[str], expected: dict) -> Non
             assert record["worst_case_pct"] == pytest.approx(want["worst_case_pct"], abs=1e-4)
 
 
+def _check_end_coupling(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
+    """How each end is built: a series end's plain choice, or a tapped end's pair (each part
+    and its tolerance) or no pair, and each end's external-Q worst case, as the cell's
+    part-level design JSON states it."""
+    data = _part_level_json(monkeypatch, capsys, argv)
+    rows = {row["name"]: row for row in data["components"]["end_coupling_capacitors"]}
+    assert set(rows) == set(expected["parts"])
+    kinds = {data["end_coupling"]["input"], data["end_coupling"]["output"]}
+    assert kinds == {expected["realization"]}
+    worst: dict[str, object] = {}
+    for name, want in expected["parts"].items():
+        row = rows[name]
+        record = row["end_parts"]
+        assert record["kind"] == expected["realization"], name
+        assert _value_close(row["value_farads"] * 1e12, want["target_pf"], argv), name
+        worst.setdefault(record["end"], record["worst_case_pct"])
+        if record["kind"] == "series":
+            selected = row["standard_match"]["selected"]
+            if "part" in want:
+                assert want["part"] is None and selected is None, name
+                assert want["reason"] in " ".join(row["standard_match"]["warnings"]), name
+            else:
+                got = [part["value_farads"] * 1e12 for part in selected["components"]]
+                assert got == pytest.approx(want["parts_pf"], rel=1e-12), name
+            continue
+        pair = record["pair"]
+        if "part" in want:
+            assert want["part"] is None and pair is None and record["no_catalogued_pair"], name
+            continue
+        part = pair[record["part"]]
+        assert part["value_farads"] * 1e12 == pytest.approx(want["part_pf"], rel=1e-12), name
+        assert part["tolerance_farads"] * 1e12 == pytest.approx(want["tolerance_pf"], rel=1e-9)
+    for end, pct in expected["worst_case_pct"].items():
+        if pct is None:
+            assert worst[end] is None, end
+        else:
+            assert worst[end] == pytest.approx(pct, abs=1e-4), end
+
+
 CHECKERS = {
+    "end_coupling": _check_end_coupling,
     "inductors": _check_inductors,
     "capacitors": _check_capacitors,
     "design": _check_design,
@@ -747,9 +795,25 @@ def _tee_on_preset(item: dict) -> None:
     assert verdict["value"]["headline"] in ("H3", "H4", "H5")
 
 
+def _tapped_ends_build(item: dict) -> None:
+    """The named band-pass builds both ends as tapped pairs of catalogued parts, with every
+    tank fitted, passes its response check, and so can be built with catalogued parts."""
+    cell = next(cell for cell in _cells() if cell["id"] == item["cell"])
+    ends = cell["expected"]["end_coupling"]
+    verdict = cell["expected"]["verdict"]
+    response = cell["expected"]["response_check"]
+    assert ends["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
+    assert ends["value"]["realization"] == "tapped"
+    assert all("part_pf" in want for want in ends["value"]["parts"].values())
+    assert response["value"]["status"] == "validated"
+    assert verdict["value"]["tanks_without_fit"] == []
+    assert verdict["value"]["headline"] in ("H3", "H4", "H5")
+
+
 # Named outcomes that hold through a cell's own fields; the rest get checkers in their phases.
 NAMED_CHECKERS = {
     "S1": _tee_on_preset,
+    "S2": _tapped_ends_build,
     "F2": _every_inductor_has_a_part,
     "F3": _sub_pf_series_capacitors,
     "F4": _split_passband_reported,

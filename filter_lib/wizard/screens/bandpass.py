@@ -8,6 +8,11 @@ from textual.types import NoActiveAppError
 from textual.validation import Integer
 from textual.widgets import Button, Footer, Input, RadioButton, RadioSet, Select, Static
 
+from ...design.end_coupling_option_inputs import (
+    END_COUPLING_HELP,
+    END_COUPLING_LABEL,
+    END_COUPLING_OPTION_CHOICES,
+)
 from ...design.option_applicability import LOSS_Q
 from ...shared.band_presets import (
     BAND_OPTION_HELP,
@@ -21,6 +26,7 @@ from ...shared.cli_bandpass_output_validation import (
     INDUCTOR_Q_LABEL,
     RESONATOR_Q_FORMULA,
 )
+from ...shared.end_coupling import DEFAULT_END_COUPLING, END_COUPLING_CHOICES
 from ..bandpass_form import (
     BandpassFormError,
     BandpassFormValues,
@@ -49,6 +55,13 @@ RESONATOR_Q_NOTE = (
     f"{RESONATOR_Q_FORMULA}. The capacitor Q applies to the resonator capacitors only. "
     "Each Q is 0.01 to 1e9."
 )
+# "End coupling" (CLI --end-coupling): the web's choices, with the CLI default marked as in
+# the wizard's other choices. Button ids are the values with this prefix.
+END_COUPLING_CHOICES_SHOWN = tuple(
+    (value, f"{label} (default)" if value == DEFAULT_END_COUPLING else label)
+    for value, label in END_COUPLING_OPTION_CHOICES
+)
+END_COUPLING_ID_PREFIX = "end-"
 
 
 class BandpassScreen(FilterScreenNavigationMixin, Screen):
@@ -57,7 +70,7 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
     On "Next" it validates the form, writes the shared FilterState, and
     pushes the output-options screen. Differs from LP/HP in taking a band (center
     and width, or the -3 dB edges, with live fractional-BW feedback), a resonator
-    count, and optional resonator size and Q.
+    count, how the ends couple to the source and load, and optional resonator size and Q.
     """
 
     BINDINGS = [
@@ -75,6 +88,7 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
         "f-high",
         "resonators",
         "impedance",
+        "end-coupling",
         "resonator-impedance",
         "resonator-inductance",
         *RESONATOR_Q_IDS,
@@ -163,6 +177,17 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
                     placeholder="50 or 50ohm",
                     id="impedance",
                 )
+                # How the source and load above connect to the end resonators; a design
+                # input, so every output uses it (as on the web, after the impedance).
+                yield Static(END_COUPLING_LABEL, classes="field-label")
+                with RadioSet(id="end-coupling"):
+                    for value, label in END_COUPLING_CHOICES_SHOWN:
+                        yield RadioButton(
+                            label,
+                            value=value == DEFAULT_END_COUPLING,
+                            id=f"{END_COUPLING_ID_PREFIX}{value}",
+                        )
+                yield Static(END_COUPLING_HELP, classes="field-help")
 
             with Vertical(classes="form-section"):
                 yield Static("Resonators and losses (optional)", classes="form-section-title")
@@ -323,8 +348,9 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
         self._invalidate_previous_result()
 
     @on(RadioSet.Changed, "#coupling")
+    @on(RadioSet.Changed, "#end-coupling")
     def _on_coupling_changed(self, event: RadioSet.Changed) -> None:
-        """Invalidate prior output when coupling selection changes."""
+        """Invalidate prior output when the coupling or the end coupling changes."""
         self._invalidate_previous_result()
 
     def _invalidate_previous_result(self) -> None:
@@ -346,6 +372,11 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
     def _value(self, field_id: str, blank: str = "") -> str:
         """The stripped field text, or ``blank`` when it is empty."""
         return self.query_one(f"#{field_id}", Input).value.strip() or blank
+
+    def _end_coupling(self) -> str:
+        """The chosen end coupling (``auto`` when no button is pressed)."""
+        value = get_selected_radio(self, "end-coupling").removeprefix(END_COUPLING_ID_PREFIX)
+        return value if value in END_COUPLING_CHOICES else DEFAULT_END_COUPLING
 
     def _validate_and_continue(self) -> None:
         """Validate inputs and proceed to output options.
@@ -397,6 +428,7 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
         state.ripple_db = design.ripple_db
         state.resonator_impedance = design.resonator_impedance
         state.resonator_inductance = design.resonator_inductance
+        state.end_coupling = self._end_coupling()
         state.qu, state.ql, state.qc = design.qu, design.ql, design.qc
 
         from .output_options import OutputOptionsScreen
@@ -422,6 +454,7 @@ class BandpassScreen(FilterScreenNavigationMixin, Screen):
         self.query_one("#band", Select).value = CUSTOM_BAND_VALUE
         self.query_one("#custom-band").display = True
         self.query_one("#center", RadioButton).value = True
+        self.query_one(f"#{END_COUPLING_ID_PREFIX}{DEFAULT_END_COUPLING}", RadioButton).value = True
         self.query_one("#center-fields").display = True
         self.query_one("#edge-fields").display = False
         self.query_one("#frequency", Input).focus()

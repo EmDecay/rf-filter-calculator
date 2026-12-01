@@ -127,6 +127,7 @@ def _synthesize_bandpass(
             resonator_inductance=request.resonator_inductance,
             should_cancel=should_cancel,
             budget=budget,
+            end_coupling=request.end_coupling,
         )
     result = calculate_bandpass_filter(
         f0=request.frequency_hz,
@@ -146,6 +147,7 @@ def _synthesize_bandpass(
         resonator_inductance=request.resonator_inductance,
         should_cancel=should_cancel,
         budget=budget,
+        end_coupling=request.end_coupling,
     )
     if request.requested_f_low_hz is not None:
         result["requested_parameters"].update(

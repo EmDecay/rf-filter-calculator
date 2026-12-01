@@ -186,8 +186,9 @@ class TestFlagChoosesSubPfParts:
         assert SUB_PF_WARNING not in deck
 
     def test_bandpass_coupling_capacitors_follow_the_flag(self, monkeypatch, capsys):
-        # Its couplers stay direct parts, so the sub-pF rule decides them (a T would not).
-        argv = (*SUB_PF_BANDPASS, "--coupler-parts", "direct")
+        # Its couplers stay direct parts and its ends series, so the sub-pF rule decides them
+        # (a T or a tapped end would not).
+        argv = (*SUB_PF_BANDPASS, "--coupler-parts", "direct", "--end-coupling", "series")
         default = cli_stdout(monkeypatch, capsys, *argv, *NO_SUGGESTIONS)
         allowed = cli_stdout(monkeypatch, capsys, *argv, *NO_SUGGESTIONS, SUB_PF_CLI_FLAG)
         deck = cli_stdout(monkeypatch, capsys, *argv, "--format", "spice", SUB_PF_CLI_FLAG)

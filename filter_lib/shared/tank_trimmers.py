@@ -55,6 +55,7 @@ from .capacitor_choice import (
 from .capacitor_grades import BELOW_SMALLEST_SOURCED_REASON
 from .circuit_display_names import display_component_name
 from .circuit_model import CircuitElement, NamedCircuit
+from .end_coupling import END_COUPLERS, end_coupler_of, tapped_series_name
 from .eseries import (
     BELOW_SMALLEST_SOURCED_STATUS,
     PAIR_RATIO_LIMIT,
@@ -635,6 +636,24 @@ def tank_sizing_conditions(result: Mapping) -> tuple[float, float | None, float]
 
 
 @dataclass(frozen=True)
+class EndLoading:
+    """A tapped end's loading of its end tank (farads), and why it is held at its calculated
+    values when no catalogued pair was found (``held_fixed``; no fit of the tank is then
+    demonstrated)."""
+
+    loading_f: tuple[float, float]
+    held_fixed: str | None = None
+
+
+def tapped_end_couplers(circuit: NamedCircuit) -> tuple[str, ...]:
+    """The end couplers (``CIN``, ``COUT``) that are tapped in ``circuit``."""
+    names = {element.name for element in circuit.elements}
+    return tuple(
+        coupler for coupler in END_COUPLERS.values() if tapped_series_name(coupler) in names
+    )
+
+
+@dataclass(frozen=True)
 class _TankBase:
     """A tank's calculated target and the branches beside it other than its couplers."""
 
@@ -659,14 +678,18 @@ def _tank_base(
     nodes: tuple[int, ...],
     ports: Mapping[int, float],
     tees: Mapping[str, tuple[float, float]],
+    ends: Mapping[str, EndLoading] | None = None,
 ) -> _TankBase:
     """Tank ``node``'s target and the range of every branch beside it but its couplers.
 
     The couplers between resonators are left out of the sums (``coupler_loadings`` gives
     theirs), so ``size_tanks`` and ``TankFitModel`` add them the same way. Assumptions and
     held parts are listed in circuit order, a direct coupler's among them; a coupler in
-    ``tees`` is a capacitor T of catalogued parts, with neither.
+    ``tees`` is a capacitor T of catalogued parts, with neither. A tapped end in ``ends``
+    (``CIN``, ``COUT``) is left out the same way (its parts and the port form one branch,
+    added as its loading); a series end stays in the sums, its part in series with its port.
     """
+    ends = ends or {}
     omega = TWO_PI * frequency
     name = f"CT{node}"
     target = node_susceptance(circuit, node, frequency, nodes, ports)
@@ -678,6 +701,12 @@ def _tank_base(
             continue
         coupler = element.name.startswith("CK")
         if coupler and element.name in tees:
+            continue
+        end = end_coupler_of(element.name)
+        if end is not None and end in ends:
+            held = ends[end].held_fixed
+            if held is not None and element.name == tapped_series_name(end):
+                held_fixed.append((display_component_name(end), held))
             continue
         if element.kind == "L":
             low, high, assumption = _inductor_range(element, inductors[element.name], omega, losses)
@@ -877,6 +906,8 @@ class TankFitModel:
                     for element in circuit.elements
                     if element.name.startswith("CK")
                 },
+                # So is a tapped end's pair; a series end stays in its tank's base.
+                {end: EndLoading((0.0, 0.0)) for end in tapped_end_couplers(circuit)},
             )
             for node in nodes
         ]
@@ -912,6 +943,7 @@ def size_tanks(
     should_cancel: CancellationCheck | None = None,
     *,
     tees: Mapping[str, tuple[float, float]] | None = None,
+    ends: Mapping[str, EndLoading] | None = None,
 ) -> dict[str, TankParts]:
     """Size every tank of a band-pass design (see the module docstring).
 
@@ -920,7 +952,9 @@ def size_tanks(
     build settings), each inductor's first suggestion and the parts' own or assumed
     tolerances. A build's own ports, Q and inductor choice change only the settings it
     simulates. ``tees`` maps each coupler built as a capacitor T to its diagonal term's
-    range (farads); every other coupler is its direct part. ``should_cancel`` is polled
+    range (farads); every other coupler is its direct part. ``ends`` maps each tapped end
+    (``CIN``, ``COUT``) to the loading of its chosen pair, or of its calculated values when no
+    catalogued pair was found (held: no fit is then demonstrated). ``should_cancel`` is polled
     before each tank and each trimmer tried for it.
     """
     losses, frequency, _omega = _sizing_conditions(result)
@@ -946,10 +980,16 @@ def size_tanks(
             nodes,
             ports,
             tees or {},
+            ends,
         )
         omega = TWO_PI * frequency
-        # The couplers' loadings, summed left then right, as the chain search sums them.
+        # The couplers' loadings, summed left then right, as the chain search sums them; a
+        # tapped end's comes first at tank 1 and last at tank n, as in the chain.
         loadings = coupler_loadings(node, circuit, capacitors, policy, losses, omega, tees or {})
+        for end, end_node in (("CIN", nodes[0]), ("COUT", nodes[-1])):
+            if ends and end in ends and node == end_node:
+                position = 0 if end == "CIN" else len(loadings)
+                loadings.insert(position, ends[end].loading_f)
         need_low, need_high = _need(
             base,
             omega,

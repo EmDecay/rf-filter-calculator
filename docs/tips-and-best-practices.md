@@ -87,7 +87,7 @@ Example: Need 196.73 pF (`uv run filter-calc lp bw pi 10MHz -n 5`)
 
 ### Coupling
 
-**Top coupling (series capacitors)** is the only supported coupling: series capacitors couple adjacent resonators, and series end-coupling capacitors (Ce_in/Ce_out) set the external Q at the ports. (Shunt-coupled topology was removed in v2.0.0 — netlist simulation showed it cannot realize the designed passband.)
+**Top coupling (series capacitors)** is the only supported coupling: series capacitors couple adjacent resonators, and the end couplers set the external Q at the ports, either one series capacitor per end (Ce_in/Ce_out) or a tapped pair (Ce_in1/Ce_in2, Ce_out1/Ce_out2; `--end-coupling`, where `auto` taps an end whose series capacitor would be below 1 pF). (Shunt-coupled topology was removed in v2.0.0 — netlist simulation showed it cannot realize the designed passband.)
 
 ### Resonator Count
 

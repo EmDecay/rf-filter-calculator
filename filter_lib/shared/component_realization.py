@@ -12,9 +12,10 @@ from .build_types import (
 )
 from .circuit_display_names import SELF_CAPACITANCE_PREFIX, STRAY_PREFIX, display_component_name
 from .circuit_model import CircuitElement
+from .end_coupling import tapped_shunt_name
 from .eseries import ESeriesMatch, MatchPolicy
 from .inductor_suggestion import SUGGESTED_INDUCTOR_METHOD, InductorSuggestion
-from .resolved_parts import CouplerRealization, InductorParts
+from .resolved_parts import CouplerRealization, EndRealization, InductorParts
 from .tank_trimmers import TankParts
 from .tank_tuning import TrimmerPlan, plan_trimmer, trimmer_element
 
@@ -22,6 +23,20 @@ from .tank_tuning import TrimmerPlan, plan_trimmer, trimmer_element
 FIXED_PLUS_TRIMMER_METHOD = "fixed_plus_trimmer"
 # The JSON ``method`` of a coupler built as a capacitor T (two arms and a shunt).
 CAPACITOR_TEE_METHOD = "capacitor_tee"
+# The JSON ``method`` of a tapped end's part (its pair chosen together), and of a tapped end
+# with no catalogued pair, held at its calculated values.
+TAPPED_END_METHOD = "tapped_end_part"
+TAPPED_END_HELD_METHOD = "tapped_end_calculated"
+
+
+def no_tapped_pair_warning(element_name: str) -> str:
+    """A tapped end's part when no catalogued pair fits its calculated values."""
+    return (
+        f"{display_component_name(element_name)}: no catalogued pair of parts fits the tapped "
+        "end's calculated values; the simulation uses the calculated value in every case."
+    )
+
+
 # Name suffixes of a T's parts: the arm from the lower tank, the arm to the upper tank, and
 # the shunt to ground at the junction.
 TEE_ARM_SUFFIXES = ("A", "B")
@@ -177,6 +192,60 @@ def realize_coupler_tee(
         stray_capacitance_f=stray or None,
     )
     return physical, substitution
+
+
+def realize_tapped_part(
+    element: CircuitElement,
+    end: EndRealization,
+    quality_factor: float | None,
+    reference_frequency_hz: float,
+) -> tuple[list[CircuitElement], ComponentSubstitution, list[str]]:
+    """Realize one part of a tapped end (``CIN1`` to the tank, ``CIN2`` to ground).
+
+    With a pair, the part is its catalogued value at its own tolerance; with none, the
+    calculated value held in every tolerance case (``fixed``, with the reason), as spec
+    section 7 asks: a series part would change the design.
+    """
+    pair = end.tapped
+    if pair is None:
+        warning = no_tapped_pair_warning(element.name)
+        held = replace(element, tolerance=None, fixed=True, fixed_reason=warning)
+        substitution = ComponentSubstitution(
+            logical_name=element.name,
+            kind="C",
+            calculated_value=element.value,
+            nominal_value=element.value,
+            physical_parts=(element.value,),
+            method=TAPPED_END_HELD_METHOD,
+            status="no_catalogued_pair",
+            warnings=(warning,),
+        )
+        return [_with_loss(held, quality_factor, reference_frequency_hz)], substitution, [warning]
+    shunt = element.name == tapped_shunt_name(end.name)
+    value = pair.shunt_f if shunt else pair.series_f
+    fraction = pair.shunt_tolerance_fraction if shunt else pair.series_tolerance_fraction
+    physical = _with_loss(
+        replace(
+            element,
+            value=value,
+            series_resistance_ohm=0.0,
+            quality_factor=None,
+            loss_reference_frequency_hz=None,
+            tolerance=fraction,
+        ),
+        quality_factor,
+        reference_frequency_hz,
+    )
+    substitution = ComponentSubstitution(
+        logical_name=element.name,
+        kind="C",
+        calculated_value=element.value,
+        nominal_value=value,
+        physical_parts=(value,),
+        method=TAPPED_END_METHOD,
+        status="recommended",
+    )
+    return [physical], substitution, []
 
 
 def stray_element(element: CircuitElement, value: float) -> CircuitElement:

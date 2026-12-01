@@ -3,8 +3,10 @@
 The couplers form a chain: tank 1, coupler 1, tank 2, ..., coupler n−1, tank n. Each coupler
 position offers options (the T candidates of ``coupler_tee`` and, where a T was asked, the
 direct part as its substitute); each tank must keep a trimmer fit with the loading of the
-options beside it, so a tank is a constraint between its two neighbours. The end couplers are
-fixed series parts here: they are part of each end tank's own branches.
+options beside it, so a tank is a constraint between its two neighbours. With ``ends`` the
+chain also has the two end couplers as its first and last positions (end (in), CK₁₂, …,
+CK_{n−1,n}, end (out)): a tapped end offers its catalogued pairs (``tapped_end_parts``), a
+series end its one part, and every tank lies between two positions.
 
 A chain is **feasible** when every tank fits and no option holds a part at its calculated
 value (a direct part whose tolerance is unavailable). Which feasible chains enter the
@@ -15,11 +17,13 @@ objective is decided first, by a global order:
    position, so two Ts that each fit alone but not together keep the one at the lower
    position.
 
-Then the objective, with each coupler's error normalized by its limit X_CK:
+Then the objective, with each coupler's error normalized by its limit (X_CK between
+resonators, X_end at an end):
 
 - when some entering chain has every normalized error at most 1 (*pass*): the smallest worst
-  error, then the smallest total shunt, then the lowest values in chain order;
-- otherwise (*leximin*): the errors sorted largest first, compared in turn, then the total
+  end error (the divider rule), then the smallest worst error between resonators, then the
+  smallest total shunt, then the lowest values in chain order;
+- otherwise (*leximin*): every error sorted largest first, compared in turn, then the total
   shunt, then the values.
 
 When no chain is feasible, a tank that no combination of its own couplers' options can fit is
@@ -34,8 +38,9 @@ length prefixes compare as their first difference; and adding the same errors to
 leaves the largest value where their counts differ unchanged. So a partial chain that loses to
 another ending in the same option can never win, and keeping the best per option is exact. The
 pass regime's ``max`` is not preserved that way (a later larger error hides an earlier
-difference), so it is found by searching the smallest error bound under which a feasible chain
-exists, then minimizing shunt and values under that bound. At most one state per option is
+difference), so it is found by searching the smallest end-error bound under which a feasible
+chain exists, then the smallest bound on the other errors under it, then minimizing shunt and
+values under both. At most one state per option is
 kept in each pass, so a chain of ``m`` positions with ``k`` options each keeps ``m·k`` states.
 """
 
@@ -61,7 +66,8 @@ class ChainOption:
     ``error`` is the worst-case error over the coupler limit (1 is at the limit);
     ``loading_f`` the capacitance-equivalent range it adds to each tank beside it;
     ``values`` the nominal part values compared last; ``held_fixed`` says a part is held at
-    its calculated value (its tolerance is unavailable), so no tank beside it can be fitted.
+    its calculated value (its tolerance is unavailable, or a tapped end has no catalogued
+    pair), so no tank beside it can be fitted. ``end`` marks an end coupler's option.
     """
 
     kind: str
@@ -71,6 +77,7 @@ class ChainOption:
     values: tuple[Fraction, ...]
     loading_f: tuple[float, float]
     held_fixed: bool = False
+    end: bool = False
 
 
 @dataclass(frozen=True)
@@ -94,6 +101,38 @@ class ChainChoice:
 TankFit = Callable[[int, float, float], bool]
 
 
+@dataclass(frozen=True)
+class _Layout:
+    """Which positions lie beside each tank.
+
+    Without ends, ``m`` positions sit between ``m + 1`` tanks: tank ``t`` has position
+    ``t - 1`` on its left and ``t`` on its right (none beyond the chain). With ends, the first
+    and last positions are the end couplers and ``m - 1`` tanks lie between positions ``t``
+    and ``t + 1``.
+    """
+
+    m: int
+    ends: bool
+
+    @property
+    def tanks(self) -> int:
+        return self.m - 1 if self.ends else self.m + 1
+
+    def beside(self, tank: int) -> tuple[int | None, int | None]:
+        if self.ends:
+            return tank, tank + 1
+        return (tank - 1 if tank > 0 else None), (tank if tank < self.m else None)
+
+    def between(self, position: int) -> int:
+        """The tank between positions ``position - 1`` and ``position``."""
+        return position - 1 if self.ends else position
+
+    @property
+    def outer(self) -> tuple[int | None, int | None]:
+        """The tank left of the first position and right of the last (none with ends)."""
+        return (None, None) if self.ends else (0, self.m)
+
+
 class _Fits:
     """Tank fits for the options beside each tank, each computed once."""
 
@@ -102,10 +141,12 @@ class _Fits:
         positions: Sequence[Sequence[ChainOption]],
         fit: TankFit,
         should_cancel: CancellationCheck | None,
+        layout: _Layout,
     ) -> None:
         self.positions = positions
         self.fit = fit
         self.should_cancel = should_cancel
+        self.layout = layout
         self.cache: dict[tuple[int, int | None, int | None], bool] = {}
 
     def tank(self, tank: int, left: int | None, right: int | None) -> bool:
@@ -115,11 +156,12 @@ class _Fits:
         found = self.cache.get(key)
         if found is None:
             raise_if_cancelled(self.should_cancel)
+            before, after = self.layout.beside(tank)
             options = []
             if left is not None:
-                options.append(self.positions[tank - 1][left])
+                options.append(self.positions[before][left])
             if right is not None:
-                options.append(self.positions[tank][right])
+                options.append(self.positions[after][right])
             if any(option.held_fixed for option in options):
                 found = False
             else:
@@ -144,29 +186,34 @@ def _run(
     with ``<``. A tank not in ``required`` constrains nothing.
     """
     m = len(positions)
-    n = m + 1
+    first_tank, last_tank = fits.layout.outer
     states: list[dict[int, tuple[Any, tuple[int, ...]]]] = []
     first = {}
     for index, option in enumerate(positions[0]):
+        raise_if_cancelled(fits.should_cancel)
         if not allowed[0][index]:
             continue
-        if 0 in required and not fits.tank(0, None, index):
+        if first_tank in required and not fits.tank(first_tank, None, index):
             continue
-        if m == 1 and 1 in required and not fits.tank(1, index, None):
+        if m == 1 and last_tank in required and not fits.tank(last_tank, index, None):
             continue
         first[index] = (start(option), (index,))
     states.append(first)
     for position in range(1, m):
         layer: dict[int, tuple[Any, tuple[int, ...]]] = {}
         last = position == m - 1
+        tank = fits.layout.between(position)
         for index, option in enumerate(positions[position]):
+            # Polled per option and step, not only when a fit is computed: once the fits are
+            # cached, the later passes would otherwise run without a poll.
+            raise_if_cancelled(fits.should_cancel)
             if not allowed[position][index]:
                 continue
-            if last and n - 1 in required and not fits.tank(n - 1, index, None):
+            if last and last_tank in required and not fits.tank(last_tank, index, None):
                 continue
             best = None
             for previous, (key, chain) in states[-1].items():
-                if position in required and not fits.tank(position, previous, index):
+                if tank in required and not fits.tank(tank, previous, index):
                     continue
                 candidate = extend(key, option)
                 if best is None or candidate < best[0]:
@@ -206,38 +253,53 @@ def _choose_within(
     def matches(p: int, option: ChainOption) -> bool:
         return int(option.substituted) == pattern[p]
 
-    def bounded(bound: Fraction):
-        return _allowed(positions, lambda p, o: matches(p, o) and o.error <= bound)
+    def bounded(end_bound: Fraction, bound: Fraction):
+        return _allowed(
+            positions,
+            lambda p, o: matches(p, o) and o.error <= (end_bound if o.end else bound),
+        )
 
-    def exists(bound: Fraction) -> bool:
+    def exists(end_bound: Fraction, bound: Fraction) -> bool:
         nonlocal states
-        found = _run(positions, bounded(bound), fits, required, lambda o: 0, lambda k, o: 0)
+        found = _run(
+            positions, bounded(end_bound, bound), fits, required, lambda o: 0, lambda k, o: 0
+        )
         if found is not None:
             states = max(states, found[2])
         return found is not None
 
-    def shunt_and_values(option: ChainOption) -> tuple:
-        return (option.shunt_pf, option.values)
-
-    if exists(Fraction(1)):
-        bounds = sorted(
-            {
-                option.error
-                for p, options in enumerate(positions)
-                for option in options
-                if matches(p, option) and option.error <= 1
-            }
-        )
-        low, high = 0, len(bounds) - 1
+    def smallest(levels: list[Fraction], test: Callable[[Fraction], bool]) -> Fraction:
+        """The smallest of ``levels`` (ascending, the last passing) that passes ``test``."""
+        low, high = 0, len(levels) - 1
         while low < high:
             middle = (low + high) // 2
-            if exists(bounds[middle]):
+            if test(levels[middle]):
                 high = middle
             else:
                 low = middle + 1
+        return levels[low]
+
+    def shunt_and_values(option: ChainOption) -> tuple:
+        return (option.shunt_pf, option.values)
+
+    one = Fraction(1)
+    if exists(one, one):
+
+        def levels(end: bool) -> list[Fraction]:
+            found = {
+                option.error
+                for p, options in enumerate(positions)
+                for option in options
+                if option.end == end and matches(p, option) and option.error <= 1
+            }
+            return sorted(found) or [one]
+
+        # The divider rule first: the smallest worst end error, then the rest under it.
+        end_bound = smallest(levels(True), lambda bound: exists(bound, one))
+        bound = smallest(levels(False), lambda bound: exists(end_bound, bound))
         found = _run(
             positions,
-            bounded(bounds[low]),
+            bounded(end_bound, bound),
             fits,
             required,
             shunt_and_values,
@@ -284,11 +346,11 @@ def _pattern(
 
 def _hopeless(positions: Sequence[Sequence[ChainOption]], fits: _Fits) -> frozenset[int]:
     """Tanks that no combination of the options beside them fits."""
-    m = len(positions)
     hopeless = set()
-    for tank in range(m + 1):
-        lefts = range(len(positions[tank - 1])) if tank > 0 else [None]
-        rights = range(len(positions[tank])) if tank < m else [None]
+    for tank in range(fits.layout.tanks):
+        before, after = fits.layout.beside(tank)
+        lefts = range(len(positions[before])) if before is not None else [None]
+        rights = range(len(positions[after])) if after is not None else [None]
         if not any(fits.tank(tank, left, right) for left in lefts for right in rights):
             hopeless.add(tank)
     return frozenset(hopeless)
@@ -298,17 +360,25 @@ def select_chain(
     positions: Sequence[Sequence[ChainOption]],
     fit: TankFit,
     should_cancel: CancellationCheck | None = None,
+    *,
+    ends: bool = False,
 ) -> ChainChoice:
     """The chain spec section 9 chooses (see the module docstring).
 
     ``positions`` lists each coupler's options (at least one each); ``fit`` says whether a
-    tank (0-based, ``len(positions) + 1`` of them) fits with a given added loading.
-    ``should_cancel`` is polled once per tank fit computed (once per pair of options).
+    tank (0-based) fits with a given added loading. Without ``ends`` there are
+    ``len(positions) + 1`` tanks, the outer two beside one position each; with ``ends`` the
+    first and last positions are the end couplers and ``len(positions) - 1`` tanks lie
+    between positions. ``should_cancel`` is polled once per tank fit computed (once per pair
+    of options).
     """
     if not positions or any(not options for options in positions):
         raise ValueError("Every coupler position needs at least one option")
-    fits = _Fits(positions, fit, should_cancel)
-    every = frozenset(range(len(positions) + 1))
+    if ends and len(positions) < 3:
+        raise ValueError("A chain with ends needs both ends and a coupler between them")
+    layout = _Layout(len(positions), ends)
+    fits = _Fits(positions, fit, should_cancel, layout)
+    every = frozenset(range(layout.tanks))
     required = every
     hopeless: frozenset[int] = frozenset()
     found = _pattern(positions, fits, required)

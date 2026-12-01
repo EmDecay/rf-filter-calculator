@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 
 from .circuit_model import Branch, CircuitElement, NamedCircuit
+from .end_coupling import INPUT, OUTPUT, end_parts
 
 # Topology determines placement; category determines component kind.
 _ODD_SLOT_RULES: dict[tuple[str, str], tuple[str, bool]] = {
@@ -103,13 +104,21 @@ def _build_named_bandpass_top_c(result: Mapping) -> NamedCircuit:
     if c_end_in is None or c_end_out is None:
         raise ValueError("c_end_in and c_end_out must both be present or both absent")
 
+    # The port node of a series end; of a tapped end, the tap (its part to ground is the
+    # second part, so the port connects at the tap with no node of its own).
     source_node, load_node = n + 1, n + 2
-    elements.extend(
-        (
-            CircuitElement("CIN", source_node, 1, "C", c_end_in, logical_name="CIN"),
-            CircuitElement("COUT", n, load_node, "C", c_end_out, logical_name="COUT"),
-        )
-    )
+    # Node order as before: the input part from its port to tank 1, the output part from tank
+    # n to its port.
+    for end, port, nodes in (
+        (INPUT, source_node, (source_node, 1)),
+        (OUTPUT, load_node, (n, load_node)),
+    ):
+        parts = end_parts(result, end)
+        _table, name, value = parts[0]
+        elements.append(CircuitElement(name, *nodes, "C", value, logical_name=name))
+        if len(parts) == 2:
+            _table, tap, value = parts[1]
+            elements.append(CircuitElement(tap, port, 0, "C", value, logical_name=tap))
     return NamedCircuit("bandpass", n + 2, tuple(elements), source_node, load_node)
 
 

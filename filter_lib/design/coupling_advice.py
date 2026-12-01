@@ -29,6 +29,7 @@ from dataclasses import dataclass, field, replace
 
 from ..bandpass.coupling_math import TankTooLowError
 from ..bandpass.response_verification import NOT_CONFIRMED, OUTSIDE_TESTED_RANGE
+from ..bandpass.tapped_end import TAPPED_LIMIT_REASON
 from ..shared.band_presets import NOT_CHECKED
 from ..shared.calibration_budget import (
     CALIBRATION_CEILING,
@@ -40,6 +41,7 @@ from ..shared.chip_inductor_data import catalog_parts
 from ..shared.circuit_display_names import display_component_name, format_name_list
 from ..shared.cli_argument_parsers import RESONATOR_IMPEDANCE_FLAGS, RESONATOR_INDUCTANCE_FLAGS
 from ..shared.coupler_tee import tee_parts_text
+from ..shared.end_coupling import END_TAPPED
 from ..shared.eseries import ESeriesMatch
 from ..shared.formatting import format_capacitance, format_inductance
 from ..shared.inductor_suggestion import DEFAULT_INDUCTOR_DETAIL, KIND_LABELS, InductorSuggestion
@@ -47,6 +49,7 @@ from ..shared.parsing import parse_inductance
 from ..shared.resolved_parts import ResolvedParts
 from ..shared.toroid_core_data import iter_auto_selectable_cores_for_frequency
 from ..shared.toroid_inductance import inductance_from_turns
+from .buildability_text import RESONATOR_IMPEDANCE_LABEL
 from .design_request import DesignRequest
 
 # The most designs one advice recalculates (each is a full calibration).
@@ -59,7 +62,7 @@ CLI_FLAG = RESONATOR_INDUCTANCE_FLAGS[-1]
 # leave out (whichever spelling the command used).
 IMPEDANCE_CLI_FLAGS = RESONATOR_IMPEDANCE_FLAGS
 FIELD_LABEL = "Resonator inductance"
-IMPEDANCE_FIELD_LABEL = "Resonator impedance"
+IMPEDANCE_FIELD_LABEL = RESONATOR_IMPEDANCE_LABEL
 
 
 def advice_stopped_at_limit(ceiling: int = CALIBRATION_CEILING) -> str:
@@ -162,13 +165,18 @@ def _floor_text(floor_f: float) -> str:
 
 
 def _coupler_names(parts: ResolvedParts) -> list[str]:
-    """The coupling capacitors in table order: Ce_in, Cs12 ..., Ce_out."""
+    """The coupling capacitors in table order: Ce_in, Cs12 ..., Ce_out (a tapped end by its
+    logical name, ``CIN``)."""
     inner = sorted(
         (name for name in parts.capacitors if name.startswith("CK")),
         key=lambda name: int(name[2:]),
     )
     first, last = _END_COUPLERS
-    return [name for name in (first, *inner, last) if name in parts.capacitors]
+    return [
+        name
+        for name in (first, *inner, last)
+        if name in parts.capacitors or parts.tapped_end(name) is not None
+    ]
 
 
 def _has_part_at_floor(match: ESeriesMatch, floor_f: float) -> bool:
@@ -180,8 +188,9 @@ def _available(parts: ResolvedParts, name: str) -> bool:
     """Whether coupler ``name`` has parts of 1 pF or more: a capacitor T that keeps its tanks
     fitted, or a direct part of at least the floor."""
     coupler = parts.coupler_parts(name)
-    if coupler.kind == "tee":
-        return coupler.fits
+    if coupler.kind in ("tee", END_TAPPED):
+        # A capacitor T or a tapped end: catalogued parts of 1 pF or more when it has any.
+        return coupler.has_parts and coupler.fits
     return _has_part_at_floor(parts.capacitor(name), parts.match_policy.minimum_capacitance_f)
 
 
@@ -205,6 +214,11 @@ def _estimate(result: dict, parts: ResolvedParts, names: tuple[str, ...]) -> flo
     inductance = result["L_resonant"]
     estimates = []
     for name in names:
+        tapped = parts.tapped_end(name)
+        if tapped is not None:
+            # A tapped end's parts take a share of the end tank, which scales as 1/L.
+            estimates.append(inductance * tapped.target_f / floor)
+            continue
         ratio = parts.target(name) / floor
         estimates.append(inductance * (ratio**2 if name in _END_COUPLERS else ratio))
     return min(estimates)
@@ -237,7 +251,7 @@ def _advised_couplers(parts: ResolvedParts) -> dict[str, AdvisedCoupler]:
     advised = {}
     for name in _coupler_names(parts):
         coupler = parts.coupler_parts(name)
-        realization = parts.coupler(name)
+        realization = parts.coupler(name) or parts.end(name)
         worst = realization.worst_case_pct if realization is not None else None
         advised[name] = AdvisedCoupler(name, coupler.kind, coupler.parts_f, worst)
     return advised
@@ -274,6 +288,12 @@ class _Search:
         )
         try:
             result = synthesize(trial_request, self.should_cancel, budget=self.budget)
+            if _cut_by_the_limit(result):
+                # The budget ran out inside this rerun's band-preset remedies, or before its
+                # tapped ends were calibrated, so its design is not the one a standalone rerun
+                # gives: it is discarded before its parts are chosen, and the search stops
+                # with what the completed reruns found.
+                raise CalibrationLimitReached(advice_stopped_at_limit())
             parts = resolve_parts(trial_request, result, self.should_cancel)
         except CalibrationLimitReached:
             self.stopped_at_limit = True
@@ -283,13 +303,6 @@ class _Search:
         except ValueError as error:
             trial = AdviceTrial(read, setting, False, False, str(error))
         else:
-            preset = result.get("band_preset") or {}
-            if preset.get("containment", {}).get("status") == NOT_CHECKED:
-                # The budget ran out inside this rerun's band-preset remedies, so its design
-                # is not the one a standalone rerun gives: it is discarded, and the search
-                # stops with what the completed reruns found.
-                self.stopped_at_limit = True
-                return None
             couplers_ok = not short_couplers(parts)
             trial = AdviceTrial(
                 read,
@@ -306,6 +319,17 @@ class _Search:
                 self.reruns[index] = (trial, result, parts, _build_part(parts))
         self.trials.append(trial)
         return trial
+
+
+def _cut_by_the_limit(result: dict) -> bool:
+    """Whether the design's calibration budget cut this rerun short: a preset's remedies were
+    not all tried, or ``auto`` kept series ends because the limit came before the tap."""
+    preset = result.get("band_preset") or {}
+    ends = result.get("end_coupling") or {}
+    return (
+        preset.get("containment", {}).get("status") == NOT_CHECKED
+        or ends.get("series_kept_reason") == TAPPED_LIMIT_REASON
+    )
 
 
 def _walk(search: _Search, values: list[float], start: int) -> int | None:
@@ -478,6 +502,12 @@ def _advised_text(coupler: AdvisedCoupler) -> str:
     if coupler.kind == "tee":
         arm, _arm, shunt = coupler.parts_f
         text = tee_parts_text(arm, shunt)
+    elif coupler.kind == END_TAPPED:
+        series, shunt = coupler.parts_f
+        text = (
+            f"tapped, {format_capacitance(series)} to the tank and "
+            f"{format_capacitance(shunt)} to ground"
+        )
     else:
         text = " || ".join(format_capacitance(value) for value in coupler.parts_f)
     if coupler.worst_case_pct is not None:

@@ -16,14 +16,16 @@ CLI · Textual wizard · web UI      (each parses its own input into a DesignReq
         ▼
 design(request, should_cancel)     filter_lib.design; the request is validated on creation
         │
-        ├─ synthesize ─────────────── LP/HP ladder or Top-C BP (cancellable)
+        ├─ synthesize ─────────────── LP/HP ladder or Top-C BP with series or tapped
+        │                               ends (cancellable)
         │
         ├─ resolve_parts ──────────── ResolvedParts on DesignResult.parts (cancellable):
         │                               capacitor choices; per inductor, each kind's
         │                               suggestions and the part the build uses;
         │                               band-pass couplers as capacitor T or direct
-        │                               part, chosen together; then the tanks as
-        │                               fixed part + trimmer
+        │                               part and tapped ends as catalogued pairs,
+        │                               chosen together; then the tanks as fixed
+        │                               part + trimmer
         │
         ├─ advise_coupling ────────── band-pass only, when a coupler has no part ≥ 1 pF:
         │                               reruns synthesize + resolve_parts per trial
@@ -57,13 +59,15 @@ series (`eseries`, `None` for no standard values), the sub-pF switch, the capaci
 tolerance override, the assumed stray, how band-pass couplers between resonators are built
 (`coupler_parts`), the inductor suggestion detail
 (`inductor_suggestions`) and build choice (`build_inductors`), the build settings
-(`realization`) and whether to run the build simulation (`run_build_analysis`). `design()`
+(`realization`) and whether to run the build simulation (`run_build_analysis`). It also
+carries the design inputs, among them `end_coupling`, which changes the calculated band-pass
+design itself and so applies to every output. `design()`
 synthesizes, then resolves every chosen part once (`design/part_resolution.py::resolve_parts`)
 into a `ResolvedParts` (`shared/resolved_parts.py`): the `MatchPolicy`, each capacitor's
 choice, each inductor's suggestions by kind with the part the build uses, and, for a
-band-pass design with standard values, how each coupler between resonators is built
-([capacitor-T couplers](#capacitor-t-couplers)) and then each tank's fixed-part-plus-trimmer
-sizing. A band-pass design whose coupling capacitors have no part of 1 pF or more available
+band-pass design with standard values, how each coupler between resonators and each end is
+built ([capacitor-T couplers](#capacitor-t-couplers), [tapped ends](#tapped-end-parts)) and
+then each tank's fixed-part-plus-trimmer sizing. A band-pass design whose coupling capacitors have no part of 1 pF or more available
 then gets its tank-inductance
 advice (`design/coupling_advice.py`), whose trials rerun `synthesize` and `resolve_parts`
 (never `design()`, so there is no recursion). After the optional build,
@@ -111,7 +115,9 @@ submission. Which options apply is one rule,
 `inapplicable_options(OutputChoices)` returns `{option: reason}` for the twelve options
 (`eseries`, `allow_sub_pf`, `capacitor_grade`, `capacitor_tolerance`, `stray_capacitance`,
 `coupler_parts`, `inductor_detail`, `plot`, `raw`, `build`, `build_inductors`, `loss_q`);
-`coupler_parts` follows the capacitor choices' rule, and only the band-pass forms offer it. `OutputChoices`
+`coupler_parts` follows the capacitor choices' rule, and only the band-pass forms offer it.
+**End coupling** is not in the rule: a design input that every output shows is never
+disabled. `OutputChoices`
 carries the `inductor_detail`, because a forced inductor kind needs suggestions to build with.
 It restates, in the interfaces' words, exactly the combinations the CLI refuses
 (`shared/cli_output_validation.py`, `shared/cli_bandpass_output_validation.py`,
@@ -132,7 +138,8 @@ call it. A new option or rule belongs here, never in one interface.
 
 The build simulation's Q reference frequency label, help, and parser are shared the same way in
 `design/q_reference_frequency.py`, the inductor controls' labels and help in
-`design/inductor_option_inputs.py`, and **Coupler parts** in `design/coupler_option_inputs.py`.
+`design/inductor_option_inputs.py`, **Coupler parts** in `design/coupler_option_inputs.py`,
+and **End coupling** in `design/end_coupling_option_inputs.py`.
 
 ## Command layer
 
@@ -150,6 +157,8 @@ subcommands accept `-f`, `--frequency`, and `--freq`, and check `-n` in `run()` 
 `require_count` and the shared count message rather than with argparse choices.
 `--spice-realization` accepts `calculated` and `chosen-parts`, stored as `exact` and
 `nominal-build` at parse time (`shared/cli_aliases.py::SPICE_REALIZATION_ALIASES`).
+`--end-coupling` defaults to `None` at parse time so that `--explain` can refuse it when
+given; `run()` applies `auto`.
 
 The normal command flow is:
 
@@ -219,6 +228,19 @@ Solver failures in `top_c_calibration.py` raise `TopCCalibrationError`; `bandpas
 re-raises one plain `ValueError` from `calibration_failure_message` with the solver reason on
 `__cause__`.
 
+Each end is a series capacitor or a tapped divider (`--end-coupling`,
+[filter theory](filter-theory.md#tapped-capacitor-end-coupling-bandpass)). A tapped end changes
+the calculated design, so it belongs to synthesis, not to part resolution: `top_c_synthesis`
+solves the divider rule (`bandpass/tapped_end.py`) at every calibration trial, with each end's
+kind frozen for the whole calibration. `auto` decides the kinds from a calibrated series design
+(an end below 1 pF is tapped, plan decision PD8) and calibrates again only when an end is
+tapped, so a series design costs one calibration. Whether a tapped design exists is a
+property of the design, not of a solver step: a probe that crosses the existence boundary is a
+rejected step, but the calibration judges existence at its start and at its converged point
+and raises `TappedEndInfeasible` there, which the step search does not catch. So a forced
+`tapped` reports "no exact tapped-end design" and a solver failure separately, and `auto`
+falls back to the series design, with a warning, on either.
+
 `--qu` is the resonator Qu: unloaded Q of each resonator, inductor and capacitor losses
 together. Separate `--ql` and `--qc` (resonator inductor Q and capacitor Q) combine as
 `1/Qu = 1/(inductor Q) + 1/(capacitor Q)`. The Cohn insertion-loss
@@ -279,8 +301,27 @@ table's no-fit note. The realization
 builds the T as `CK<i>A`, `CK<i>B` and `CK<i>G` on a new junction node with a fixed
 `CSTRAY_CK<i>G`. Because a T adds more to a tank than the calculated coupler, a tank beside one
 also gets a plain part for its net value (`ResolvedParts.tank_plain_choice`), which the
-`No trimmer:` line, the build and the verdict use for a tank without its trimmer. The end
-couplers stay direct parts.
+`No trimmer:` line, the build and the verdict use for a tank without its trimmer. The ends are
+never Ts; they join the same search ([tapped end parts](#tapped-end-parts)).
+
+### Tapped end parts
+
+A tapped end's two calculated values come from synthesis; part resolution only chooses the
+catalogued pair that builds it. A pair is chosen for the external Q it gives, so it need not
+keep the calculated loading of the end tank, and that loading decides whether the end tank
+keeps a trimmer fit beside the T next to it. So the ends join the coupler chain as its first
+and last positions (`select_chain(…, ends=True)`): `shared/tapped_end_parts.py` lists a tapped
+end's pairs with their exact external-Q worst case and loading range, a series end offers its
+plain choice scored the same way, and each error is normalized by its own limit (10% for a
+coupler, 20% for an end). When some feasible chain passes every limit, the smallest worst end
+error wins first (the divider rule), then the smallest worst coupler error; otherwise leximin
+over all errors. Every end with parts is judged against the end limit, series or tapped (owner
+decision PD24). A tapped end with no catalogued pair is never replaced by a series part, which
+would change the design: it holds its calculated values (a held option, so no tank beside it
+is a demonstrated fit), the verdict's cause is `no_tapped_pair`, and the Ts elsewhere are kept.
+The result is `ResolvedParts.ends` (`EndRealization`), which the outputs, the build, the
+verdict (`end_error`, `no_tapped_pair`) and the coupling advice read; tank sizing takes each
+tapped end's loading as one branch (`size_tanks(…, ends=)`).
 
 ### Inductor suggestions
 

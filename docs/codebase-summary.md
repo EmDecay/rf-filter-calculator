@@ -51,7 +51,9 @@ filter_lib/
   `coupler_parts`, `inductor_suggestions`, `build_inductors`; the build settings `realization` and the
   `run_build_analysis` switch) and the cross-field rules every surface enforces. `band` names a
   band preset, one complete frequency method: with it every frequency field is `None`, and
-  synthesis derives its targets without writing them back
+  synthesis derives its targets without writing them back. `end_coupling` (band-pass `auto`,
+  `series` or `tapped`) is a design input, not part policy: it changes the calculated design,
+  needs no E-series and applies to every output
 - `design_result.py` — `DesignResult`: the request, the result dict, the resolved `parts`
   (`ResolvedParts`; `match_policy` is a property of it), the optional build analysis, the
   band-pass `coupling_advice` and the verdict's `findings`; only `design()` builds one
@@ -81,13 +83,14 @@ filter_lib/
   settings, for a hand-made result) choose every capacitor and each inductor's suggestions
   and build part once; `resolve_match_policy` is the one place a request's part policy becomes
   a `MatchPolicy`. For band-pass with standard values it chooses the couplers between
-  resonators (`_resolve_couplers`: T candidates and the joint chain search, judged by
-  `tank_fit_model`) before it sizes the tanks with the chosen Ts' loading. The only caller of a
-  part selection function
+  resonators and the ends together (`_resolve_couplers`: T candidates, tapped pairs and the
+  joint chain search, judged by `tank_fit_model`) before it sizes the tanks with the chosen
+  Ts' and tapped ends' loading. The only caller of a part selection function
 - `inductor_option_inputs.py` — wizard and web labels, choices, and help for **Inductor
   suggestions (table detail)** and **Inductors in the build**
 - `coupler_option_inputs.py` — the label, choices and help of **Coupler parts**
   (`--coupler-parts`) for the CLI, wizard and web, and its band-pass-only message
+- `end_coupling_option_inputs.py` — the same for **End coupling** (`--end-coupling`)
 - `capacitor_policy_inputs.py` — wizard and web labels, help, and field parsers for the
   capacitor grade, tolerance override, and stray
 - `render_options.py`, `render.py` — `RenderOptions` and `render_lines` for table, quiet,
@@ -150,6 +153,16 @@ that observe the circuit directly (one passband, its outer edges) are judged.
 `bandpass/response_check_text.py` words each failed check from its own measurement; the table
 header (`display.response_check_lines`) and the warnings use it.
 
+Each end is a series capacitor or a tapped divider (`--end-coupling`;
+`shared/end_coupling.py` holds the choices, the 1 pF `auto` threshold and the one reader of a
+result's end capacitors, `end_capacitor_items`). `bandpass/tapped_end.py` is the divider rule,
+its existence test and its messages; synthesis solves it at every calibration trial with
+each end's kind frozen. `bandpass_design._calibrate_ends` decides: `series` and `tapped` freeze
+both ends, `auto` calibrates the series design and calibrates again with tapped ends only where
+its end capacitor is below 1 pF, keeping the series design (with a warning) when the tapped one
+fails. A tapped result carries `c_tap_in`/`c_tap_out` beside `c_end_in`/`c_end_out`, and every
+band-pass result an `end_coupling` record.
+
 A band preset takes its own path, `bandpass_design.calculate_bandpass_preset`: it calibrates the
 outward crossings of the passband limit onto the preset's mask, checks the lowest gain over the
 whole mask, and on a miss tries the bounded remedies of `bandpass/preset_containment.py` (edge
@@ -197,7 +210,8 @@ the hand-wound text appears only when no catalog air coil is packaged.
 
 `design/part_resolution.py` resolves all of it once per design into
 `shared/resolved_parts.py::ResolvedParts` (keyed by circuit element name: `C1`/`L1`, band-pass
-`CT1`/`LT1`/`CK1`/`CIN`/`COUT`), including the part the build uses for each inductor
+`CT1`/`LT1`/`CK1`/`CIN`/`COUT`, a tapped end's parts `CIN1`/`CIN2`), including the part the
+build uses for each inductor
 (`--build-inductors`). Every output, both SPICE decks and the build read it.
 
 A band-pass design with standard values also sizes each tank as a fixed part plus a sourced
@@ -222,6 +236,15 @@ holds the result: `couplers` (`CouplerRealization`), which the outputs and the v
 what the T adds; and `coupler_parts()`, which parts a coupler has, whether they are catalogued
 and whether its tanks fit, for the coupling advice.
 
+The ends join the same search as its first and last positions: `shared/tapped_end_parts.py`
+lists a tapped end's catalogued pairs with the exact worst case of the external Q they give
+and their loading of the end tank, and scores a series end's plain choice the same way (the
+20% end limit, plan decision PD24). `ResolvedParts.ends` (`EndRealization`; `end()`,
+`tapped_end()`) holds each end's kind, its pair or none, and its worst case;
+`bandpass/end_display.py` renders a tapped end's standard-values lines, the JSON `end_parts`
+object and the end rows' CSV columns. Tank sizing takes a tapped end's loading as one branch
+(`size_tanks(…, ends=)`, `EndLoading`).
+
 ## Build simulation
 
 `--sim-build` (user-facing name: build simulation) creates a named circuit from the chosen
@@ -243,7 +266,9 @@ build (and so the chosen-parts deck) and again in every tolerance case, which ke
 untuned and its tuned response (`ScreeningCase.tuning`; `BuildAnalysisResult.tuned_metric_summaries`).
 A coupler built as a capacitor T is its arms `CK<i>A`, `CK<i>B` and shunt `CK<i>G` on a new
 junction node, with the fixed junction stray `CSTRAY_CK<i>G`
-(`component_realization.realize_coupler_tee`).
+(`component_realization.realize_coupler_tee`). A tapped end is its two parts `CIN1`/`CIN2`
+(`COUT1`/`COUT2`) with the port at the tap (`component_realization.realize_tapped_part`); with
+no catalogued pair it holds the calculated values in every case.
 
 The AC nodal solver reports transducer power gain and uses scale-normalized log-polar
 admittances. LP/HP output reports a category-appropriate cutoff; BP reports lower and
@@ -274,7 +299,8 @@ Unsupported option/output combinations are rejected by the CLI rather than silen
 Examples include E-series flags (and `--allow-sub-pf`, `--coupler-parts`) with
 raw/quiet/plot-data/exact-SPICE output, `--inductor-suggestions full`/`compact` outside table mode, and `--build-inductors`
 without a build or chosen-parts deck. The wizard and web disable the matching
-controls, with the reason, from `design/option_applicability.py`.
+controls, with the reason, from `design/option_applicability.py`. `--end-coupling` changes the
+calculated design, so every output accepts it; only `--explain` refuses it.
 
 ## Important shared modules
 
@@ -297,7 +323,7 @@ controls, with the reason, from `design/option_applicability.py`.
 - `chip_display.py` — a catalog part's (chip inductor's or catalog air coil's) title, detail
   lines, preamble, JSON build record and CSV columns (`Chip…`, `AirCoil…`)
 - `circuit_display_names.py` — maps bandpass circuit names to table names (CT1→Cp1, CK1→Cs12,
-  CIN→Ce_in) for readable text and the SPICE `* names:` comment
+  CIN→Ce_in, CIN1→Ce_in1) for readable text and the SPICE `* names:` comment
 - `band_presets.py` + `band_presets.json` — the band presets: the packaged band edges and their
   sources (checked against `docs/component-data-sources-band-edges.md`), the mask and
   passband-limit rule, the mask-check record, the header lines, the CLI help and the wizard and
@@ -335,10 +361,13 @@ controls, with the reason, from `design/option_applicability.py`.
   capacitor choice
 - `inductor_suggestion.py` — the suggestion record for every kind (`InductorSuggestion`,
   `KindSuggestions`, `ErrorBudget`), the kind order, option values, exclusion texts, and CLI help
-- `resolved_parts.py` — `ResolvedParts`, `InductorParts`, `CouplerRealization` and
-  `CouplerParts`, the parts every output reads
-- `coupler_tee.py`, `coupler_chain.py` — capacitor-T coupler candidates and the joint coupler
-  choice (see [Physical-part realization](#physical-part-realization))
+- `resolved_parts.py` — `ResolvedParts`, `InductorParts`, `CouplerRealization`,
+  `EndRealization` and `CouplerParts`, the parts every output reads
+- `coupler_tee.py`, `coupler_chain.py`, `tapped_end_parts.py` — capacitor-T coupler candidates,
+  tapped-end pairs and the end limit, and the joint choice of couplers and ends (see
+  [Physical-part realization](#physical-part-realization))
+- `end_coupling.py` — the `--end-coupling` choices and the readers of a result's end
+  capacitors and their kinds
 - `toroid_core_data.py`, `toroid_inductance.py`, `toroid_selection.py`, `toroid_wire.py`
 - `srf_screen.py` — the SRF screen every kind with a checked SRF uses: part model (`L0`,
   `C_self`), check window, drift and henry-based budget, allowance range, qualified range

@@ -696,6 +696,99 @@ only labels changed.
   against the CLI. The HF baseline is unchanged; its tank-sizing counterfactual now also turns
   off the coupler search's tank fits.
 
+### Tapped end coupling
+
+- **Added `--end-coupling auto|series|tapped`** (band-pass only; wizard and web **End
+  coupling**: Auto, Series capacitor, Tapped capacitors, under *Passband* after the impedance;
+  web field `end_coupling`). It changes the calculated design, so it is a design input: it
+  needs no E-series, applies to every output (table, values only, raw, JSON, CSV, both SPICE
+  decks, response data) and every web download, is never disabled, and is refused with
+  `--explain`. The ladder commands have no such flag, a web ladder request that carries the
+  field is refused (Auto included), and a ladder `DesignRequest` with another choice than Auto
+  is refused.
+- **A tapped end** connects its port to a tap node: `Ce_in1` (`CIN1`) runs from the tap to
+  `Cp1` and `Ce_in2` (`CIN2`) from the tap to ground (`Ce_out1`, `Ce_out2`; `COUT1`, `COUT2`
+  at the output); the port node is the tap. Its values come from the divider rule: the end
+  network supplies half the end node's capacitance and the external Q, in closed form, under
+  a strict existence test of three conditions; a tap needs a tank impedance below about
+  R·Qe/4 ([filter theory](filter-theory.md#tapped-capacitor-end-coupling-bandpass);
+  the principle [QEX-CRAWFORD-2018](component-data-sources-band-edges.md#design-citations), the
+  loaded tap [UCSB-ECE145B-RESONATORS](component-data-sources-band-edges.md#design-citations)).
+  For 430–440 MHz (Chebyshev 0.1 dB, three resonators) that is 4.1747 pF and 27.989 pF, with
+  3.548 pF left in each end tank, where the series design needs 0.934 pF.
+- **Calibration.** The divider is solved at every calibration trial, with each end's kind
+  frozen. `auto` calibrates the series design first; an end whose calibrated series capacitor
+  is below 1 pF is tapped (a design constant, plan decision PD8), and only then is the design
+  calibrated again, from the series design's solution: two of the design's 40 calibrations,
+  where a series design costs one. When the tapped design has no exact solution, does not
+  converge or meets the calculation limit, `auto` keeps the series design and warns ("Tapped
+  end coupling was not used, although a series end capacitor is below 1 pF: … The ends use
+  series capacitors."). A forced `tapped` with no exact design is refused ("No exact
+  tapped-end design exists for this filter: …", naming the condition that fails and what to
+  change); a solver failure has its own message ("Could not calibrate this design with tapped
+  end coupling: …"). `--no-match` and every E-series give the same tapped design, and a
+  band-pass preset decides its ends the same way.
+- **Chosen parts.** A tapped end is a pair of catalogued single parts of the selected series,
+  1 pF to 10 nF. Every pair is a candidate unless its loading can reach the end tank's room
+  (no trimmer could then fit it); past 48, the even-spread cut of the T candidates keeps the
+  trade-off of loading against error. Each pair is scored by the exact
+  worst case of the external Q implied by the conductance the port delivers, with lossless
+  parts at either end of their tolerance; a series end is scored the same way. The ends join
+  the joint coupler search as its first and last positions: when some feasible choice passes
+  every limit, the smallest worst end error wins first, then the smallest worst coupler error,
+  then the total shunt and the values; otherwise leximin over all errors. No series part
+  replaces a tapped end that has no catalogued pair: it holds its calculated values, the build
+  simulates them in every case and says so, and the Ts elsewhere are kept.
+- **Tank sizing.** A tapped end, both parts and the port, is one branch of its end tank,
+  bounded over both parts' tolerances, including its lowest point (`a + b = 1/(ωR)` without
+  loss) when it lies inside.
+- **Outputs.** The table adds an `End Coupling:` header line when an end is tapped, draws the
+  tap, lists `Ce_in1`, `Ce_in2`, … in the coupling table, names both parts on the External Q
+  lines, adds a topology note that tapped ends change the far stopband, and gives the pair in
+  the standard values under a note (`3.30 pF (the tapped pair: Ce_in1 3.30 pF and Ce_in2
+  22.00 pF; external Q worst case ±27.0%)`). JSON adds the top-level `end_coupling`
+  (`requested`, `input`, `output`, `series_reference_f`, `series_kept_reason`) and, with
+  standard values, `end_parts` on each end row (`end`, `kind`, `worst_case_pct`, `limit_pct`;
+  for a tapped end `part`, `pair` with `to_tank`, `to_ground` and `tank_loading_farads`,
+  `no_catalogued_pair`, `tank_beside_fits`, `kept_without_fit`,
+  `pair_candidates_considered`, `pair_candidates_cut`). In CSV a tapped row's
+  `RecommendedStd*` columns give its part of the pair (`RecommendedStdKind` `tapped`, reason
+  `tapped_end`), and every end row now fills `CouplerParts` (`series` or `tapped`) and
+  `CouplerWorstCasePct`. The chosen-parts SPICE deck writes `* part used: CIN1 E24 part of a
+  tapped pair …`; the build JSON method is `tapped_end_part`, or `tapped_end_calculated` with
+  status `no_catalogued_pair`.
+- **Verdict.** A new missed limit, `end_error`: every end with parts, series or tapped (owner
+  decision PD24), whose external Q worst case is above 20% ("Missed limit: the external Q set
+  by Ce_in1, Ce_in2 may be off by up to 27.0% (limit 20%), …"). A new cause,
+  `no_tapped_pair`, for a tapped end with no catalogued pair, which suggests a lower
+  "Resonator impedance". In the buildable acceptance matrix four cells tap (222–223, 430–440
+  and 432–434 MHz, and the 28 MHz, 500 Hz stress design) and move from "Cannot be built with
+  catalogued parts" to "misses a limit"; eight cells with series ends, among them the 1.25 m
+  and 70 cm band-pass presets and the nine-resonator 2 m preset, gain an end-limit line.
+- **Coupling advice.** A tapped end counts as having parts when it has a catalogued pair and
+  its end tank keeps a demonstrated fit; one without a pair triggers the advice. The advice
+  gives each end's worst case too (`Ce_in, Ce_out: 4.30 pF, worst case ±14.3%`).
+- **Breaking.** Under the default `auto`, a band-pass design whose series end capacitor would
+  be below 1 pF now has tapped ends, so its calculated values and every output change; use
+  `--end-coupling series` for the previous design. A series end whose worst case is above
+  20% now misses a limit.
+- **Python API.** New modules `shared/end_coupling.py`, `shared/tapped_end_parts.py`,
+  `bandpass/tapped_end.py`, `bandpass/end_display.py` and
+  `design/end_coupling_option_inputs.py`. `DesignRequest` gains `end_coupling`;
+  `calculate_bandpass_filter` and `calculate_bandpass_preset` gain `end_coupling=`, and a
+  result with a tapped end has `c_tap_in`/`c_tap_out` beside `c_end_in`/`c_end_out` (a series
+  result's keys are unchanged) and an `end_coupling` record; `ResolvedParts` gains `ends`,
+  `end()` and `tapped_end()` (`EndRealization`); `select_chain` gains `ends=`; `size_tanks`
+  gains `ends=` (`EndLoading`); `top_c_calibration` gains `TappedEndInfeasible`.
+- **Tests.** `tests/tapped_end_oracle.py` (the divider by hand, every catalogued pair with no
+  cut scored at all four corners, the ends chosen with the couplers by the spec section 9
+  rules) fixes each band-pass matrix cell's ends and couplers; `tests/test_tapped_end_divider.py`
+  and `tests/test_tapped_end_selection.py` check the divider, its existence test and the
+  selection against it; the 224-cell matrix runs again with tapped ends forced, checked against
+  an independent verifier that builds the tapped circuit itself;
+  `tests/test_web_end_coupling_option.py` checks the web control against the CLI. The HF
+  baseline is unchanged: no recorded HF design taps.
+
 ### Changed
 
 Wording now follows the terms used in the ARRL Handbook (102nd edition, chapter 10) and common

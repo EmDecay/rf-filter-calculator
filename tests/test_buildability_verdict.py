@@ -60,7 +60,8 @@ def _headline(outcome, options=TABLE) -> str:
 
 
 # The HF stress design: every coupler and end below 0.5 pF, two of them without a tolerance;
-# its couplers stay direct parts (a capacitor T would replace them).
+# its couplers stay direct parts and its ends series (a capacitor T and a tapped end would
+# replace them).
 @pytest.fixture(scope="module")
 def stress():
     return design(
@@ -74,6 +75,7 @@ def stress():
             0.1,
             bandwidth_hz=500,
             coupler_parts="direct",
+            end_coupling="series",
         )
     )
 

@@ -14,7 +14,12 @@ from ..shared.band_presets import mask_check_text
 from ..shared.build_output_formatting import PARASITIC_PREDICTION
 from ..shared.capacitor_grades import BELOW_SMALLEST_SOURCED_REASON
 from ..shared.circuit_display_names import format_name_list
-from ..shared.cli_argument_parsers import FORMAT_FLAG, NO_MATCH_FLAG, RAW_FLAG
+from ..shared.cli_argument_parsers import (
+    FORMAT_FLAG,
+    NO_MATCH_FLAG,
+    RAW_FLAG,
+    RESONATOR_IMPEDANCE_FLAGS,
+)
 from ..shared.cli_build_options import SIM_BUILD_FLAG
 from ..shared.eseries import SUB_PF_CLI_FLAG, SUB_PF_OPTION_LABEL
 from ..shared.inductor_suggestion import (
@@ -92,6 +97,9 @@ def _plural(parts: tuple[str, ...], one: str, many: str) -> str:
 SUB_PF_HINT = control_hint(SUB_PF_OPTION_LABEL, SUB_PF_CLI_FLAG)
 COUPLER_PARTS_HINT = control_hint(COUPLER_PARTS_LABEL, f"{COUPLER_PARTS_FLAG} tee")
 BUILD_HINT = control_hint(BUILD_OPTION_LABEL, SIM_BUILD_FLAG)
+# The tank impedance control (its wizard and web label is the coupling advice's too).
+RESONATOR_IMPEDANCE_LABEL = "Resonator impedance"
+RESONATOR_IMPEDANCE_HINT = control_hint(RESONATOR_IMPEDANCE_LABEL, RESONATOR_IMPEDANCE_FLAGS[0])
 
 
 # Headline 1: one "because" line per cause, the parts it applies to named first.
@@ -149,6 +157,16 @@ def fit_not_demonstrated_line(parts: tuple[str, ...]) -> str:
         BECAUSE,
         f"the trimmer {fit} of {_names(parts)} {_plural(parts, 'is', 'are')} not demonstrated: "
         "the need holds a part with no tolerance at its calculated value.",
+    )
+
+
+def no_tapped_pair_line(parts: tuple[str, ...]) -> str:
+    """A tapped end with no catalogued pair: a series part would change the design."""
+    return _line(
+        BECAUSE,
+        f"no catalogued pair of parts fits the tapped end {_names(parts)} at its calculated "
+        "values, and a series part would change the design. A lower "
+        f"{RESONATOR_IMPEDANCE_HINT} gives the tap larger values.",
     )
 
 
@@ -233,6 +251,20 @@ def coupler_error_line(parts: tuple[str, ...], worst_case: str, limit_pct: float
         MISSED_LIMIT,
         f"{subject} be off by up to {worst_case} (limit {limit_pct:g}%), with every part at "
         "either end of its tolerance; the bandwidth follows the coupling.",
+    )
+
+
+def end_error_line(parts: tuple[str, ...], ends: int, worst_case: str, limit_pct: float) -> str:
+    """Ends whose parts may set the external Q further off than the end limit (X_end).
+
+    ``parts`` are the end capacitors (a tapped end's two parts) of ``ends`` ends.
+    """
+    each = " each" if ends > 1 else ""
+    return _line(
+        MISSED_LIMIT,
+        f"the external Q set by {_names(parts)} may{each} be off by up to {worst_case} (limit "
+        f"{limit_pct:g}%), with every part at either end of its tolerance; the passband's "
+        "shape and its match to the source and load follow it.",
     )
 
 

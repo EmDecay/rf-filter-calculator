@@ -18,10 +18,10 @@ from filter_lib.shared.coupler_chain import ChainOption, select_chain
 from filter_lib.shared.coupler_tee import (
     MAX_TEE_CANDIDATES,
     TeeCandidate,
-    _spread,
     asks_for_tee,
     pi_equivalent,
     require_coupler_parts,
+    spread,
     tee_candidates,
     tee_options,
 )
@@ -157,11 +157,11 @@ def test_only_the_end_tank_filter_and_the_cut_drop_candidates():
 
 def test_the_cut_keeps_the_lowest_loading_and_the_lowest_error_candidates():
     kept = _random_candidates(random.Random(7), 400)
-    spread = _spread(kept, MAX_TEE_CANDIDATES)
-    assert len(spread) == MAX_TEE_CANDIDATES
+    kept_spread = spread(kept, MAX_TEE_CANDIDATES)
+    assert len(kept_spread) == MAX_TEE_CANDIDATES
     lowest_loading = min(kept, key=lambda c: (c.loading_f[1], c.loading_f[0]))
     lowest_error = min(kept, key=lambda c: (c.error, c.loading_f[1]))
-    assert lowest_loading in spread and lowest_error in spread
+    assert lowest_loading in kept_spread and lowest_error in kept_spread
 
 
 def test_a_catalog_gap_keeps_a_feasible_higher_loading_tee():
@@ -249,8 +249,13 @@ def test_a_four_coupler_chain_matches_the_oracle():
 
 
 def test_the_430_440_mhz_chain_matches_the_oracle():
-    # The UHF tanks (6-7 pF) cannot take the lowest-error Ts: the search must trade error for
-    # loading, as the untruncated oracle does.
+    """The UHF tanks (3.5-7 pF) cannot take the lowest-error Ts or tapped pairs: the search
+    must trade error for loading, as the untruncated end oracle does (its ends are tapped
+    under auto, so the ends join the chain)."""
+    from tests import tapped_end_oracle
+
+    argv = ["bp", "ch", "top", "--fl", "430MHz", "--fh", "440MHz", "-n", "3", "-r", "0.1"]
+    want = tapped_end_oracle.expected_outcomes([*argv, "-e", "E24"])
     center, bandwidth = band_from_edges(430e6, 440e6)
     request = DesignRequest(
         "bandpass",
@@ -265,9 +270,21 @@ def test_the_430_440_mhz_chain_matches_the_oracle():
         requested_f_high_hz=440e6,
         eseries="E24",
     )
-    outcome, choice = _oracle_choice(request, "auto")
-    assert choice.feasible
-    _assert_same_chain(outcome, choice)
+    parts = design(request).parts
+    assert want["tanks_without_fit"] == []
+    for index in (1, 2):
+        coupler, expected = parts.coupler(f"CK{index}"), want["couplers"][f"Cs{index}{index + 1}"]
+        assert coupler.kind == expected["realization"] == "tee"
+        assert (float(coupler.tee.arm_pf), float(coupler.tee.shunt_pf)) == (
+            expected["arms_pf"],
+            expected["shunt_pf"],
+        )
+    for name, table in (("CIN", "Ce_in"), ("COUT", "Ce_out")):
+        pair = parts.end(name).tapped
+        assert (float(pair.series_pf), float(pair.shunt_pf)) == (
+            want["end_coupling"]["parts"][f"{table}1"]["part_pf"],
+            want["end_coupling"]["parts"][f"{table}2"]["part_pf"],
+        )
 
 
 def test_a_tolerance_just_below_100_percent_does_not_break_the_search():
