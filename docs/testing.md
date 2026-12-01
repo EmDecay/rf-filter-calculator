@@ -146,7 +146,7 @@ measured field of `synthesis_validation`.
   from the branch formulas, the end coupling's effective shunt and its interior maximum, the
   trimmer's range under its series inductance (BFC280820109 at 29, 146 and 440 MHz), sourced and
   conditional needs, ranking and the no-fit message
-  ([test_tank_trimmers.py](../tests/test_tank_trimmers.py)); the tuned nominal build and deck
+  ([test_tank_trimmers.py](../tests/test_tank_trimmers.py)); the tuned chosen-parts build and deck
   (susceptance residual near zero, also with an inductor Q of 1, the deck checked with its own
   nodal reduction), every case's untuned and tuned records, the out-of-range flag and
   cancellation between a case's two measurements
@@ -231,9 +231,45 @@ measured field of `synthesis_validation`.
   ([test_cli_documented_examples.py](../tests/test_cli_documented_examples.py)). A new or
   edited example must stay runnable; syntax templates with `<...>` or `[...]` are skipped,
   and so are `wizard` and `web` lines, which never return.
+- every relative link in the README, `CLAUDE.md` and `docs/` names an existing file or folder,
+  and every anchor of a page a heading of that page under GitHub's slug rule
+  ([test_docs_links.py](../tests/test_docs_links.py)).
 
 SPICE tests verify the generated generic deck structurally and numerically against the
 internal named circuit. An external simulator is not a test-suite dependency.
+
+### Buildable acceptance matrix
+
+- [test_buildable_matrix_acceptance.py](../tests/test_buildable_matrix_acceptance.py) runs the
+  87 cells of the buildable VHF/UHF matrix through `filter-calc` and asserts every outcome
+  committed in `tests/fixtures/buildable_matrix_expectations.json`: each cell's parts,
+  inductor suggestions, response check, preset design, couplers, ends, loss, build record and
+  verdict (headline, each line's code and parts). Each outcome was fixed before the code that
+  produces it, from an independent oracle named in the fixture's `oracles`:
+  [inductor_screen_oracle.py](../tests/inductor_screen_oracle.py),
+  [capacitor_interval_oracle.py](../tests/capacitor_interval_oracle.py),
+  [band_preset_oracle.py](../tests/band_preset_oracle.py),
+  [bandpass_response_oracle.py](../tests/bandpass_response_oracle.py),
+  [coupler_tee_oracle.py](../tests/coupler_tee_oracle.py),
+  [tapped_end_oracle.py](../tests/tapped_end_oracle.py),
+  [bandpass_loss_oracle.py](../tests/bandpass_loss_oracle.py) (an ABCD cascade),
+  [build_limits_oracle.py](../tests/build_limits_oracle.py) (every build case rebuilt) and
+  [buildability_oracle.py](../tests/buildability_oracle.py) (the truth table).
+- The named successes and failures are tests of their own, named after their feature
+  (`test_s1_…` to `test_f5_…`); each asserts the feature itself, so an honest fallback does not
+  pass. Two sweeps assert that every band-pass coupler shows catalogued parts or names the failed
+  limit (no bare `Use: none`) and that every inductor gets a suggestion or the failed limit.
+- Loss figures and the stated-Q rows ([test_bandpass_loss_requirements.py](../tests/test_bandpass_loss_requirements.py)),
+  band presets ([test_band_preset_bandpass.py](../tests/test_band_preset_bandpass.py),
+  [test_band_presets_data.py](../tests/test_band_presets_data.py)), and the nine-resonator
+  budgets with cancellation on the T, tapped, adjustable and preset-build paths
+  ([test_design_runtime_budget.py](../tests/test_design_runtime_budget.py), `runtime_budget`).
+- One design per newer path (a band preset, a capacitor T, tapped ends, both adjustable options,
+  stated inductor Q) gives the same JSON, CSV, chosen-parts deck and table from the CLI, the web
+  and the wizard's saved files
+  ([test_new_paths_document_parity.py](../tests/test_new_paths_document_parity.py)).
+- The HF baseline corpus is pinned by its SHA-256, and its smallest coupler, end and chosen part
+  stay above the 1 pF rules ([test_hf_baseline.py](../tests/test_hf_baseline.py)).
 
 ### Response accuracy regressions
 

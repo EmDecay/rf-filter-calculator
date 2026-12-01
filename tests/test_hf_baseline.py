@@ -8,13 +8,58 @@ equal; a listed item must still change.
 
 from __future__ import annotations
 
+import hashlib
+
 import pytest
 
+from filter_lib.shared.coupler_tee import AUTO_TEE_BELOW_F
+from filter_lib.shared.end_coupling import AUTO_TAPPED_BELOW_F
+from filter_lib.shared.eseries import MatchPolicy
 from tests import hf_baseline_tool as tool
 
 CORPUS = tool.load_corpus()["designs"]
 ALLOWED = tool.load_allowed()
 DESIGNS = tool.designs()
+# The corpus file as it was recorded. It is never regenerated, and a diff against the parent
+# commit cannot see damage that was already merged, so its bytes are pinned.
+CORPUS_SHA256 = "e63daa17f77cf82a36fcacbfe8ab2b910a958a2bdaf0a6ed6d6f28f552e9f901"
+
+
+def test_the_corpus_file_is_the_recorded_file_byte_for_byte():
+    assert hashlib.sha256(tool.CORPUS_PATH.read_bytes()).hexdigest() == CORPUS_SHA256
+
+
+def _bandpass_values(prefix: str) -> list[float]:
+    return [
+        value
+        for case_id, items in CORPUS.items()
+        if case_id.startswith("bp-")
+        for name, value in items["values"]
+        if name.startswith(prefix)
+    ]
+
+
+def test_no_recorded_design_reaches_a_rule_for_parts_below_one_picofarad():
+    """The capacitor T and the tapped end start below 1 pF, and the fine steps and the 0.5 pF
+    limit apply below 1 pF. The recorded corpus never gets there (smallest coupler between
+    resonators 2.425742 pF, smallest end 13.938316 pF, smallest chosen part 1 pF), so those
+    rules change no recorded item; arbitrary narrow HF designs can cross them, by intent."""
+    smallest_coupler = min(_bandpass_values("Cs"))
+    smallest_end = min(_bandpass_values("Ce"))
+    smallest_part = min(
+        part
+        for items in CORPUS.values()
+        for item, value in items.items()
+        if item.startswith("capacitor:") and value.get("parts")
+        for part in value["parts"]
+    )
+    # In picofarads: pytest.approx's absolute tolerance (1e-12) would swallow farads.
+    assert smallest_coupler * 1e12 == pytest.approx(2.425742, rel=1e-6)
+    assert smallest_end * 1e12 == pytest.approx(13.938316, rel=1e-6)
+    assert smallest_part * 1e12 == pytest.approx(1.0, rel=1e-9)
+    assert smallest_coupler >= AUTO_TEE_BELOW_F
+    assert smallest_end >= AUTO_TAPPED_BELOW_F
+    assert smallest_part >= MatchPolicy().minimum_capacitance_f
 
 
 def test_corpus_covers_every_design_and_dimension():

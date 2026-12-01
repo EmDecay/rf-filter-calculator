@@ -1,0 +1,674 @@
+# Project Changelog: 2.3.0 and Earlier
+
+Entries before 3.0.0, newest first. The [Project Changelog](project-changelog.md) lists
+every page.
+
+## 2.3.0 — 2026-10-08 — Plain-Language Output and Aligned Interfaces
+
+### Added
+
+- **`--allow-sub-pf`** on `lowpass`, `highpass`, and `bandpass`, and the matching **Allow
+  capacitors below 1 pF** option in the wizard and web UI. It lets the calculator choose
+  standard values below 1 pF in the table, CSV, JSON, `--sim-build`, and the `nominal-build`
+  SPICE deck. Without it, the warning now says to choose the part manually or turn the option
+  on, instead of pointing to an "expert override" that no surface offered. It needs an E-series
+  and is refused with `--no-match`, `--quiet`, `--raw` without `--sim-build`, `--explain`,
+  `--plot-data`, `--spice-realization exact`, and `--sim-matched`.
+- Bandpass SPICE decks carry a `* names:` comment mapping SPICE element names to the table
+  names (`CT1=Cp1 … CK1=Cs12 … CIN=Ce_in COUT=Ce_out`).
+- `--frequency` and `--freq` are accepted by `lowpass`, `highpass`, and `bandpass` (before, LP/HP
+  had only `--freq` and band-pass only `--frequency`).
+- `--spice-realization` accepts `calculated` (= `exact`) and `chosen-parts` (= `nominal-build`),
+  the names the web UI uses. The deck and its comments are byte-identical to the old spellings.
+- One shared rule, `filter_lib.design.option_applicability`, decides which output and build
+  options apply to the chosen output. The wizard and the web UI disable an option that cannot
+  apply, with a one-line reason under it, instead of ignoring it (web) or refusing the
+  submission (wizard). The rule is tested against every combination the CLI accepts or refuses.
+- Wizard: band-pass *Specify the band by* Center and width or Band edges (`--fl`/`--fh`); Qu,
+  QL, and QC on the band-pass screen (`--qu`/`--ql`/`--qc`); **Frequency at which the Q values
+  apply** in the build simulation (`--loss-reference-frequency`); **Values only** as a Format
+  choice; and Toroid windings **Best, detailed** and **None** (`--no-toroids`).
+- Web: a notice "Inputs changed — select Design filter to update the result and downloads."
+  when the form no longer matches the result shown.
+
+### Changed
+
+- Help, error messages, table output, and wizard and web labels were rewritten in plain
+  language with one term per concept: "build simulation" (was realized-build analysis),
+  "ideal values" and "chosen parts" (were calculated exact values and selected nominal
+  build), "toroid winding suggestions" (were screened candidates), "tolerance cases" (were
+  tolerance corners), "response check" (was response validation), "Use:" / "Nearest single:"
+  (were Nearest Std / Parallel Std). Errors name fields in words instead of snake_case and no
+  longer pass through Python's own conversion messages.
+- Caveats print once where they apply: the toroid "Not checked" line appears once per group
+  of inductors in the build simulation, and the random-case and toroid limits only when used.
+  Nominal-build SPICE comments follow the same rules: each warning once with its parts
+  (`* warning: C1, C2: Below 1 pF …`), and the toroid limitation only when a toroid was used.
+  `--toroid-compact` adds a legend line for its percentage.
+- Bandpass design warnings print once: inside the table for table output (also in the web
+  page), on stderr for values-only, JSON, CSV, SPICE, and response-data output.
+- Bandpass human-readable text (build simulation, warnings, limits) uses the table part names
+  (Cp1, L1, Cs12, Ce_in, Ce_out) instead of the circuit names.
+- Bandpass values-only output (`-q`) lists the capacitors in table order (Ce_in first, then the
+  coupling capacitors, Ce_out last). This changes stdout order for scripts that parse it; CSV
+  and JSON order is unchanged.
+- SPICE comment labels changed: `* realization:` → `* values:` and `* substitution:` →
+  `* part used:`. The `key=value` pairs on those lines and every element line are unchanged.
+  Decks stay plain ASCII: readable symbols in comments are written as ASCII (`L1-L3`, `ohm`).
+- The bandpass calibration solver's four internal failure messages became one plain message;
+  for Chebyshev it advises a smaller ripple. The solver reason stays on `__cause__`.
+- Negative resonator-capacitor errors name the capacitors (for example `Cp2`) and give advice
+  that works for the case: a narrower band or fewer resonators when the coupling capacitors
+  empty a tank (the resonator impedance cannot change that), or a lower resonator impedance or
+  inductance, or a narrower band, when only the end tanks (`Cp1`, `Cpn`) go negative.
+- Bandpass plots are titled `Simulated Response, ideal parts (dB)` and `Simulated Response
+  Detail`: they simulate the calculated circuit with lossless, exact-value parts, and the
+  shape warning compares that with the ideal response shape. Low-pass and high-pass plot
+  titles are unchanged.
+- Python API: an explicit `BuildConfig.match_policy.allow_sub_pf=True` passed to
+  `filter_lib.design` is combined with `DesignRequest.allow_sub_pf` (either one allows sub-pF
+  parts) and now also applies to the table, CSV, and JSON choices.
+- The advice above 40% fractional bandwidth now suggests a high-pass filter followed by a
+  low-pass filter instead of a transmission-line design.
+- The CLI usage line names positional arguments `FILTER_TYPE`, `TOPOLOGY`, `FREQUENCY`, and
+  `COUPLING`.
+- **`-n` errors (scripts may notice):** every bad `-n` on all three subcommands now prints
+  `Error: Number of components must be from 2 to 9` (or `Number of resonators …`) and exits
+  with status 1. Before, band-pass `-n 1`/`-n 10` and any non-whole `-n` (`3.5`, `x`) were
+  argparse errors with a usage dump and exit status 2. The help shows `-n N`.
+- **`--fre` (scripts may notice):** because both `--frequency` and `--freq` now exist, the
+  abbreviation `--fre` is ambiguous and refused; use `--freq` or `--frequency`.
+- The wizard and web UI offer the same options with the same labels, defaults, and order. Both
+  default Toroid windings to **Best, detailed** (the CLI default; the wizard used Up to 3), put
+  Qu/QL/QC in the band-pass design section, list the high-pass topology as Pi then T (T stays
+  the default), use the 14.175 MHz / 350 kHz band-pass example, and pre-fill the build fields
+  with the CLI defaults (5 %, 10 %, 0 extra cases, seed 0, 601 points; a blank field takes the
+  default). The wizard's text plot is now off by default, as in the web and CLI.
+- Both UIs label the build toroid box **Simulate inductors as the suggested toroid windings**,
+  ticked by default (unticked = `--no-toroid-build`). The web form field is now `toroid_build`;
+  the 2.2.0 field `no_toroid_build=on` is still accepted.
+- Wizard: the build section no longer has a resonator Qu field (it moved to the band-pass
+  screen), and Output options lists Format, standard capacitor values, sub-pF, toroid windings,
+  text plot, raw units, response data file, and build simulation in the web's order; Enter
+  visits each control in that order without ticking it. The messages it gave on **Show
+  results** for raw units with an E-series, Values only with the text plot, and build fields
+  without the build box are gone, because those controls are now disabled with a reason.
+- Web downloads use the inputs of the result shown (a snapshot kept with the result), not the
+  form as it is now. A disabled control's visible value is used by each download that can show
+  it (Values only with None downloads JSON as `--format json --no-match`). The response data
+  downloads leave out Qu/QL/QC instead of refusing them, matching `--plot-data` without them
+  and the wizard's response data file; Components (CSV) and SPICE – calculated values still
+  refuse resonator Q the result used. The wizard's saved JSON and CSV files follow the same
+  mapping.
+- Web band-pass Chebyshev with an out-of-range resonator count (for example 10) now reports
+  `Number of resonators must be from 2 to 9` first, as the CLI does, instead of the odd-count
+  message.
+- The wizard shows the reason next to a disabled CSV export choice: the build simulation or
+  resonator Q in the result.
+- Wizard and web: disabled Qu/QL/QC now say "Resonator Q values are not used with Values only
+  or CSV output; choose Table or JSON to use them" instead of asking to remove values that
+  cannot be edited. A request that still sends them is refused with the earlier message.
+- Wizard and web: a nonzero **Random seed** with 0 **Extra random tolerance cases** is refused
+  ("Random seed requires a positive number of extra random tolerance cases"), as the CLI
+  refuses `--seed` without `--sample-count`.
+- Web: when options become unavailable, their reasons are also announced to screen readers.
+- SPICE decks turn any non-ASCII character in comment text into ASCII (accents dropped, other
+  symbols `?`) instead of refusing the export.
+
+No JSON key, JSON enum value, CSV column, flag, or choice value was removed or renamed (new
+spellings are additive aliases), and numeric results are unchanged.
+
+### Fixed
+
+- Saving from the wizard no longer stops the app when the folder it was started from has been
+  deleted; it shows a plain message instead. Other write failures (for example permission
+  denied or a full disk) now show the system's short reason instead of Python error text.
+- Wizard: Values only with the default E24 no longer fails on **Show results**; a blank build
+  tolerance, seed, or point count takes the CLI default instead of being refused; and unticking
+  the build box no longer leaves its hidden fields able to block the result.
+- Wizard: a build ticked but disabled (Values only or CSV) no longer runs with the result, so it
+  can no longer fail or delay it. The saved JSON that uses it is calculated when you save it
+  ("Preparing the JSON file…"); a failure saves no JSON, says why, and still saves the response
+  data file. Hidden build fields are no longer checked for the result or focused, and values
+  typed in the build fields are kept when the box is unticked.
+- Wizard: a disabled toroid-detail choice could still be selected with Space from the arrow-key
+  highlight; it now cannot.
+- Web: a download could differ from the result on screen when the form had been edited after
+  the result; downloads now always describe the result shown.
+- Web: an option that cannot apply (for example the text plot with JSON, or **Allow capacitors
+  below 1 pF** with Values only) was silently ignored; it is now disabled on the page and
+  refused in hand-made requests with the same reason.
+
+## 2.2.0 — 2026-10-07 — Web UI and Shared Design Service
+
+Version 2.2.0 also ships every change in the 2.2.0 sections below, which were made after 2.1.0.
+
+### Added
+
+- **Web UI** (`filter-calc web`): a local browser interface for lowpass, highpass, and
+  bandpass design with the same options as the CLI and the wizard. The page shows the CLI's
+  own table text, and downloads are byte-identical to the CLI's JSON, CSV, exact and
+  nominal-build SPICE, and response-data output. It binds to `127.0.0.1:8765` by default and
+  warns on any other address. It has no authentication and is meant for use on one computer.
+- **SVG response plot** in the web UI, drawn from the same samples as the response-data
+  export.
+- **Optional `web` extra** (FastAPI, uvicorn, Jinja2, python-multipart). The core install is
+  unchanged. Without the extra, `filter-calc web` exits 1 and prints how to install it.
+- **Same-page check**: the server refuses browser submissions from other sites (HTTP 403)
+  and requests addressed to a host name other than loopback or its bind address. Scripts
+  are unaffected.
+- The web applies the CLI's output rules, including refusing resonator-loss Q (Qu, QL, QC)
+  for outputs that cannot show it.
+
+### Security
+
+- The web UI sends a self-only Content Security Policy, `nosniff`, and `no-referrer` on every
+  response, including unexpected errors.
+- HTMX runs with eval and swapped-script execution turned off; the vendored `htmx.min.js`
+  hash is recorded beside its license and checked by a test.
+
+### Changed
+
+- The CLI handlers and the wizard now share one orchestration path, `filter_lib.design`
+  (request validation, synthesis, optional realized-build analysis, rendering, and exports).
+  CLI and wizard output is unchanged.
+- The development group uses `httpx2`, the HTTP client Starlette's test client now prefers.
+- CI installs the `web` extra for the coverage matrix, adds a core-install job that runs the
+  suite without it, pins every GitHub Action to a commit SHA, and allows the test matrix 30
+  minutes (coverage on Python 3.10 approached the old 20-minute limit).
+
+## 2.2.0 — 2026-09-22 — Accuracy and Stability Fixes
+
+A test-suite review used mutation spot-checks, independent reference models, and CLI/wizard
+crash grids. It found the defects below. Each fix has a regression test that fails on the
+previous code.
+
+### Fixed
+
+- **LP/HP `--plot` threshold summary**: crossings came from the coarse plot grid and were off
+  by up to 1.6% (`lp ch pi 10MHz -n 9 -r 0.01 --plot` printed −3 dB at 10.7M; exact 10.87 MHz).
+  Labels are now bisected on the analytic response. The `(-3dB)` plot marker and the wizard
+  share the fix.
+- **E-series pair limit**: the 10:1 part-ratio limit was compared after binary64 rounding, so
+  exact 10:1 pairs were rejected in some decades only. E12 110 pF now selects 10 pF + 100 pF
+  (0%) instead of 27 pF + 82 pF (−0.91%). Harmonic (inductor) pairs are fixed the same way.
+  About 1% of recommendations change, and none is less accurate. When two pairs give exactly
+  the same nominal value, the more balanced pair is chosen in every decade: E24 143 pF is
+  68 pF + 75 pF, not 13 pF + 130 pF.
+- **Bandpass header precision**: the lower and upper cutoffs were rounded to 4 significant
+  figures, which hid the true edges (14.00108 / 14.35108 MHz printed as 14 / 14.35 MHz). They
+  now carry enough digits to restate the bandwidth. Headers restate typed inputs exactly
+  (`7.0735 MHz`, `12345 Ohm`) instead of `7.074 MHz` and `1.234e+04 Ohm`.
+- **Sub-nanohenry inductance** printed with 1–2 significant figures (15.9 pH as `0.02 nH`).
+  Inductance now has a pH unit, and values below 1 pH use scientific notation.
+- **Oversized values**: values at 1000× or more of the largest prefix printed hundreds of
+  digits. They now use scientific notation in the base unit. Capacitance gains a plain `F`
+  step. Compact plot labels roll over (`1e+03M` → `1G`).
+- **Wizard quit hang**: quitting, Esc, or Design Another during a long realized-build analysis
+  left the worker thread running for minutes. The analysis now polls a cancellation check
+  before each case.
+- **Wizard worker errors**: an unexpected exception in the Results worker exited the app. It is
+  now shown as "Calculation failed: …".
+- **`BrokenPipeError`**: piping CLI output to `head` printed a traceback; it now exits quietly.
+- **`--sim-build` runtime with extreme accepted inputs**:
+  - `--source-resistance 1e-300` and `--capacitor-q 1e-300` took 18–35 s. The high-precision
+    solver no longer evaluates every admittance at elimination precision, and a port much
+    stronger than every branch now takes an exact pinned-node float path. LP cases run in
+    0.2–1.1 s.
+  - `bp ch -n 9 -r 3 --sim-build` takes 7.8 s instead of 12.3 s, with identical results.
+- **Clear messages instead of internal ones**:
+  - Too-narrow bandwidth (previously "frequencies must be strictly increasing" or "math
+    domain error") now states the minimum fractional bandwidth.
+  - A tank impedance or inductance that is too low names that input and its limit.
+  - A gain below the binary64 range names the evaluation ports and Q.
+  - CLI parse errors name the option (`Bandwidth must be positive: 0`, `Source resistance …`).
+  - The wizard no longer doubles "Invalid frequency:" or shows an `inf%` bandwidth hint, and
+    build-option errors focus the field that was actually parsed.
+- **Float noise in JSON part values**: preferred values were built as `mantissa * 10.0**decade`,
+  and that double rounding printed 82 pF as `8.199999999999999e-11` and 47 pF + 270 pF as
+  `3.1700000000000004e-10`. Each part and each pair value is now the correctly rounded decimal
+  (`8.2e-11`, `3.17e-10`). Recommendations and printed tables are unchanged.
+- **High-precision solver accuracy beside an extreme port**: the fallback subtracted branch and
+  port logarithms in binary64. With a scale near 690, that left each branch admittance with a
+  1e-13 relative error, enough to erase a near-resonant cancellation: a 1e-300 ohm source one
+  part in 1e16 off an input trap's resonance returned 0 instead of |V| = 1. The difference is
+  now exact, and the fallback's worst error there falls from 100% to about 5e-16. The CLI and
+  wizard do not reach this path within the input limits; direct API callers do.
+- **Validation convention**: `refine_response`, `build_frequency_grid`, and the toroid wire
+  helpers now raise `ValueError` instead of leaking `TypeError`, `OverflowError`, or
+  `ZeroDivisionError`, or returning `inf`.
+
+### Changed
+
+- The CLI bandpass table and the wizard bandpass table come from one renderer. The CLI table
+  gains the `Response validation:` line, and the wizard table gains the lower and upper cutoff
+  lines.
+- CSV output from the CLI and wizard saves uses LF line endings with one final newline. Wizard
+  JSON saves also end with a newline, byte-identical to the CLI.
+- `analyze_build(..., *, should_cancel=None)` accepts an optional cancellation check and raises
+  `BuildAnalysisCancelled` (from `filter_lib.shared.build_types`).
+- New input limits reject values no lumped filter contains, which previously could keep an
+  analysis running for minutes. Component Q (`--inductor-q`, `--capacitor-q`, the wizard's
+  resonator Q, and bandpass `--qu`/`--ql`/`--qc`) must be in `[0.01, 1e9]`. Build and SPICE
+  source/load resistances must be within 1e-6 to 1e6 times the design impedance. Every value
+  inside the limits completes in seconds (at most about 7 s for a 9-resonator bandpass at
+  default settings). An out-of-range value is rejected with a message stating the range, and
+  the wizard focuses the offending field. The ranges live in
+  `filter_lib/shared/physical_input_limits.py`.
+
+### Removed
+
+- Library API: `bandpass.diagrams.print_top_c_diagram`. The shared bandpass table renders the
+  diagram with `format_top_c_diagram`; use `print(format_top_c_diagram(n))` for the old output.
+
+### Tests
+
+- The suite grows from 2,916 to 4,179 collected tests, and line+branch coverage rises to about 99%.
+- New tests check results against independent references: a separate Top-C ABCD model,
+  closed-form prototypes, Cramer's rule and reciprocity for the solver, and 50-digit
+  arithmetic.
+- New tests check that JSON, CSV, table, and wizard output carry the calculated values.
+- A crash grid covers every CLI option.
+- Every documented `uv run filter-calc` example now runs as a test.
+- Mutation kill rates rose from 57–95% to 78–99%, depending on the area.
+
+## 2.2.0 — 2026-09-22 — Dead Code Cleanup
+
+### Removed
+
+- Library API: unused helpers are removed from `filter_lib.shared` submodules. Some have an
+  exact equivalent, some only an alternative, and some no replacement:
+  - `toroid_core_data.list_sources`: no replacement. Look up individual source IDs with
+    `get_source`.
+  - `ToroidCore.source_for(group)`: pass `dict(core.field_sources).get(group)` to
+    `get_source` when it is not `None`. `field_sources` holds `(field_group, source_id)`
+    pairs, not source records, and an unrecorded group has no entry, where the old method
+    returned `None`.
+  - `ToroidRecommendation.ranking_key`: no replacement. `recommend_cores` already returns
+    candidates in ranked order.
+  - `MechanicalFit.wire_length_m`: use `wire_length_mm * 1e-3`, which is exactly how the
+    field was computed.
+  - `numeric.require_integer`: no replacement.
+  - `MatchedSimSummary.deprecated`: no replacement needed. The `--sim-matched` JSON still
+    reports `"deprecated": true`.
+  - Removing the `wire_length_m` and `deprecated` fields shifts the positional order of the
+    later `MechanicalFit` and `MatchedSimSummary` fields. Callers that construct either
+    dataclass should pass those fields by keyword.
+  - `strict_json.strict_json_dumps`: use `dumps_strict`, the function it aliased.
+  - `branch_admittance.branch_admittance`: no replacement. `solve_s21` and
+    `solve_transducer_power_gain` compute branch admittances internally.
+  - `matched_simulation.simulate_pair`: no exact replacement. `run_matched_simulation`
+    measures the calculated and nominal builds through build-realization analysis.
+  - `topology_diagrams.print_pi_topology_diagram` and `print_t_topology_diagram`: `print()`
+    the result of the matching `format_*_topology_diagram` function, which gives identical
+    output.
+  - `transfer_response_dispatch.make_bp_response_db`: for the same ideal-prototype response,
+    call `bandpass.ideal_response.magnitude_db(f, f0, bw, order, filter_type, ripple_db)`
+    with a canonical filter-type name; it does not accept aliases such as `bw` or `ch`.
+    `make_bp_netlist_response_db(result)` is a different model: it returns the simulated
+    response of the synthesized circuit.
+- `python -m filter_lib.wizard.app` is removed; run `filter-calc` or `filter-calc wizard`.
+- Unused private aliases in the `bandpass.calculations`, `build_simulation`, and
+  `netlist_simulation` compatibility facades are removed; import the implementation modules
+  directly.
+
+### Input and API contracts
+
+- `--format spice` and `--sim-build` with a cutoff near the float maximum (for example
+  `1.7976931348623157e307`) now exit with `Error: frequency span must be positive and finite`
+  instead of an `OverflowError` traceback.
+- `solve_transducer_power_gain`, `solve_s21`, and the transducer-gain evaluator raise
+  `ValueError: output voltage magnitude must be finite` instead of `OverflowError` when the
+  output voltage magnitude exceeds the float range.
+- Loading the packaged toroid data rejects overflowing number literals such as `1e999`,
+  non-finite core fields, and a negative A_L tolerance.
+
+## 2.2.0 — 2026-09-22 — Source Bug Remediation
+
+### Input and API contracts
+
+- Frequency, impedance, and inductance parsing now reports an exponent beyond the decimal
+  range (for example `1e1000000000`) as `must be positive and finite`. It previously raised
+  an internal `decimal.Overflow`: a traceback at the CLI and an unhandled error in the wizard.
+- LP/HP `frequency_response` accepts every `FILTER_TYPE_ALIASES` key, adding `b` and `c`,
+  through the shared canonicalizer. An unknown type now raises the shared message
+  `Unknown filter type '<name>'; expected one of butterworth, chebyshev, bessel ...`.
+- Harmonic (inductor) parallel pairs below about 1e-308 no longer collapse to 0.0 with a
+  −100 % error. The value is computed on exactly scaled parts, so every selection in the
+  normal range is bit-for-bit unchanged.
+- `export_response_json` raises `ValueError` instead of `TypeError` for non-JSON metadata keys
+  or values.
+
+### Output formatting
+
+- `--plot-data csv` writes each frequency as the shortest decimal that round-trips to the same
+  binary64 value (`1000000.0`, `1096478.196143185`). This replaces the `%.6g` format from
+  2.0.0, which merged distinct narrow-band frequencies. A 1 GHz / 100 kHz bandpass sweep now
+  has 601 distinct, increasing CSV frequencies that equal the JSON `frequency_hz` values.
+- No output prints a negative zero. Response data, E-series error cells, toroid turn errors,
+  build peak and half-power values, and `--sim-matched` deltas now show `0.00` (or `+0.00`
+  where a sign is always shown) instead of `-0.00`. In the E-series table, an error that
+  rounds to zero now prints `(0.0%)` whatever its sign, where a tiny positive error used to
+  print `(+0.0%)`.
+- A derived user Qu (for example from `--ql 180 --qc 500`) prints as `Qu=132.4` instead of
+  `Qu=132.3529411764706`. Compact values such as `100`, `12345`, or `1e+06` print as
+  before. A precise Qu keeps at least four significant digits and all of its integer digits,
+  and more only when needed to keep two different Qu values distinct. The
+  `Loss-model complete-resonator unloaded Q` line and its `Derived from QL=… and QC=…` values
+  follow the same rule, so `--qu 12345` prints `12345` rather than `1.234e+04`, and a widened
+  Qu reads the same on both lines. JSON keys and values are unchanged.
+
+### ASCII plots
+
+- Both renderers and both full-plus-zoom pair renderers skip non-positive frequencies before
+  ranging the log axis. An input with no positive frequency returns a single
+  `No data to plot`. The LP/HP renderer previously raised `math domain error`, and the
+  bandpass renderer pinned its axis at 1 Hz. A NaN, infinite, or non-numeric frequency raises
+  `Plot frequencies must be finite real numbers`.
+- Empty columns inside the plotted span are filled with the response interpolated in
+  log-frequency. The default 51-point LP/HP sweep no longer leaves a blank column near the
+  right edge. Narrow peaks keep their full height.
+- The passband-detail view is omitted when no sample reaches its window, instead of drawing
+  an empty grid.
+
+### Wizard
+
+- The ripple fields apply the same `0 < ripple <= 3.0 dB` rule and messages as the Next button,
+  so a legal ripple below 0.01 dB is no longer styled invalid. The order and resonator fields
+  accept only integers 2–9, so `3.5` is styled invalid before Next rejects it.
+
+### Toroid candidates
+
+- Table output (CLI and wizard, full and compact) now states once per section that RF Q,
+  core loss, SRF, saturation, thermal rise, and power handling are not assessed. JSON and CSV
+  already carried this per candidate and are unchanged.
+- Wire length uses the reported datasheet wire diameter (AWG 14 on T68-2: 1.600 mm, not the
+  formula's 1.628 mm). For example, the realized-build substitution line
+  `on T68-2, 12 turns of AWG 14` now shows `277 mm` instead of `278 mm`. Build JSON
+  `wire_length_mm` changes to match.
+- Geometry-estimate DCR uses IACS annealed copper (1.724e-8 Ω·m), the basis of AWG tables,
+  instead of 1.68e-8 Ω·m. Manufacturer-table DCR is unchanged.
+- The A_L tolerance note is derived from the candidates shown instead of hard-coded as ±5 %.
+  When candidates differ, the note refers to each candidate's L range line. A section with
+  no candidates omits the note.
+
+### Performance and messages
+
+- `--sim-matched` measures only the calculated and nominal circuits instead of running and
+  discarding the full tolerance screening. For a 14.175 MHz / 350 kHz three-resonator
+  bandpass, the analysis dropped from 3.18 s to 0.12 s (26×; CLI wall time 3.25 s to 0.26 s).
+  Measured values are bit-identical; only the negative-zero formatting above changes the text.
+- Build measurements validate each circuit once, not at every frequency. For the same design,
+  `--sim-build` analysis dropped from 1.77 s to 1.36 s (1.30×), with bit-identical measurements.
+- A bandpass bandwidth below the binary64 resolution of f0 now reports `bandpass bandwidth is
+  too small relative to f0 to form a sweep span`. `frequency span must be finite` remains for
+  an overflowing span.
+- Usage errors use a singular verb for one flag (`--capacitor-tolerance requires --sim-build or
+  --format spice`, `... affects tolerance analysis ...`).
+
+## 2.2.0 — 2026-09-22 — Test Suite Audit
+
+- Tests now check component values and responses against published prototype tables and
+  independent closed-form or ABCD calculations, rather than repeating implementation formulas
+  or asserting only counts, types, and non-empty output.
+- Test files named after audits or coverage passes were dissolved into behavior-named files,
+  and duplicated tests were removed after confirming no line lost its only coverage.
+- Small-magnitude `pytest.approx` comparisons now set `abs=0`; the default 1e-12 absolute
+  tolerance had made several picofarad and near-zero checks vacuous.
+- Wizard direct-handler stubs are installed with `monkeypatch`, which fixes an order-dependent
+  test. New mounted Textual journeys cover each design screen's widgets and focus chain.
+- Runtime-budget tests carry a registered `runtime_budget` marker. CI and the documented local
+  gates select them by marker instead of by hard-coded test ids, and `--strict-markers` is on.
+- The deprecated `--sim-matched` compatibility tests share their expensive simulations, which
+  cut about two minutes from a coverage run.
+
+## 2.2.0 — 2026-09-22 — Wizard Toroid Output
+
+- Wizard table output for lowpass, highpass, and bandpass now includes the screened toroid
+  winding candidates. It previously omitted them even though wizard JSON and CSV output
+  included them. The saved text file follows the on-screen output.
+- Output Options adds **Toroid Winding Detail**: Full (default, up to three candidates, as
+  `--toroid-full`) or Compact (one line for the best candidate, as `--toroid-compact`).
+- Realized-build substitution lines now show winding wire gauge and length, for example
+  `on T68-2, 12 turns of AWG 14 (278 mm)`. Build JSON substitution records add `wire_awg`
+  and `wire_length_mm`, which are `null` when no screened winding was used. This applies to
+  both the CLI `--sim-build` and the wizard.
+- CLI table and toroid output are unchanged. CLI and wizard now share one toroid-section
+  formatter.
+
+## 2.2.0 — 2026-09-07 — Response Measurement Accuracy
+
+- Build analysis now evaluates requested passband boundaries, refines extrema and half-power
+  crossings, and checks successive meshes for convergence. Every tolerance case uses the same
+  policy. Unresolved cases and out-of-window skirts remain visible with explicit summary omissions.
+- Reported bandwidth identifies its local reference peak and selected connected region;
+  disconnected regions and global peak gain remain separate quantities.
+- BP plots and response exports use bandwidth-relative windows with center/edge landmarks.
+  CLI and wizard share evaluated threshold tables; passband detail also zooms horizontally.
+  Narrow-band labels retain enough digits to distinguish the skirts.
+- BP SPICE exports use a bounded bandwidth/order-aware linear sweep. LP/HP retain their
+  logarithmic sweep. External-SPICE execution is not a bundled test dependency.
+- Top-C validation explicitly covers passband and near-stopband behavior. Actual lossless
+  circuit harmonic samples and Cohn/equivalent-loss center comparisons are informational;
+  synthesis formulas, solver and existing acceptance gates are retained.
+- Precise user Q values retain distinct loss-estimate keys instead of colliding with a standard
+  example through compact-number formatting.
+- Added independent ABCD circuit regression coverage and updated interpretation, theory,
+  caveats, architecture, testing and sample-output documentation.
+
+## 2.1.0 — 2026-07-19 — Accuracy, Build, and Release Remediation
+
+This release turns calculated values, physical-part choices, simulations, and limitations into
+separate auditable contracts.
+
+### Accuracy and numerical behavior
+
+- Replaced formula-only Top-C claims with per-design calibration and independent netlist
+  verification of both −3 dB skirts, connected/outer regions, passband shape, Chebyshev ripple,
+  and representative stopband samples. Results expose `response_validation_status`; known
+  unrealizable cells fail cleanly.
+- Added independent bandpass tank reactance/inductance controls and explicit complete-resonator
+  versus component-Q semantics. Extreme-but-representable calculations now use stable
+  log-domain, cancellation-resistant, Decimal-scaled, and adaptive Decimal-nodal paths.
+- Public numeric APIs consistently reject booleans, wrong types, NaN/infinity, invalid ranges,
+  impossible allocations, and non-finite final results with `ValueError` rather than leaking
+  interpreter exceptions.
+- Explicit `--fl`/`--fh` values are preserved in `requested_parameters` and build `target`
+  metadata; reconstructed calculated edges agree within floating precision.
+
+### Buildability and output truthfulness
+
+- Replaced implicit nearest-value behavior with a deterministic capacitor policy: prefer a
+  single within 1%, choose a parallel pair only for at least 0.5 percentage-point improvement,
+  and require expert action below 1 pF. Table, wizard, JSON, CSV, build, and SPICE surfaces state
+  the selection or explicit fallback.
+- Added `--sim-build`: selected physical branches, exact fallbacks, constant-series-loss models,
+  separate evaluation ports, deterministic tolerance corners, and optional seeded bounded
+  samples. Output labels this as simulation—not measurement, yield, probability, or guaranteed
+  worst case. `--sim-matched` remains a deprecated compatibility alias.
+- Added generic exact and nominal-build SPICE decks from the same named circuits used internally.
+  The CLI defaults to `nominal-build`; comments distinguish load voltage from transducer gain.
+- Restricted automatic toroid candidates to exact primary-source-verified T25-6, T50-2, and
+  T68-2 records. Reports preserve provenance and published winding capacity while explicitly
+  declining RF-Q, SRF, core-loss, saturation, thermal, and power claims.
+- JSON is strict and finite, CSV is rectangular and policy-auditable, response exporters validate
+  every sample, and contradictory/ignored CLI and wizard option combinations now fail visibly.
+
+### Wizard, packaging, and verification
+
+- Added wizard build-analysis controls, detached calculation snapshots, revision-guarded worker
+  publication, stale-worker cancellation, failure-safe export, UTF-8/CSV-safe saves, and clear
+  Design Another/Export/Quit actions.
+- Split synthesis, verification, realization, solver, output, and wizard responsibilities into
+  focused modules while retaining supported public facades.
+- Package metadata now requires Python 3.10+, ships runtime data, and reports version 2.1.0.
+  CI uses current pinned major actions, runs Ruff and coverage-gated tests on Python 3.10–3.13,
+  inspects wheel/sdist contents, and smoke-tests the installed wheel.
+- The suite now contains more than 2,000 tests with a 90% CI line-coverage floor, including a
+  maintained 128-cell bandpass study, solver analytic references, machine-output contracts,
+  packaging checks, and real Textual pilot flows.
+
+---
+
+## 2026-07-06 — Math-Audit Remediation + Matched-Value Simulation
+
+**BREAKING**: Chebyshev LP/HP ripple parameter now capped at 3.0 dB (was no upper bound in LP/HP CLI, wizard and bandpass already had the cap). Ripple value of 3.5 dB now errors "Ripple must be at most 3.0 dB" instead of accepting it.
+
+**Chebyshev cutoff convention (display + docs)**: Chebyshev LP/HP table output now prints under the header: "Note: Chebyshev cutoff = ripple-band edge (attenuation = ripple at fc); see threshold table for the -3 dB frequency." Butterworth/Bessel LP/HP do NOT print this note. Bandpass `bw` remains true -3 dB BW. [filter-theory.md](filter-theory.md), [project-overview-pdr.md](project-overview-pdr.md), and README already got targeted edits in earlier phases.
+
+**Bandpass insertion-loss estimate (Cohn 1959)**: New table line: "Est. insertion loss (Cohn): X.X dB @ Qu=100, X.X dB @ Qu=250" (plus user's `--qu` value when given, optional flag). Formula: `IL ≈ 4.343·Σgᵢ/(fbw_synth·Qu)` dB. JSON adds top-level `il_estimates` mapping (e.g. {"100": 3.47, "250": 1.39}); `q_min` unchanged. Bandpass result dict also gained `fbw_synth` field.
+
+**Relabeled Q-safety text**: Old line "Minimum Component Q:" relabeled to "Minimum usable Q (severe loss at this value):" in both LP/HP/BP CLI table output and wizard, matching the design intent.
+
+**Toroid wire-length correction**: Per-turn wire-radius term changed from 4·r_wire to 2π·r_wire (corner arcs sum to a full circle). Wire lengths/DCR values in any doc examples are now a few % higher; turn counts and core rankings unchanged. E.g. T50-2 N=10 AWG22 is now ≈170 mm (was ≈163).
+
+**Bessel bandpass phase caveat (docs only)**: LP→BP transform does not preserve flat group delay. Already added to [caveats-and-known-issues.md](caveats-and-known-issues.md) ("Bessel Bandpass Group Delay" section) and [filter-theory.md](filter-theory.md).
+
+**New `--sim-matched` flag**: Re-simulates the circuit with capacitors replaced by their recommended E-series matches (single or parallel, whichever |error| is smaller; parallel combos simulated as combined value), inductors kept exact. Prints a "Matched-Value Simulation (E24)" comparison block after table output: LP/HP show -3 dB cutoff + worst passband dev with Exact, Matched, Delta columns; BP shows Center f0 / -3 dB BW / Lower edge / Upper edge / Worst passband dev. `--sim-matched --no-match` is a usage error. JSON adds additive `matched_sim` key. New module: `filter_lib/shared/matched_simulation.py`.
+
+**Test Stats**: 1274 tests passing, 95% coverage.
+
+---
+
+## 2026-06-12 — Validation Hardening + Test Strengthening
+
+- **`--version` fallback**: CLI falls back to `filter_lib.__version__` when distribution metadata is unavailable, so source-checkout runs don't fail during parser construction; `__version__` corrected to 2.0.0.
+- **Wizard ripple validation**: all three parameter screens reject non-finite (NaN/inf) Chebyshev ripple before storing it in filter state, with regression coverage.
+- **Test strengthening**: stronger assertions and added coverage across bandpass, E-series, CLI, and netlist-simulation tests; unreachable defensive guards removed from `eseries.py`, `lp_hp_base_transfer_functions.py`, and `plot_threshold_analysis.py`.
+
+**Test Stats**: 1227 tests passing, 94% coverage.
+
+---
+
+## 2026-06-12 — Capacitors-Only E-Series Matching
+
+**BREAKING**: E-series matching now applies to capacitors only. Inductor standard-match
+data has been removed from JSON and CSV export surfaces, including wizard exports;
+text table output now directs inductors to be wound to value using the toroid
+recommendations.
+
+Also in this consolidation: LP/HP rendering (CLI and wizard) now goes through one shared
+module. The wizard component table consequently adopts the CLI's primary-component-first
+column order — lowpass T and highpass Pi tables now list Inductors in the left column
+(previously the wizard always showed Capacitors first). Internal export surfaces deleted:
+`filter_lib.shared.filter_result`, `filter_lib.wizard.validation`, `filter_lib.wizard.widgets`.
+
+---
+
+## 2026-06-12 — Unified Response-Export Schema + Wizard Plot Export
+
+**BREAKING (clean break, user-decided)**: `--plot-data json|csv` now emits one unified schema for LP/HP/BP from `shared/response_export.py` (the three divergent implementations in `shared/transfer_functions.py`, `bandpass/transfer.py`, and `shared/plot_data_export.py` are deleted).
+
+Old → new JSON key mapping (what `--plot-data json` actually emitted before):
+- LP/HP: top-level `filter_type`/`cutoff_hz`/`order`/`ripple_db` → nested `filter` block: `category`, `response_type`, `order`, `cutoff_hz`, `topology`, `ripple_db` (Chebyshev only). `data` unchanged.
+- BP: previously a flat object — `filter_type` → `filter.response_type`; `f0_hz` → `filter.f0_hz`; `bandwidth_hz` → `filter.bw_hz`; `order` → `filter.order`; `data` unchanged. `filter.category` and `filter.coupling` are new keys. (None ripple was already omitted.)
+- CSV: header `frequency_hz,magnitude_db` unchanged; magnitudes stay 2-decimal; BP frequencies change from raw float repr (`14175000.0`) to `%.6g` (`1.4175e+07`), matching LP/HP.
+- Library API: the separate `filter_lib.bandpass.export_response_json/csv` functions (nested `{"filter": {type, response, n_resonators}, "frequency_response": [{freq_hz}]}` shape, `freq_hz` CSV header — never wired to the CLI) are deleted; use `filter_lib.shared.response_export`.
+
+**New**:
+- Wizard Save now honors the Output Options "Export Plot Data" choice: a second `{category}-{timestamp}-response.{json|csv}` file is written next to the component file (LP/HP from the analytic response; BP from the netlist-simulated sweep). Save notifications show absolute paths for every file written.
+- Single `chebyshev_polynomial` implementation (cos/cosh magnitude form, numerically stable outside the passband) in `shared/transfer_functions.py`; the bandpass duplicate is deleted, equivalence-tested against the classic recurrence.
+
+**Test Stats**: 1206 tests passing.
+
+---
+
+## 2.0.0 — 2026-06-12 — Breaking CLI Cleanup + Chebyshev G-Value Unification
+
+One coordinated breaking release so the CLI surface changes land once.
+
+**BREAKING CHANGES**:
+1. **`-t` short flag removed** from all three subcommands. `--type` remains; new `-T` short flag for `--topology` on lowpass/highpass. Bandpass keeps `-c/--coupling` unchanged.
+2. **`--verify` removed** from `bandpass` — its three self-checks are covered by the unit test suite.
+3. **`CHEBYSHEV_G_VALUES` lookup table deleted** (`shared/constants.py`); `bandpass.get_chebyshev_g_values` now computes g-values via `shared/chebyshev_g_calculator` for **arbitrary ripple in (0, 3.0]** (was limited to 0.1/0.5/1.0 dB). The `filter_lib.bandpass.CHEBYSHEV_G_VALUES` re-export is gone.
+4. **Default resonator count is 3** (was 2) so the default works with Chebyshev (odd order required).
+5. **Toroid table output defaults to top-1 core per inductor** (was top-3). New `--toroid-full` flag restores top-3 in table output; JSON always carries top-3 (CSV rows carry the best match).
+6. **Missing required args now exit 2 with a usage line** (argparse error including a working example) instead of `Error: ...` with exit 1.
+7. **Supplying `-r/--ripple` with butterworth/bessel warns on stderr** ("ripple is only used by Chebyshev; ignoring") and proceeds. Bandpass ripple is range-validated: `0 < r <= 3.0`.
+
+**New**:
+- `wizard` (alias `w`) registered as an explicit subcommand (no-arg invocation still launches it).
+- `--version` on the root parser (reads package metadata).
+- Exact dB→neper constant `40/ln(10)` in the Chebyshev calculator (was hardcoded 17.37); g-values now match published tables to <1e-4.
+- Help text: frequency flags explain the k/M/G suffixes ("m is MHz, not milli"); bandpass `-b` documents true −3 dB bandwidth semantics; epilog examples all execute as written.
+
+**Test Stats**: 1201 tests passing.
+
+---
+
+## 2026-04-24 (Follow-up) — Chebyshev BP 3dB Semantics & Wizard Corrections
+
+Fixes to core filter semantics and wizard display logic, with comprehensive regression testing.
+
+**Key Fixes**:
+1. **Chebyshev BP 3dB semantics** — User-supplied `bw` is now true -3dB BW (not ripple-edge BW). New `chebyshev_3db_deviation(order, ripple_db)` helper in `bandpass/transfer.py` computes scaling factor `delta_3dB = cosh(acosh(1/ε)/n)`. Synthesis divides `fbw` by this factor; magnitude plot scales `delta` up by same factor. Butterworth/Bessel unaffected (already land at -3dB).
+2. **Wizard HP inductor parallel math** — `format_eseries_recs` now takes `parallel_mode` parameter (`"additive"` for caps, `"harmonic"` for inductors). Wizard now correctly passes `parallel_mode="harmonic"` for HP/LP/BP inductor combos. Was using additive math (incorrect) before.
+3. **NaN/infinity validation hardening** — Public float parameters across `lp_hp_base_calculations.py`, `bandpass/calculations.py`, `bandpass/transfer.py`, `transfer_functions.py` now reject NaN/inf with: `if not math.isfinite(x) or x <= 0: raise ValueError("X must be positive and finite")`. Kept "must be positive" substring for regex test compatibility. Also: `frequency_sweep` and `generate_frequency_points` reject `points < 2`.
+4. **Wizard export format preselect** — `ResultsScreen` now calls `_preselect_export_format()` on mount to honor user's Output Options export format choice (json/csv/txt).
+5. **Regression test suite** — New `test_codex_review_fixes.py` (426 LOC, 40 tests) covering Chebyshev BP 3dB semantics, wizard HP harmonic parallel, NaN/inf validation, export format preselect.
+
+**Test Stats**: 1086 tests (+40), 94% coverage.
+
+---
+
+## 2026-04-24 — Coverage Pass + Bandpass / Validation Hardening
+
+Coverage expansion: 826 → 1046 tests (+220, ~27% growth), 78% → 94% coverage. Four new test modules (189 tests) + expanded existing modules covering CLI coverage gaps, transfer function dispatch, wizard screen navigation, input validation, and event handlers.
+
+**Test Suite Growth**:
+- `test_cli_coverage_gaps.py` (45 tests) - CLI main(), subcommand wiring, validation error paths (negative frequency/impedance/ripple rejected with clear errors)
+- `test_transfer_and_shared_edges.py` (24 tests) - HP transfer alias dispatch (ch/bs/bw/unknown), E-series edge cases, toroid validation
+- `test_wizard_screens_coverage.py` (91 tests) - FilterScreenNavigationMixin, WelcomeScreen, OutputOptionsScreen, ResultsScreen, LP/HP/BP `_calculate` validation via Mock(spec=RadioSet/Input/...) pattern
+- `test_wizard_event_handlers_and_final_edges.py` (29 tests) - Input.Submitted handlers, `_on_filter_type_changed`, csv export, wizard entry point, toroid iteration branch
+
+**Wizard Screen Coverage**: Screens now 68-82% covered via Mock pattern + `type(screen).app = property(...)` harness (previously claimed "not covered / interactive"). Full `compose()`/`on_mount` coverage deferred (requires Textual pilot harness).
+
+**Bandpass & Validation**:
+- Bandpass true -3 dB edges via quadratic formula (commit e1a7c3a) — source: `bandpass.calculations.compute_bandpass_3db_edges`, uses `f_low = f0²/f_high` dodge catastrophic cancellation for wide BW
+- Even-order Chebyshev rejection in LP/HP/BP CLI + wizard (commit 0829ee6) — equal source/load terminations require odd order
+- Filter-type alias canonicalization (commit a92d073) — `shared/cli_aliases.py::FILTER_TYPE_ALIASES` single source of truth; dispatch uses `shared/transfer_response_dispatch.py::_canonicalize_filter_type`
+- Input validation: negative frequency/impedance/ripple rejected with clear errors
+
+**Testing Patterns**:
+- CLI subcommand testing via `_lp_args`/`_hp_args`/`_bp_args` Namespace builders (see `test_cli_coverage_gaps.py`)
+- Wizard screen testing via Mock(spec=RadioSet) + `type(screen).app = property(lambda s: app)` override
+- JSON coverage report export: `uv run pytest tests/ --cov=filter_lib --cov-report=json:/tmp/rf-cov.json`
+- Total runtime: ~0.5s
+
+**Module Coverage Updates**:
+- `cli/__init__.py`, `cli/toroid_flags.py`, `cli/wizard_cmd.py`: 100%
+- `shared/cli_helpers.py`, `shared/toroid_selection.py`: 100%
+- `wizard/filter_screen_navigation_mixin.py`, `wizard/interactive.py`, `wizard/widgets/__init__.py`: 100%
+- Wizard screens (lowpass, highpass, bandpass, welcome, output_options, results): 68-82%
+
+## 2026-04-23 — Toroid Inductor Recommendations (GH-6)
+
+Automatic iron-powder T-series toroid core + winding recommendations for every
+inductor produced by LP / HP / BP calculations.
+
+- Vendored 43-core iron-powder T-series database (mixes 0/1/2/3/6/7/10/17).
+- Per inductor: top 3 recs ranked by accuracy, tie-broken by temp coefficient, then core OD.
+- Reports integer turn count, AWG, actual L after N rounding (signed error %),
+  ±5% A_L-tolerance L range, Pythagorean wire length, DC resistance,
+  DC-based Q upper bound, core dimensions.
+- Frequency gating excludes cores whose published range does not cover the design freq.
+- Mechanical wire-fit gating (0.9 fill × 1.07 enamel factors) excludes infeasible windings.
+- Bandpass emits a single shared block labelled `L_resonant (applies to L1…Ln)`.
+- JSON (LP/HP): `toroid_recommendations` array per inductor.
+- JSON (BP): top-level `resonator_toroid_recommendations`.
+- CSV: 10 new columns (`ToroidCore`, `ToroidMix`, `ToroidTurns`, `ToroidAWG`,
+  `ToroidActualL_uH`, `ToroidErrorPct`, `ToroidWireLength_mm`, `ToroidDCR_mohm`,
+  `ToroidQ_DC_Upper`, `ToroidTempCoeff_ppm`).
+- CLI flags: `--no-toroids` (format-agnostic opt-out; restores pre-feature schema);
+  `--toroid-compact` (1-line-per-rec text output).
+- Accuracy contract: A_L stored in nH/turn² internally; regression-tested against
+  the research doc's unit-mismatched `N = 100·√(L/A_L)` form (e.g. T68-2 @ 2.5 µH
+  correctly returns N=21, not 66).
+- Q labelled "DC est, upper bound" — core loss and AC skin effect not modelled.
+- 93 new tests; all 732 existing tests still pass (total 825).
+
+### Deferred for future work
+
+FT/FB/BLN ferrite, AC resistance w/ skin effect, SRF estimate, core-loss
+modeling, saturation/B-field, temperature derating in L range, multi-toroid
+stacking, per-inductor AWG override.

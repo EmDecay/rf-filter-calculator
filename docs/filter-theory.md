@@ -385,7 +385,7 @@ series end `G ∝ C²/(1 + (ωRC)²)`, which rises with C; for a tapped end `G �
 
 So either end's worst case lies at two corners (for a tap: `a` low with `b` high, and the
 opposite), where the calculator scores it in exact arithmetic. The verdict holds it against the
-20% end limit (plan decision PD24; its basis is in the
+20% end limit (its basis is in the
 [policy references](component-data-sources-band-edges.md#policy-references)). The example's
 chosen pair, 3.30 pF ± 0.25 pF and 22.00 pF ± 1.10 pF, is off by up to 27.0%, at its low
 corner.
@@ -473,7 +473,7 @@ Synthesis already subtracts `Cy` from the tank; `Cg₁` is extra, and with equal
 term lies between `Ca/2` and `Ca` (9.62 pF for the example). So a T takes most of an arm from
 each tank beside it, and an interior tank carries two. Tank sizing counts that whole term over
 the T's tolerance corners, and the Ts of a design are chosen together so that every tank keeps
-a trimmer fit ([user guide](user-guide.md#couplers-between-resonators)).
+a trimmer fit ([user guide](user-guide-bandpass.md#couplers-between-resonators)).
 
 ## Iron-Powder Toroid Winding Math
 
@@ -487,5 +487,5 @@ Turns must be whole, so the wound inductance is nominally `A_L * N²`. The calcu
 
 Frequency guidance, A_L, and physical dimensions do not establish RF suitability. Automatic suggestions are deliberately limited to exact primary-sourced parts and check only the rated frequency range, whole-turn inductance within the A_L tolerance, and wire fit. The `ωL/DCR` value uses only the wire's DC resistance, so it is an upper limit, not RF Q. Core loss, AC copper loss, SRF, saturation, heating, and power handling require separate data and measurement.
 
-See [the user guide](user-guide.md#toroid-winding-suggestions) for the output contract and
+See [the user guide](user-guide-parts.md#toroid-winding-suggestions) for the output contract and
 [caveats](caveats-and-known-issues.md#toroid-winding-suggestions) for the trust boundary.

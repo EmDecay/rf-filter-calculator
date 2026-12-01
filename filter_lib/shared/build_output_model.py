@@ -13,6 +13,7 @@ from .build_loss_models import (
 )
 from .build_types import STATED_INDUCTOR_Q, BuildAnalysisResult, NominalRealization
 from .circuit_display_names import display_component_name
+from .component_realization import CALCULATED_VALUE_METHODS
 from .inductor_suggestion import SUGGESTED_INDUCTOR_METHOD
 
 # ``effective_loss_model.source`` with ``--inductor-q stated``.
@@ -22,7 +23,9 @@ STATED_SOURCE = "stated_minimum_q"
 def realization_summary(realization: NominalRealization) -> dict[str, Any]:
     """Describe whether nominal selection required calculated-value fallbacks."""
     fallback_elements = [
-        item.logical_name for item in realization.substitutions if item.method == "exact_fallback"
+        item.logical_name
+        for item in realization.substitutions
+        if item.method in CALCULATED_VALUE_METHODS
     ]
     realization_name = (
         "selected_nominal_parts_and_calculated_exact_fallbacks"

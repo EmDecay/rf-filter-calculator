@@ -1,14 +1,17 @@
-"""The buildable VHF/UHF acceptance matrix, asserted phase by phase from its committed outcomes.
+"""The buildable VHF/UHF acceptance matrix (spec section 19), asserted from its committed outcomes.
 
 ``tests/fixtures/buildable_matrix_expectations.json`` holds one record per matrix cell. Each
-outcome field is either a value with the phase from which it holds, or the phase at whose
-start it is fixed. ``IMPLEMENTED_THROUGH_PHASE`` is how far the features exist: every field
-that holds by then is asserted, and a field still waiting to be fixed must belong to a later
-phase. Each phase raises the constant, fixes its own fields before its code runs, and adds the
-checker for any field kind it makes due.
+outcome field is a value with the phase from which it holds; the phases of the plan fixed
+them one by one, each before the code that produces it, from an independent oracle (the
+fixture's ``oracles``). ``IMPLEMENTED_THROUGH_PHASE`` is the last phase, so every field and
+every named outcome is asserted, and none may still wait to be fixed.
 
-The cells themselves are rebuilt here from the matrix of the spec (section 19), so a cell or a
-command that goes missing from the fixture fails the test.
+Each cell runs as its command through ``filter-calc`` (``filter_lib.design`` with the request
+and render options the command gives) and is compared field by field: the verdict's headline
+and each line's code and parts, the parts, the response check, the preset design, the loss
+and the build. The named successes and failures are separate tests named after their feature.
+The cells themselves are rebuilt here from the matrix of the spec, so a cell or a command that
+goes missing from the fixture fails the test.
 """
 
 from __future__ import annotations
@@ -19,6 +22,15 @@ from pathlib import Path
 
 import pytest
 
+from filter_lib.design.buildability_text import (
+    CANNOT_BE_BUILT,
+    EVERY_CHECK_PASSED,
+    HEADLINES,
+    MISSES_A_LIMIT,
+    SELECTION_OFF,
+    SOME_CHECKS_NOT_RUN,
+)
+from filter_lib.shared import toroid_selection
 from filter_lib.shared.srf_screen import DESIGN_ALLOWANCE_PCT, DRIFT_ALLOWANCE_PCT
 from tests.buildability_oracle import expected_verdict
 from tests.cli_parity_helpers import cli_stdout
@@ -27,7 +39,7 @@ from tests.cli_parity_helpers import cli_stdout
 # oracle's within this relative tolerance (both calibrations converge far tighter).
 CALIBRATED_REL = 1e-6
 
-IMPLEMENTED_THROUGH_PHASE = 10
+IMPLEMENTED_THROUGH_PHASE = 11
 LAST_PHASE = 11
 FIXTURE = Path(__file__).parent / "fixtures" / "buildable_matrix_expectations.json"
 INDUCTOR_KINDS = ("toroid", "air-coil", "chip")
@@ -741,11 +753,11 @@ VERDICT_KEYS = {
 
 # The JSON headline code of each fixture headline (spec section 13's order).
 HEADLINE_CODES = {
-    "H1": "cannot_be_built",
-    "H2": "not_checked_selection_off",
-    "H3": "misses_a_limit",
-    "H4": "some_checks_not_run",
-    "H5": "every_check_passed",
+    "H1": CANNOT_BE_BUILT,
+    "H2": SELECTION_OFF,
+    "H3": MISSES_A_LIMIT,
+    "H4": SOME_CHECKS_NOT_RUN,
+    "H5": EVERY_CHECK_PASSED,
 }
 # A build line's count of cases, and the build record's field it must state.
 CASE_COUNTS = {
@@ -796,7 +808,7 @@ def _check_verdict(monkeypatch, capsys, argv: list[str], expected: dict) -> None
     data = _cell_json(monkeypatch, capsys, argv)
     verdict = data["buildability"]
     assert verdict["headline"] == HEADLINE_CODES[expected["headline"]]
-    assert verdict["headline_text"] == _fixture()["verdict_codes"][expected["headline"]]
+    assert verdict["headline_text"] == HEADLINES[verdict["headline"]]
     want = {key: value for key, value in expected.items() if key != "headline"}
     want["because"] = {part: sorted(found) for part, found in want["because"].items()}
     got = _verdict_codes(verdict)
@@ -1020,11 +1032,28 @@ def _adjustable_meets_z(item: dict):
     return run
 
 
+def _knobs_in_every_case(run, role: str, names: set[str]) -> None:
+    """Every named trimmer of ``role`` is set in the build and in each case's retuning, so no
+    case passes without the adjustment it is named after."""
+    build = run.outcome.build_analysis
+    nominal = {s.tank for s in build.nominal_realization.trimmer_settings if s.role == role}
+    assert nominal == names
+    for case in build.cases:
+        assert case.tuning is not None, case.case_id
+        assert {s.tank for s in case.tuning.settings if s.role == role} == names, case.case_id
+
+
 def _adjustable_tee_success(item: dict) -> None:
-    """S3: every coupler between resonators is an adjustable T, and the cell meets Z."""
+    """S3: every coupler between resonators is an adjustable T whose trimmer is set in the
+    build and in every case, each reaching its setting in the reachable cases, and the cell
+    meets Z."""
     run = _adjustable_meets_z(item)
     couplers = run.outcome.parts.couplers
     assert couplers and all(coupler.kind == "adjustable-tee" for coupler in couplers.values())
+    _knobs_in_every_case(run, "coupling", set(couplers))
+    for case, ok in zip(run.outcome.build_analysis.cases, run.reached):
+        if ok:
+            assert all(s.in_range for s in case.tuning.settings if s.role == "coupling")
     assert item["cell"] in _fixture()["limited_cells"]["coupling_limited"]
 
 
@@ -1034,40 +1063,318 @@ def _adjustable_end_success(item: dict) -> None:
     end-limited cell meets Z."""
     run = _adjustable_meets_z(item)
     ends = run.outcome.parts.ends
-    assert ends and all(end.adjustable is not None for end in ends.values())
+    assert set(ends) == {"CIN", "COUT"}
+    assert all(end.adjustable is not None for end in ends.values())
     assert all(end.worst_case == 0 for end in ends.values())
+    _knobs_in_every_case(run, "end", set(ends))
     for case, ok in zip(run.outcome.build_analysis.cases, run.reached):
         if ok:
             assert all(s.in_range for s in case.tuning.settings if s.role == "end"), case.case_id
     assert item["cell"] in _fixture()["limited_cells"]["end_limited"]
 
 
-# Named outcomes that hold through a cell's own fields; the rest get checkers in their phases.
-NAMED_CHECKERS = {
-    "S3": _adjustable_tee_success,
-    "S4": _adjustable_end_success,
-    "S1": _tee_on_preset,
-    "S2": _tapped_ends_build,
-    "F1": _loss_reported,
-    "F2": _every_inductor_has_a_part,
-    "F3": _sub_pf_series_capacitors,
-    "F4": _split_passband_reported,
-    "F5": _mask_met_shape_not_confirmed,
-    "S5": _mask_met,
-    "S6": _mask_met,
+def _final_argv(cell_id: str) -> list[str]:
+    [cell] = [cell for cell in _cells() if cell["id"] == cell_id]
+    return _argv(cell, IMPLEMENTED_THROUGH_PHASE)
+
+
+def _has_direct_part_or_reason(row: dict) -> None:
+    """A plain (direct or series) part: catalogued, or no part with the reason it has none."""
+    match = row["standard_match"]
+    if match["selected"] is None:
+        assert match["warnings"], row["name"]
+    else:
+        assert match["selected"]["components"], row["name"]
+
+
+BANDPASS_CELLS = [cell["id"] for cell in _cells() if cell["commands"][-1]["argv"][0] == "bp"]
+
+
+@pytest.mark.parametrize("cell_id", BANDPASS_CELLS)
+def test_c2_every_bandpass_coupler_shows_catalogued_parts_or_names_the_failed_limit(
+    monkeypatch, capsys, cell_id
+):
+    """Spec C2: every coupler, between resonators and at the ends, is built from catalogued
+    parts or says which limit left it without one; the table never prints a bare "Use: none"."""
+    argv = _part_level(_final_argv(cell_id))
+    data = _part_level_json(monkeypatch, capsys, argv)
+    couplers = data["components"]["coupling_capacitors"]
+    ends = data["components"]["end_coupling_capacitors"]
+    assert couplers and ends
+    for row in couplers:
+        record = row["coupler_parts"]
+        if record["used"] == "tee":
+            tee = record["tee"]
+            assert tee["arm"]["value_farads"] >= 1e-12, row["name"]
+            assert tee["shunt"]["value_farads"] >= 1e-12, row["name"]
+        else:
+            assert record["used"] == "direct", row["name"]
+            _has_direct_part_or_reason(row)
+    unpaired = set()
+    for row in ends:
+        record = row["end_parts"]
+        if record["kind"] == "tapped":
+            if record["pair"] is None:
+                assert record["no_catalogued_pair"], row["name"]
+                unpaired.add(row["name"])
+        else:
+            assert record["kind"] == "series", row["name"]
+            _has_direct_part_or_reason(row)
+    if unpaired:
+        named = {
+            part
+            for line in data["buildability"]["lines"]
+            if line["code"] == "no_tapped_pair"
+            for part in line["parts"]
+        }
+        assert unpaired <= named
+    uses = _use_rows(cli_stdout(monkeypatch, capsys, *argv))
+    for row in (*couplers, *ends):
+        # Each coupler's own row: a part, or "none" with the reason in brackets.
+        use = uses.get(row["name"], "")
+        assert use, row["name"]
+        assert use != "none" and (not use.startswith("none") or "(" in use), (row["name"], use)
+
+
+def _use_rows(table: str) -> dict[str, str]:
+    """Each component's ``Use:`` value in the table, keyed by the name of its row."""
+    lines = table.splitlines()
+    rows = {}
+    for index, line in enumerate(lines[:-1]):
+        named = re.match(r"^(\S+) calculated ", line)
+        following = lines[index + 1]
+        if named and following.startswith("  Use:"):
+            rows[named.group(1)] = following.split("Use:", 1)[1].strip()
+    return rows
+
+
+@pytest.mark.parametrize("cell_id", [cell["id"] for cell in _cells()])
+def test_c7_every_inductor_gets_a_suggestion_or_the_failed_limit(monkeypatch, capsys, cell_id):
+    """Spec C7: each kind lists a part for each inductor or states the limit that failed."""
+    data = _part_level_json(monkeypatch, capsys, _part_level(_final_argv(cell_id)))
+    inductors = data["components"]["inductors"]
+    assert inductors
+    for inductor in inductors:
+        kinds = inductor["inductor_suggestions"]["kinds"]
+        assert [kind["kind"] for kind in kinds] == list(INDUCTOR_KINDS), inductor["name"]
+        for kind in kinds:
+            if kind["suggestions"]:
+                continue
+            # The reason states the limit that failed: with its figures (a rated frequency
+            # range, a catalogue's range, an allowance), or the toroid screen's whole-turn
+            # and winding-fit limits; never a bare word.
+            reason = kind["reason_none"] or ""
+            stated = _STATED_LIMIT.search(reason) or reason in _TOROID_LIMITS
+            assert stated, (inductor["name"], kind["kind"], reason)
+
+
+_STATED_LIMIT = re.compile(r"\d(?:\.\d+)?\s?(?:[kMG]Hz|[nµu]H|%)")
+_TOROID_LIMITS = {
+    toroid_selection.no_suitable_core_reason(frozenset(rejected))
+    for rejected in (
+        {toroid_selection._MISSES_INDUCTANCE},
+        {toroid_selection._MISSES_FIT},
+        {toroid_selection._MISSES_INDUCTANCE, toroid_selection._MISSES_FIT},
+    )
 }
 
 
-@pytest.mark.parametrize(
-    "outcome",
-    [
-        item["id"]
-        for item in _named()
-        if item.get("holds_from_phase", LAST_PHASE + 1) <= IMPLEMENTED_THROUGH_PHASE
-    ],
-)
-def test_named_outcomes_due_by_this_phase_hold(outcome):
-    item = next(item for item in _named() if item["id"] == outcome)
-    assert outcome in NAMED_CHECKERS, f"no checker for {outcome} yet"
+# Named outcomes (spec section 19): each is its own test, named after its feature, so a
+# regression names the feature. Each asserts the fixture's fields that the outcome rests on and
+# runs the cell again to assert the feature itself. An honest fallback (a direct part where a T
+# was asked, a series end, a part kept without a tank fit) never counts as a success.
 
-    NAMED_CHECKERS[outcome](item)
+
+def _named_item(outcome: str) -> dict:
+    [item] = [item for item in _named() if item["id"] == outcome]
+    assert item["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
+    return item
+
+
+def _named_argv(name: str) -> list[str]:
+    [cell] = [cell for cell in _cells() if cell["id"] == name]
+    return _argv(cell, IMPLEMENTED_THROUGH_PHASE)
+
+
+def _named_names(item: dict) -> list[str]:
+    return item["cell"] if isinstance(item["cell"], list) else [item["cell"]]
+
+
+def _every_tank_fitted(data: dict) -> None:
+    tanks = data["tank_trimmers"]["tanks"]
+    assert tanks and all(tank["splits"] for tank in tanks), [tank["name"] for tank in tanks]
+
+
+def test_s1_a_preset_bandpass_builds_its_couplers_as_capacitor_tees(monkeypatch, capsys):
+    item = _named_item("S1")
+    _tee_on_preset(item)
+    data = _part_level_json(monkeypatch, capsys, _named_argv(item["cell"]))
+    records = [row["coupler_parts"] for row in data["components"]["coupling_capacitors"]]
+    assert records
+    for record in records:
+        assert (record["mode"], record["asked"], record["used"]) == ("auto", "tee", "tee")
+        assert record["fallback_tanks"] == [] and record["tanks_beside_fit"]
+        assert not record["kept_as_asked_without_fit"]
+        # Catalogued parts of 1 pF or more.
+        assert record["tee"]["arm"]["value_farads"] >= 1e-12
+        assert record["tee"]["shunt"]["value_farads"] >= 1e-12
+    _every_tank_fitted(data)
+    assert data["buildability"]["headline"] != CANNOT_BE_BUILT
+
+
+def test_s2_tapped_ends_build_the_430_to_440_mhz_bandpass(monkeypatch, capsys):
+    item = _named_item("S2")
+    _tapped_ends_build(item)
+    data = _part_level_json(monkeypatch, capsys, _named_argv(item["cell"]))
+    ends = data["end_coupling"]
+    assert (ends["requested"], ends["input"], ends["output"]) == ("auto", "tapped", "tapped")
+    rows = data["components"]["end_coupling_capacitors"]
+    assert len(rows) == 4
+    for row in rows:
+        record = row["end_parts"]
+        assert record["kind"] == "tapped" and record["pair"] is not None, row["name"]
+        assert not record["no_catalogued_pair"] and record["tank_beside_fits"], row["name"]
+        assert not record["kept_without_fit"], row["name"]
+    assert data["response_validation_status"] == "validated"
+    _every_tank_fitted(data)
+    assert data["buildability"]["headline"] != CANNOT_BE_BUILT
+
+
+def test_s3_adjustable_tees_meet_z_on_r1_over_a_nonempty_reachable_set():
+    _adjustable_tee_success(_named_item("S3"))
+
+
+def test_s4_adjustable_tapped_ends_meet_z_on_an_end_limited_cell():
+    _adjustable_end_success(_named_item("S4"))
+
+
+def _mask_met_live(monkeypatch, capsys, name: str) -> dict:
+    """The cell's preset design meets its mask: the lowest gain over the whole mask is at least
+    the reference less the passband limit, within 0.001 dB (spec C10)."""
+    data = _part_level_json(monkeypatch, capsys, _named_argv(name))
+    preset = data["band_preset"]
+    assert preset["containment"]["status"] == "mask_met", name
+    assert preset["containment"]["min_gain_db"] >= -preset["passband_limit_db"] - 1e-3, name
+    return data
+
+
+def test_s5_the_2m_preset_bandpass_meets_its_mask(monkeypatch, capsys):
+    item = _named_item("S5")
+    _mask_met(item)
+    _mask_met_live(monkeypatch, capsys, item["cell"])
+
+
+def test_s6_the_160m_and_80m_preset_bandpasses_meet_their_masks_with_shape_as_found(
+    monkeypatch, capsys
+):
+    item = _named_item("S6")
+    _mask_met(item)
+    for name in _named_names(item):
+        data = _mask_met_live(monkeypatch, capsys, name)
+        # The shape is reported as the response check finds it; it is never claimed confirmed
+        # without a circuit that shows it (the fixture's response check, from its oracle).
+        [cell] = [cell for cell in _cells() if cell["id"] == name]
+        want = cell["expected"]["response_check"]["value"]
+        assert data["response_validation_status"] == want["status"], name
+        assert data["synthesis_validation"]["failed_checks"] == want["failed_checks"], name
+
+
+def test_f1_the_70_mhz_1pct_bandpass_is_diagnosed_by_its_loss(monkeypatch, capsys):
+    item = _named_item("F1")
+    _loss_reported(item)
+    data = _part_level_json(monkeypatch, capsys, _named_argv(item["cell"]))
+    [row] = data["stated_q_loss"]
+    assert row["status"] == "evaluated" and row["added_center_loss_db"] > 1.5
+    verdict = data["buildability"]
+    assert verdict["headline"] == MISSES_A_LIMIT
+    assert "loss_limit" in [
+        line["code"] for line in verdict["lines"] if line["kind"] == "missed_limit"
+    ]
+
+
+def test_f2_the_450_mhz_ninth_order_pi_highpass_has_a_part_for_every_inductor(monkeypatch, capsys):
+    """F2 expected an inductor-coverage diagnosis unless the evidence gate qualified parts; it
+    qualified a part for every inductor, so no inductor is a cause of the verdict."""
+    item = _named_item("F2")
+    _every_inductor_has_a_part(item)
+    data = _part_level_json(monkeypatch, capsys, _named_argv(item["cell"]))
+    inductors = data["components"]["inductors"]
+    assert inductors
+    for inductor in inductors:
+        assert inductor["inductor_suggestions"]["best"] is not None, inductor["name"]
+    codes = {line["code"] for line in data["buildability"]["lines"]}
+    assert "no_inductor" not in codes
+
+
+def test_f3_the_450_mhz_t_highpass_at_200_ohm_is_diagnosed_by_its_sub_pf_series_capacitors(
+    monkeypatch, capsys
+):
+    item = _named_item("F3")
+    _sub_pf_series_capacitors(item)
+    data = _part_level_json(monkeypatch, capsys, _named_argv(item["cell"]))
+    capacitors = data["components"]["capacitors"]
+    assert capacitors
+    verdict = data["buildability"]
+    assert verdict["headline"] == CANNOT_BE_BUILT
+    causes = {
+        part: line["code"]
+        for line in verdict["lines"]
+        if line["kind"] == "because"
+        for part in line["parts"]
+    }
+    for capacitor in capacitors:
+        name = capacitor["name"]
+        assert capacitor["value_farads"] < 1e-12 and capacitor["standard_match"]["selected"] is None
+        assert causes[name] in ("below_one_pf", "below_smallest_sourced"), name
+
+
+def test_f4_the_450_mhz_ninth_order_t_highpass_build_fails_z_with_split_passbands(
+    monkeypatch, capsys
+):
+    item = _named_item("F4")
+    _split_passband_reported(item)
+    data = _cell_json(monkeypatch, capsys, _named_argv(item["cell"]))
+    limits = data["tolerance_analysis"]["build_limits"]
+    assert limits["failure_cases"]["split_passband"] > 0
+    nominal = data["tolerance_analysis"]["cases"][0]
+    assert nominal["case_id"] == "nominal" and "split_passband" in nominal["limits"]["failures"]
+    verdict = data["buildability"]
+    assert verdict["headline"] == MISSES_A_LIMIT
+    missed = [line["code"] for line in verdict["lines"] if line["kind"] == "missed_limit"]
+    assert "split_passband" in missed
+
+
+def test_f5_wide_presets_report_mask_met_and_shape_not_confirmed(monkeypatch, capsys):
+    from filter_lib.bandpass.response_check_text import PASSBAND_SHAPE_TEXT
+    from filter_lib.shared.band_presets import MASK_MET_TEXT
+
+    item = _named_item("F5")
+    _mask_met_shape_not_confirmed(item)
+    shape_text = PASSBAND_SHAPE_TEXT.split(":")[0]
+    for name in _named_names(item):
+        _mask_met_live(monkeypatch, capsys, name)
+        table = cli_stdout(monkeypatch, capsys, *_part_level(_named_argv(name)))
+        assert f"Mask Check:          {MASK_MET_TEXT}\n" in table, name
+        [shape] = [line for line in table.splitlines() if line.startswith("Shape Check:")]
+        assert shape.split(None, 2)[2].lower().startswith(shape_text), name
+
+
+NAMED_TESTS = {
+    "S1": test_s1_a_preset_bandpass_builds_its_couplers_as_capacitor_tees,
+    "S2": test_s2_tapped_ends_build_the_430_to_440_mhz_bandpass,
+    "S3": test_s3_adjustable_tees_meet_z_on_r1_over_a_nonempty_reachable_set,
+    "S4": test_s4_adjustable_tapped_ends_meet_z_on_an_end_limited_cell,
+    "S5": test_s5_the_2m_preset_bandpass_meets_its_mask,
+    "S6": test_s6_the_160m_and_80m_preset_bandpasses_meet_their_masks_with_shape_as_found,
+    "F1": test_f1_the_70_mhz_1pct_bandpass_is_diagnosed_by_its_loss,
+    "F2": test_f2_the_450_mhz_ninth_order_pi_highpass_has_a_part_for_every_inductor,
+    "F3": test_f3_the_450_mhz_t_highpass_at_200_ohm_is_diagnosed_by_its_sub_pf_series_capacitors,
+    "F4": test_f4_the_450_mhz_ninth_order_t_highpass_build_fails_z_with_split_passbands,
+    "F5": test_f5_wide_presets_report_mask_met_and_shape_not_confirmed,
+}
+
+
+def test_every_named_outcome_has_its_own_test():
+    assert list(NAMED_TESTS) == [item["id"] for item in _named()]
+    for item in _named():
+        assert item["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE, item["id"]

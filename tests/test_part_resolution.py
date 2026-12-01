@@ -747,6 +747,9 @@ SELECTORS = {
     "adjustable_tee_options": set(),
     "adjustable_end_options": set(),
     "knob_splits": {"shared/adjustable_parts.py"},
+    # Whether a suggestion qualifies for the tanks: the coupling advice asks it of a trial
+    # with suggestions off.
+    "tank_inductor_qualifies": {"design/coupling_advice.py"},
 }
 
 

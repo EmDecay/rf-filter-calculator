@@ -5,8 +5,12 @@ Calculates LC filter component values for RF engineers and amateur radio operato
 ## Documentation Index
 
 - [Quick Start Guide](quick-start.md) - Get up and running quickly
-- [User Guide](user-guide.md) - Complete usage reference
-- [Web UI](user-guide.md#web-ui) - Browser interface, form-field to CLI-flag table, downloads, and local-only behaviour
+- [User Guide](user-guide.md) - Complete usage reference: commands, low-pass and high-pass options, input and output formats, and migrating from 2.x
+  - [Bandpass Command](user-guide-bandpass.md) - Band-pass options, loss and resonator Q, couplers between resonators, end coupling, coupling advice, tank trimmers, and adjustable coupling
+  - [Band Presets and Buildability Verdict](user-guide-presets-and-verdict.md) - U.S. amateur band presets, the buildability verdict, and the build simulation lines
+  - [Interactive Wizard and Web UI](user-guide-wizard-and-web.md) - Wizard screens, and the web page with its downloads and form-field to CLI-flag table
+  - [Standard Capacitor Values and Inductor Suggestions](user-guide-parts.md) - How a standard capacitor is chosen and its tolerance, and the toroid, air-core coil and chip inductor suggestions
+- [Web UI](user-guide-wizard-and-web.md#web-ui) - Browser interface, form-field to CLI-flag table, downloads, and local-only behaviour
 - [Response Measurement Interpretation](user-guide.md#interpreting-response-measurements) - Convergence, peak references, separate −3 dB ranges, and approximation limits
 - [Filter Theory](filter-theory.md) - Background on filter types and topologies
 - [Tips & Best Practices](tips-and-best-practices.md) - Get the most out of the tool
@@ -17,6 +21,12 @@ Calculates LC filter component values for RF engineers and amateur radio operato
   - [Inductor Family Data](component-data-sources-inductor-families.md) - Wirewound chips below 10 nH and above 100 nH and catalog air-core coils, with their screen results (packaged with the chip catalog)
   - [Band Edges, Policy References and Design Citations](component-data-sources-band-edges.md) - U.S. amateur band edges from 47 CFR 97.301, the published norms behind the buildability thresholds, and the Y–Δ, capacitive-transformation and alignment references
 - [Sample Output](sample-output.md) - Example outputs for all filter types
+  - [Band-Pass Coupling](sample-output-bandpass-coupling.md) - Couplers, coupling advice and tank trimmers, tapped end coupling, and adjustable coupling
+  - [Band Presets, Band-Pass Loss and Buildability Verdict](sample-output-presets-loss-and-verdict.md) - Preset headers, the loss block, and verdict examples
+  - [Inductor Suggestions and Build Simulation](sample-output-inductors-and-build.md) - Inductor suggestion sections and build simulation output
+- [Project Changelog](project-changelog.md) - The 3.0.0 release summary, known limits, and changes
+  - [3.0.0, Continued](project-changelog-3.0.0-bandpass.md) - The rest of the 3.0.0 entry, from the band-pass response check on
+  - [2.3.0 and Earlier](project-changelog-2.x.md) - Entries before 3.0.0
 - [Testing Guide](testing.md) - Test suite documentation and coverage
 - [Textual Wizard Patterns](textual-wizard-patterns.md) - Developer guide to wizard screen architecture
 

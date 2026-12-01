@@ -173,7 +173,8 @@ def test_no_code_names_a_band():
 
 def test_the_user_guide_table_is_the_packaged_data():
     """The guide's presets table repeats the data for readers; it must not drift from it."""
-    guide = (Path(__file__).resolve().parents[1] / "docs" / "user-guide.md").read_text("utf-8")
+    docs = Path(__file__).resolve().parents[1] / "docs"
+    guide = (docs / "user-guide-presets-and-verdict.md").read_text("utf-8")
     row = re.compile(
         r"^\| `(?P<name>[^`]+)` \| (?P<low>[0-9.]+)–(?P<high>[0-9.]+) (?P<unit>kHz|MHz)[^|]* \| "
         r"(?P<mask_low>[0-9.]+)–(?P<mask_high>[0-9.]+) (?P<mask_unit>kHz|MHz) \|$",

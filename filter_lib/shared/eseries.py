@@ -97,8 +97,9 @@ CAPACITOR_TOLERANCE_HELP = (
     "grade's floor (default: the grade's tolerance)"
 )
 STRAY_CAPACITANCE_HELP = (
-    "Assumed layout capacitance across the second part of a parallel pair, e.g. 0.2pF; "
-    "0 to 10 pF. An assumption, not a sourced value (default: 0.2pF)"
+    "Assumed layout capacitance across the second part of a parallel pair, and from a "
+    "band-pass capacitor T's junction to ground, e.g. 0.2pF; 0 to 10 pF. An assumption, "
+    "not a sourced value (default: 0.2pF)"
 )
 
 

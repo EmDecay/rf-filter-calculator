@@ -27,6 +27,8 @@ from .tank_susceptance import TWO_PI
 from .tank_trimmers import TankParts
 from .tank_tuning import TrimmerPlan, plan_trimmer, trimmer_element
 
+# The JSON ``method`` of a part simulated at its calculated value because no part was chosen.
+EXACT_FALLBACK_METHOD = "exact_fallback"
 # The JSON ``method`` of a tank built as a fixed part plus a trimmer.
 FIXED_PLUS_TRIMMER_METHOD = "fixed_plus_trimmer"
 # The JSON ``method`` of a coupler built as a capacitor T (two arms and a shunt).
@@ -35,6 +37,11 @@ CAPACITOR_TEE_METHOD = "capacitor_tee"
 # with no catalogued pair, held at its calculated values.
 TAPPED_END_METHOD = "tapped_end_part"
 TAPPED_END_HELD_METHOD = "tapped_end_calculated"
+# Every ``method`` whose part is simulated at its calculated value: what the build reports as
+# a calculated value used (the JSON fallback list, the table rows and their count).
+CALCULATED_VALUE_METHODS = frozenset({EXACT_FALLBACK_METHOD, TAPPED_END_HELD_METHOD})
+# The JSON ``status`` of a tapped end's part held at its calculated value.
+NO_CATALOGUED_PAIR_STATUS = "no_catalogued_pair"
 # The JSON ``method`` of a coupler built as an adjustable capacitor T (its shunt a fixed part
 # plus a trimmer, or the trimmer alone), and of an adjustable tapped end's part to ground.
 ADJUSTABLE_TEE_METHOD = "adjustable_capacitor_tee"
@@ -103,7 +110,7 @@ def _realize_capacitor(
             calculated_value=element.value,
             nominal_value=element.value,
             physical_parts=(element.value,),
-            method="exact_fallback",
+            method=EXACT_FALLBACK_METHOD,
             status=match.status,
             warnings=tuple(warnings),
         )
@@ -229,7 +236,7 @@ def realize_tapped_part(
             nominal_value=element.value,
             physical_parts=(element.value,),
             method=TAPPED_END_HELD_METHOD,
-            status="no_catalogued_pair",
+            status=NO_CATALOGUED_PAIR_STATUS,
             warnings=(warning,),
         )
         return [_with_loss(held, quality_factor, reference_frequency_hz)], substitution, [warning]
@@ -600,7 +607,7 @@ def _realize_inductor(
         calculated_value=element.value,
         nominal_value=element.value,
         physical_parts=(element.value,),
-        method="exact_fallback",
+        method=EXACT_FALLBACK_METHOD,
         status=parts.build_status,
         warnings=(warning,),
         tolerance_pct=tolerance_pct,

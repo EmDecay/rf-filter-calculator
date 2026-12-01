@@ -123,7 +123,7 @@ def test_above_the_tested_range_the_shape_is_not_checked_apart_from_any_failure(
 
     assert SHAPE_NOT_CHECKED_TEXT == (
         "Not checked: passband shape. The bandwidth is wider than the range the calculator has "
-        "validated (25%)."
+        "tested (25%)."
     )
     assert response_check_findings(result) == [
         SHAPE_NOT_CHECKED_TEXT,
@@ -132,7 +132,7 @@ def test_above_the_tested_range_the_shape_is_not_checked_apart_from_any_failure(
     # Each finding starts its own header line.
     assert response_check_lines("Response Check", result, "Passed") == [
         "Response Check:      Not checked: passband shape. The bandwidth is wider than the range the",
-        "                     calculator has validated (25%).",
+        "                     calculator has tested (25%).",
         "                     Single passband not confirmed: the response is above -3 dB in 2 separate",
         "                     ranges",
     ]

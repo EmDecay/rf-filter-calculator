@@ -49,7 +49,7 @@ from ..shared.coupler_tee import (
 from ..shared.end_coupling import END_ADJUSTABLE_TAPPED, END_TAPPED
 from ..shared.eseries import ESeriesMatch
 from ..shared.formatting import format_capacitance, format_inductance
-from ..shared.inductor_suggestion import DEFAULT_INDUCTOR_DETAIL, KIND_LABELS, InductorSuggestion
+from ..shared.inductor_suggestion import KIND_LABELS, InductorSuggestion
 from ..shared.parsing import parse_inductance
 from ..shared.resolved_parts import ResolvedParts
 from ..shared.toroid_core_data import iter_auto_selectable_cores_for_frequency
@@ -277,20 +277,12 @@ class _Search:
     def run(self, index: int, value_h: float) -> AdviceTrial | None:
         """Recalculate one value; ``None`` when the calibration budget ran out first."""
         from .design_service import synthesize
-        from .part_resolution import resolve_parts
+        from .part_resolution import resolve_parts, tank_inductor_qualifies
 
         raise_if_cancelled(self.should_cancel)
         setting = inductance_setting(value_h)
         read = parse_inductance(setting, label=FIELD_LABEL)
-        # Which parts qualify does not depend on how much of them a run shows, so a run
-        # with suggestions off still checks that one supplies the value.
-        detail = self.request.inductor_suggestions
-        trial_request = replace(
-            self.request,
-            resonator_inductance=read,
-            resonator_impedance=None,
-            inductor_suggestions=DEFAULT_INDUCTOR_DETAIL if detail == "none" else detail,
-        )
+        trial_request = replace(self.request, resonator_inductance=read, resonator_impedance=None)
         try:
             result = synthesize(trial_request, self.should_cancel, budget=self.budget)
             if _cut_by_the_limit(result):
@@ -299,7 +291,16 @@ class _Search:
                 # gives: it is discarded before its parts are chosen, and the search stops
                 # with what the completed reruns found.
                 raise CalibrationLimitReached(advice_stopped_at_limit())
+            # The rerun's parts (its couplers and the part its build uses) are a standalone
+            # rerun's, with every option as given.
             parts = resolve_parts(trial_request, result, self.should_cancel)
+            # Which parts qualify does not depend on how much of them a run shows, so a run
+            # with suggestions off still checks, on the same design, that one supplies the
+            # value.
+            if self.request.inductor_suggestions == "none":
+                qualifies = tank_inductor_qualifies(result)
+            else:
+                qualifies = _qualifies(parts)
         except CalibrationLimitReached:
             self.stopped_at_limit = True
             return None
@@ -313,7 +314,7 @@ class _Search:
                 read,
                 setting,
                 couplers_ok,
-                _qualifies(parts),
+                qualifies,
                 unsourced=unsourced_couplers(parts) if couplers_ok else (),
                 worst_cases=tuple(
                     (name, coupler.worst_case_pct) for name, coupler in parts.couplers.items()
