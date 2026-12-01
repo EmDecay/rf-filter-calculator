@@ -23,6 +23,7 @@ from filter_lib.design import (
     render_options,
 )
 from filter_lib.design.render_options import BUILD_INDUCTOR_Q_LABEL, BUILD_OPTION_LABEL
+from filter_lib.shared import q_labels
 from filter_lib.wizard.build_options import (
     BUILD_FIELDS,
     build_field_values,
@@ -74,6 +75,7 @@ def _template(name: str) -> str:
 
 # The shared modules whose constants the ``labels.<key>`` entries these tests resolve name.
 _LABEL_MODULES = (
+    q_labels,
     inductor_option_inputs,
     inductor_q_option_inputs,
     coupler_option_inputs,

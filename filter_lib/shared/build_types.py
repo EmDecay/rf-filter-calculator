@@ -12,11 +12,9 @@ from .eseries import MatchPolicy
 from .numeric import is_finite_real, positive_geometric_mean
 from .physical_input_limits import require_component_q
 
-# Shared with the web form, where resonator Q is entered in the band-pass tank fields.
-RESONATOR_AND_COMPONENT_Q_MESSAGE = (
-    "Use either resonator Q or the build simulation's inductor and capacitor Q, not both"
-)
-
+# The one message every surface gives for resonator Q with part Q.
+from .q_labels import BUILD_CAPACITOR_Q_LABEL, BUILD_INDUCTOR_Q_LABEL
+from .q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE as RESONATOR_AND_COMPONENT_Q_MESSAGE
 
 # The CLI refuses ``--seed`` without ``--sample-count`` ("--seed requires a positive
 # --sample-count"); the wizard and web give this, in their labels, for a nonzero seed
@@ -78,8 +76,8 @@ class BuildConfig:
         if value is not None and (not is_finite_real(value) or not 0 <= value < 100):
             raise ValueError("Inductor tolerance must be at least 0% and less than 100%")
         for name, label in (
-            ("inductor_q", "Inductor Q"),
-            ("capacitor_q", "Capacitor Q"),
+            ("inductor_q", BUILD_INDUCTOR_Q_LABEL),
+            ("capacitor_q", BUILD_CAPACITOR_Q_LABEL),
             ("resonator_q", "Resonator Q"),
         ):
             value = getattr(self, name)

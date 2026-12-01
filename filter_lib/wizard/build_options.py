@@ -32,6 +32,7 @@ from filter_lib.shared.build_types import (
 )
 from filter_lib.shared.parsing import parse_impedance
 from filter_lib.shared.physical_input_limits import require_port_resistance
+from filter_lib.shared.q_labels import BUILD_CAPACITOR_Q_LABEL
 
 from .state import FilterState
 from .state_design_inputs import build_inductor_q_mode
@@ -71,7 +72,9 @@ BUILD_FIELDS = (
         "Q of each inductor; blank = lossless. For band-pass, enter Q here or in the "
         "resonator Q fields, not both.",
     ),
-    BuildField("build-capacitor-q", "Capacitor Q", "Q of each capacitor; blank = lossless."),
+    BuildField(
+        "build-capacitor-q", BUILD_CAPACITOR_Q_LABEL, "Q of each capacitor; blank = lossless."
+    ),
     BuildField("build-reference-frequency", Q_FREQUENCY_LABEL, Q_FREQUENCY_HELP),
     BuildField(
         "build-source-resistance",
@@ -232,7 +235,7 @@ def parse_build_config(
             values.inductor_q_mode,
             INDUCTOR_Q_MODE_LABEL,
         ),
-        ("capacitor_q", "build-capacitor-q", number, values.capacitor_q, "Capacitor Q"),
+        ("capacitor_q", "build-capacitor-q", number, values.capacitor_q, BUILD_CAPACITOR_Q_LABEL),
         (
             "reference_frequency_hz",
             "build-reference-frequency",

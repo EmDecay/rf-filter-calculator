@@ -22,10 +22,10 @@ chip scenario uses a 40 MHz, 12.5 ohm low-pass whose 99.47 nH inductor auto buil
 T25-6 winding and the forced kind as a chip inductor with its self-capacitance, so a surface
 that dropped the choice would show the toroid.
 
-Two web cells follow the user's decision that the web uses its build fields ("Inductors in
-the build" among them) only while "Simulate the built filter" is ticked: with the build
-off, the forced kind is not used, so the page and the chosen-parts deck are the CLI's
-without the flag. A forced kind with no part ("air-coil", and "chip" on the same low-pass at
+The web reads its build fields ("Inductors in the build" among them) for the page only while
+"Simulate the built filter" is ticked, so with the build off the page is the CLI's without the
+flag; the chosen-parts deck reads the ones it uses whether or not the build is ticked (owner,
+2026-12-01), as the CLI's --format spice takes them, so it is the CLI's deck with the flag. A forced kind with no part ("air-coil", and "chip" on the same low-pass at
 500 ohm) states its reason and simulates the calculated value on all three surfaces, and the
 sourced VHF toroid exclusion and the air coils' limit reach all three surfaces for a VHF
 design.
@@ -232,11 +232,12 @@ MATRIX = (
         Same((), left_out=_EXACT_GRADE),
         NotOffered(),
     ),
-    # Build inductors "air-coil", build off: the web and wizard keep it with the build.
+    # Build inductors "air-coil", build off: the page and wizard keep it with the build; the
+    # chosen-parts deck uses it, as the CLI's --format spice does.
     Cell("forced", False, "table", Refuse(FORCED_NEEDS_BUILD), Same(()), ScreenText(())),
     Cell("forced", False, "json", Refuse(FORCED_NEEDS_BUILD), Same(()), Same(())),
     Cell("forced", False, "csv", Refuse(FORCED_NEEDS_BUILD), Same(()), Same(())),
-    Cell("forced", False, "spice-nominal", Accept(), Same(()), NotOffered()),
+    Cell("forced", False, "spice-nominal", Accept(), Same(FORCED), NotOffered()),
     Cell(
         "forced",
         False,
@@ -431,7 +432,9 @@ def test_web_cell(monkeypatch, capsys, client, cell):
     [request] = requests
     own = document_own_options(cell.output) if cell.output != "table" else frozenset()
     kind = FORCED_KINDS.get(cell.scenario)
-    forced = kind is not None and cell.build and BUILD_INDUCTORS not in own
+    # The page uses the forced kind only with the build; the chosen-parts deck always does.
+    applies = cell.build or cell.output == "spice-nominal"
+    forced = kind is not None and applies and BUILD_INDUCTORS not in own
     graded = cell.scenario == "grade" and CAPACITOR_GRADE not in own
     assert request.build_inductors == (kind if forced else "auto")
     assert request.capacitor_grade == ("tight" if graded else "standard")

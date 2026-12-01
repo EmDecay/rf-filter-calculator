@@ -1,6 +1,7 @@
 """Build-realization analysis: physical parts, losses, and tolerance screening."""
 
 import math
+import re
 import statistics
 import time
 from dataclasses import replace
@@ -28,6 +29,7 @@ from filter_lib.shared.build_simulation import (
 from filter_lib.shared.build_types import BuildAnalysisCancelled
 from filter_lib.shared.eseries import MatchPolicy
 from filter_lib.shared.parsing import parse_impedance
+from filter_lib.shared.q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE
 from filter_lib.shared.tolerance_screening import summarize_cases
 from tests.parts_helpers import parts_for
 
@@ -146,7 +148,7 @@ class TestBuildConfig:
             ({"capacitor_q": float("inf")}, "^Capacitor Q must be between"),
             (
                 {"resonator_q": 100, "inductor_q": 200},
-                "^Use either resonator Q or the build simulation's inductor and capacitor Q, not both$",
+                f"^{re.escape(RESONATOR_AND_COMPONENT_Q_MESSAGE)}$",
             ),
             (
                 {"source_resistance_ohm": 0},

@@ -386,9 +386,10 @@ grade, tolerance and stray, and `SUB_PF_HELP`), `shared/display_helpers.py`
 its own measurement by `failed_check_text`, and `SHAPE_NOT_CHECKED_TEXT` above the tested
 range), `bandpass/display.py` (`RESPONSE_CHECK_PASSED_TEXT`, `response_check_lines`),
 `design/coupling_advice.py` (`RERUN_STATUS_TEXT`), `bandpass/resonator_math.py`
-(`TANK_SETTING_CONFLICT_MESSAGE`), `shared/build_types.py`
-(`RESONATOR_AND_COMPONENT_Q_MESSAGE`), `shared/cli_bandpass_output_validation.py`
-(`RESONATOR_Q_LABELS`, `RESONATOR_Q_CONFLICT_MESSAGE`, `RESONATOR_Q_FORMULA`),
+(`TANK_SETTING_CONFLICT_MESSAGE`), `shared/q_labels.py` (`RESONATOR_AND_COMPONENT_Q_MESSAGE`,
+which every surface and the CLI give, and the Q labels: `RESONATOR_Q_LABELS`,
+`BUILD_INDUCTOR_Q_LABEL`, `BUILD_CAPACITOR_Q_LABEL`), `shared/cli_bandpass_output_validation.py`
+(`RESONATOR_Q_CONFLICT_MESSAGE`, `RESONATOR_Q_FORMULA`),
 `shared/inductor_suggestion.py` (`FORCED_KIND_NEEDS_SUGGESTIONS_MESSAGE`, which
 `design/option_applicability.py` names `BUILD_INDUCTORS_NEEDS_SUGGESTIONS_MESSAGE`;
 `VHF_TOROID_EXCLUSION`, `AIR_COIL_EXCLUSION`; the CLI help

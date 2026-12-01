@@ -7,6 +7,7 @@ ids, real disabling, focus) lives in ``test_wizard_output_option_journeys.py`` a
 
 from __future__ import annotations
 
+import re
 from itertools import product
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -1355,7 +1356,9 @@ class TestParseBuildConfig:
     def test_resonator_q_refuses_part_q_on_the_first_part_q_given(self):
         values = BuildOptionValues(inductor_q="100", capacitor_q="300")
 
-        with pytest.raises(BuildOptionError, match=RESONATOR_AND_COMPONENT_Q_MESSAGE) as caught:
+        with pytest.raises(
+            BuildOptionError, match=re.escape(RESONATOR_AND_COMPONENT_Q_MESSAGE)
+        ) as caught:
             parse_build_config(values, resonator_q_supplied=True)
 
         assert caught.value.field_id == "build-inductor-q"

@@ -165,7 +165,7 @@ def test_the_entered_choice_keeps_the_number():
     ],
     ids=["stated", "stated-with-number", "unknown"],
 )
-def test_without_the_build_the_choice_is_ignored_like_every_build_field(sent):
+def test_without_the_build_the_page_ignores_the_choice_like_every_build_field(sent):
     request = parse_design_form("lowpass", {**LOWPASS[0], **sent}).request
 
     assert request.realization == BuildConfig()
@@ -186,12 +186,12 @@ def test_stated_with_a_number_is_refused(client, category):
 def test_stated_with_resonator_q_is_refused_with_the_shared_message(
     monkeypatch, capsys, client, field
 ):
-    """The CLI refuses the two together in its flags' words; the form, whose resonator Q
-    is in the band-pass fields, gives the shared message, as for a number."""
+    """The CLI and the form refuse the two together with the one shared message, which names
+    both the controls and the flags."""
     form = {**BANDPASS[0], **STATED, field: "200"}
     cli = cli_stderr(monkeypatch, capsys, *BANDPASS[1], f"--{field}", "200", *STATED_FLAGS)
 
-    assert "use either --qu/--ql/--qc or --inductor-q/--capacitor-q, not both" in cli
+    assert RESONATOR_AND_COMPONENT_Q_MESSAGE in cli
     assert _refused(client, "bandpass", form) == _expect_refusal(RESONATOR_AND_COMPONENT_Q_MESSAGE)
 
 
@@ -281,20 +281,30 @@ def test_the_json_api_and_download_are_the_cli_document(monkeypatch, capsys, cli
         assert [name for name, _q, _r in losses] == ["LT1", "LT2", "LT3"]
 
 
-def test_the_chosen_parts_deck_without_the_build_uses_the_build_defaults(
-    monkeypatch, capsys, client
-):
-    """Build fields are read only while the build is ticked: the choice, even with a number
-    beside it, leaves the deck as the CLI writes it without --inductor-q."""
+def test_the_chosen_parts_deck_without_the_build_carries_the_stated_q(monkeypatch, capsys, client):
+    """The chosen-parts deck reads the build fields it uses whether or not the build is
+    ticked (owner, 2026-12-01), as the CLI's --format spice takes --inductor-q alone: the
+    deck is the CLI's with --inductor-q stated, one loss resistance per coil."""
     fields, argv = LOWPASS
-    expected = cli_stdout(monkeypatch, capsys, *argv, *NOMINAL_SPICE_FLAGS)
-    sent = {"build_inductor_q_mode": STATED_INDUCTOR_Q, "build_inductor_q": "120"}
+    expected = cli_stdout(
+        monkeypatch, capsys, *argv, *NOMINAL_SPICE_FLAGS, "--inductor-q", "stated"
+    )
+    sent = {"build_inductor_q_mode": STATED_INDUCTOR_Q}
 
     response = client.post("/export/lowpass/spice-nominal", data={**fields, **sent})
 
     assert response.status_code == 200
     assert response.content.decode() == expected
-    assert "RLOSS" not in expected
+    assert "RLOSSL1" in expected and "RLOSSL2" in expected
+
+
+def test_the_chosen_parts_deck_without_the_build_refuses_stated_with_a_number(client):
+    sent = {"build_inductor_q_mode": STATED_INDUCTOR_Q, "build_inductor_q": "120"}
+
+    response = client.post("/export/lowpass/spice-nominal", data={**LOWPASS[0], **sent})
+
+    assert response.status_code == 400
+    assert response.json() == {"error": INDUCTOR_Q_MODE_WITH_NUMBER_MESSAGE}
 
 
 def test_the_chosen_parts_deck_with_the_build_carries_the_stated_q(monkeypatch, capsys, client):

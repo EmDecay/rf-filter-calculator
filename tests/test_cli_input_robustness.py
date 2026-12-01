@@ -16,6 +16,7 @@ import sys
 import pytest
 
 from filter_lib import cli
+from filter_lib.shared.q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE
 
 _NON_FINITE = re.compile(r"(?i)(?<![a-z])(?:nan|[+-]?inf(?:inity)?)(?![a-z])")
 _QUIET_LINE = re.compile(r"^(?:C|L|Cp|Cs|Ce_)\w*: -?\d+(?:\.\d+)?(?:e[+-]\d+)? [a-zµ]*[FH]$")
@@ -295,8 +296,7 @@ _INVALID = [
     (
         "bp bw top -f 10MHz -b 500kHz --sim-build --inductor-q stated --qu 100",
         2,
-        "filter-calc bandpass: error: use either --qu/--ql/--qc or --inductor-q/--capacitor-q, "
-        "not both",
+        f"filter-calc bandpass: error: {RESONATOR_AND_COMPONENT_Q_MESSAGE}",
     ),
     (
         "lp bw pi 10MHz --format spice --capacitor-q nan",

@@ -199,8 +199,9 @@ only labels changed.
   has none; `compact` the best on one line; `none` leaves them out of every output. `full`
   and `compact` need table output; JSON always lists up to three per kind and CSV the best.
 - **Added `--build-inductors {auto,toroid,air-coil,chip,calculated}`** (default `auto`; wizard
-  and web **Inductors in the build**, which the web reads only while **Simulate the built
-  filter** is ticked): what `--sim-build` and the chosen-parts deck use for each inductor. It
+  and web **Inductors in the build**, which the web page reads only while **Simulate the built
+  filter** is ticked and the SPICE – chosen parts download always reads): what `--sim-build`
+  and the chosen-parts deck use for each inductor. It
   needs `--sim-build` or `--format spice` and is refused with an exact deck (the web's
   SPICE – calculated values and response-data downloads leave it out). A forced kind
   without a part simulates the calculated value and says why; a forced kind with
@@ -926,6 +927,14 @@ only labels changed.
   `--capacitor-q` and `--loss-reference-frequency`; tank sizing never changes with it. Build
   JSON adds `build_model.inductor_q_mode` and `inductor_q_by_part` (each inductor's Q, its
   source and any lossless reason); `effective_loss_model.source` is `stated_minimum_q`.
+- **Changed: the web's SPICE – chosen parts download reads the build fields it uses** (part Q,
+  **Inductor Q from**, the Q frequency, the simulation resistances and **Inductors in the
+  build**) whether or not **Simulate the built filter** is ticked, as `--format spice` takes those
+  flags; those fields stay shown when the build is unticked, and the build's own tolerance-run
+  fields (inductor tolerance, extra random cases, seed, frequency points) show only with it.
+  The page itself still reads the build fields only while the build is ticked.
+- **Changed: the CLI refuses resonator Q with part Q in the shared words** the wizard, web and
+  `DesignRequest` use, naming both the controls and the flags.
 - **Changed: the build-level verdict judges every tolerance case** (every filter type). The
   "build simulation does not assess these limits yet" line is removed, so a build can reach
   the last headline (`lp ch pi 30MHz -n 5 -r 0.1 -e E24 --sim-build`). Each case, after
@@ -991,9 +1000,10 @@ RF practice. Flags, choice values, JSON keys, and CSV columns are unchanged.
   "response type". "Filter type" now means only low-pass, high-pass, or band-pass.
 - Band-pass coupling is **top-coupled** instead of "Top-C" in the table (`Coupling:
   Top-coupled (series capacitors)`), the rejection note, the wizard and web, and the help.
-- The build simulation's conflict message says "Use either resonator Q or the build
-  simulation's inductor and capacitor Q, not both", so it is not confused with the resonator
-  inductor and capacitor Q.
+- Giving resonator Q with part Q is refused on every surface (CLI, wizard, web and
+  `DesignRequest`) with one message that names both the controls and the flags: "Use either
+  resonator Q ("Qu", "Resonator inductor Q", "Resonator capacitor Q"; --qu, --ql, --qc) or part
+  Q ("Inductor Q", "Capacitor Q"; --inductor-q, --capacitor-q), not both".
 - Filter theory lists the ARRL Handbook names for each ladder: low-pass Pi is capacitor-input
   and T is inductor-input; high-pass T is capacitor-input and Pi is inductor-input.
 

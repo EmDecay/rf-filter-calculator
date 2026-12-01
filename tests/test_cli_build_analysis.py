@@ -10,6 +10,7 @@ import sys
 import pytest
 
 from filter_lib.cli import main
+from filter_lib.shared.q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE
 
 _LOWPASS = ("lp", "bw", "pi", "10MHz")
 _SIM_BUILD_JSON_ARGS = ("--sim-build", "--inductor-suggestions", "none", "--analysis-points", "101")
@@ -442,7 +443,7 @@ def test_ladder_build_json_measures_one_cutoff_edge(
                 "--inductor-q",
                 "100",
             ),
-            "use either --qu/--ql/--qc or --inductor-q/--capacitor-q, not both",
+            RESONATOR_AND_COMPONENT_Q_MESSAGE,
         ),
     ],
 )
