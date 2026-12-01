@@ -1,7 +1,7 @@
 # Codebase Summary
 
 **Last updated:** November 30, 2026
-**Version:** 3.0.0 (unreleased)
+**Version:** 3.0.0
 
 RF Filter Calculator is a Python 3.11+ command-line, Textual TUI, and local web application for
 synthesizing lowpass, highpass, and coupled-resonator bandpass LC filters. The current

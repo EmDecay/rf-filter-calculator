@@ -107,6 +107,10 @@ booleans and floats.
 
 Component-Q and source/load-resistance ranges are owned by `shared/physical_input_limits.py`. A new Q or port input must call `require_component_q` or `require_port_resistance`; never restate the range elsewhere. `DesignRequest` refuses a part Q (`BuildConfig.inductor_q`, `inductor_q_mode` or `capacitor_q`) together with `qu`/`ql`/`qc` (`RESONATOR_AND_COMPONENT_Q_MESSAGE`), as the CLI, web and wizard do.
 
+## Versions and releases
+
+`docs/release-process.md` is the rule. Semantic Versioning over the contract it lists (CLI, JSON/CSV/SPICE/response-data shapes, web form fields and API, `filter_lib.design`): a `!` in a commit title is major, `feat` minor, `fix`/`perf` patch. The version (`filter_lib/__init__.py::__version__`, pinned by `EXPECTED_VERSION` in `tests/test_packaging.py` and `tests/wheel_smoke.py`) changes only in a release commit, `chore(release): X.Y.Z`; between releases every user-visible change adds its entry under an unnumbered `## Unreleased` heading at the top of `docs/project-changelog.md` (`test_the_version_is_the_newest_release_in_the_changelog`). A release is an annotated tag `vX.Y.Z` on the merged release commit plus a GitHub release with no uploaded files; never PyPI. Never change the version, tag, or create a release unless the owner asks.
+
 ## CI
 
 GitHub Actions (`.github/workflows/ci.yml`) runs on push/PR to `main`: Ruff; the `runtime_budget` tests alone, one job per version; the rest of the suite with the `web` extra on the oldest supported Python (3.11, no coverage) and the newest (3.14, recording coverage), each split into two shards (`--shard K/N` in `tests/conftest.py`, every test placed by a CRC-32 of its id; `tests/test_suite_shards.py`); a job that combines the 3.14 shards' coverage and applies the 90% gate; and source/wheel builds, archive inspection, and an installed-wheel smoke test without the `web` extra (`tests/wheel_smoke.py` checks the CLI, the wizard, and the `filter-calc web` install hint).

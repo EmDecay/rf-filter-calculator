@@ -51,6 +51,24 @@ def test_version_has_one_authoritative_source(project_config: dict) -> None:
     assert __version__ == EXPECTED_VERSION
 
 
+def test_the_version_is_the_newest_release_in_the_changelog() -> None:
+    """The version changes only in a release commit (docs/release-process.md): it is the newest
+    dated changelog heading, and changes made since wait above it under ``## Unreleased``."""
+    text = (PROJECT_ROOT / "docs" / "project-changelog.md").read_text(encoding="utf-8")
+    headings = re.findall(r"^## .*$", text, flags=re.MULTILINE)
+    release = re.compile(r"## (\d+\.\d+\.\d+) — \d{4}-\d{2}-\d{2} — \S")
+    releases = [
+        (index, match.group(1))
+        for index, heading in enumerate(headings)
+        if (match := release.match(heading))
+    ]
+
+    assert releases, "the changelog has no dated release heading"
+    newest, version = releases[0]
+    assert version == __version__ == EXPECTED_VERSION
+    assert headings[:newest] in ([], ["## Unreleased"])
+
+
 def test_runtime_resources_are_explicit_package_data(project_config: dict) -> None:
     """Runtime-loaded JSON and Textual CSS must not depend on VCS discovery."""
     package_data = project_config["tool"]["setuptools"]["package-data"]

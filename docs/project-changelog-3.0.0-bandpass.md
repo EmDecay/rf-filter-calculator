@@ -3,7 +3,7 @@
 The 3.0.0 entry of the [Project Changelog](project-changelog.md), which lists every page,
 continues here.
 
-## Unreleased — 3.0.0 (continued)
+## 3.0.0 — 2026-12-01 (continued)
 
 ### Band-pass response check up to 25% fractional bandwidth
 
