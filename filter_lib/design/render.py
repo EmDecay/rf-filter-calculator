@@ -42,6 +42,7 @@ def _table_lines(outcome: DesignResult, options: RenderOptions, verdict: Verdict
             show_plot=options.show_plot,
             coupling_advice=outcome.coupling_advice,
             verdict=verdict,
+            loss=outcome.loss,
         )
 
     from ..shared.lp_hp_display import CAPACITOR_MATCH, LpHpRenderOptions, render_results_lines
@@ -94,6 +95,7 @@ def render_lines(outcome: DesignResult, options: RenderOptions) -> list[str]:
                     build_analysis=build_analysis,
                     coupling_advice=outcome.coupling_advice,
                     verdict=verdict,
+                    loss=outcome.loss,
                 )
             ]
         return [

@@ -394,7 +394,8 @@ range), `bandpass/display.py` (`RESPONSE_CHECK_PASSED_TEXT`, `response_check_lin
 `VHF_TOROID_EXCLUSION`, `AIR_COIL_EXCLUSION`; the CLI help
 `INDUCTOR_SUGGESTIONS_HELP` and `BUILD_INDUCTORS_HELP`), `shared/toroid_selection.py`
 (`no_suitable_core_reason`, which names the limit that rejected the rated cores; `no_rated_core_reason`; `NOT_ASSESSED_WARNING`),
-`shared/chip_selection.py` (`no_qualifying_part_reason`, `CATALOG_NOT_ASSESSED_WARNING`),
+`shared/chip_selection.py` (`no_qualifying_part_reason`, `CATALOG_NOT_ASSESSED_WARNING`,
+`CATALOG_STATED_Q_WARNING`),
 `shared/chip_display.py` (`CHIP_HEADING`, `CHIP_MODEL_LINE`, `checked_line`),
 `shared/nominal_realization.py` (`SELF_CAPACITANCE_LIMITATION`, `CATALOG_Q_LIMITATION`,
 `trimmer_limitation`), `shared/tank_trimmers.py` (`not_sourced_assumption`,
@@ -455,7 +456,22 @@ LP/HP and bandpass calculators),
 `EXACT_SPICE_BUILD_INDUCTORS_MESSAGE` and `RESPONSE_DATA_BUILD_INDUCTORS_MESSAGE`; the
 capacitor grade, tolerance and stray reuse the sub-pF wording for their own labels), `design/export.py` (`NOMINAL_SPICE_NEEDS_ESERIES_MESSAGE`),
 `wizard/screens/results.py` (`PREPARING_FILES_MESSAGE`, `not_saved_prefix`),
-`design/q_reference_frequency.py` (`Q_FREQUENCY_LABEL`, `Q_FREQUENCY_HELP`), and
+`design/q_reference_frequency.py` (`Q_FREQUENCY_LABEL`, `Q_FREQUENCY_HELP`),
+`design/render_options.py` (`BUILD_INDUCTOR_Q_LABEL`), `design/inductor_q_option_inputs.py`
+(`INDUCTOR_Q_MODE_LABEL`, `INDUCTOR_Q_MODE_CHOICES`, `INDUCTOR_Q_MODE_HELP`, the wizard and web
+"Inductor Q from" control), `shared/cli_build_options.py` (`INDUCTOR_Q_FLAG`,
+`INDUCTOR_Q_PARSE_MESSAGE`), `shared/build_types.py` (`INDUCTOR_Q_MODE_MESSAGE`,
+`INDUCTOR_Q_MODE_WITH_NUMBER_MESSAGE`), `shared/build_loss_models.py` (`NO_Q_TOROID`,
+`NO_Q_CALCULATED`, `NO_Q_GIVEN`, `unusable_q_reason`: why an inductor stays lossless),
+`bandpass/loss_display.py` (`QU_NEEDED_LABEL`, `STATED_Q_LABEL`, `Q_AT_F0_NOT_STATED`,
+`qu_needed_lines`, `scenario_row_text`), `design/buildability_text.py` (the loss lines
+`loss_limit_line`, `build_loss_limit_line`, `build_loss_not_checked_line`,
+`loss_not_stated_line`, `loss_no_part_line`, `loss_unavailable_line` with
+`LOSS_OUTSIDE_NUMERIC_RANGE` and `unusable_rating_reason`, and `DISTRIBUTED_RESONATORS`; the
+build-limit lines `passband_moved_line`, `landmark_not_measured_line` with
+`LANDMARK_AT_SWEEP_END`, `LANDMARK_NOT_FOUND`, `LANDMARK_NOT_QUALIFIED` and
+`LANDMARK_NO_REFERENCE`, `built_mask_missed_line`,
+`built_mask_not_checked_line`; `case_text`, a tolerance case in words, and `over_limit_db`), and
 `wizard/state_design_inputs.py` (`CSV_WITH_BUILD_MESSAGE`). Error text names fields in words,
 never as snake_case.
 
@@ -472,6 +488,9 @@ enforces over every constant and builder:
 - It starts with its kind's label: `Because:`, `Missed limit:`, `Not checked:` or `Assumes:`,
   and ends with a full stop.
 - A missed limit gives the value and the limit, or the count of cases.
+- A line about build cases counts them among the simulated cases; one that names its limiting
+  case names it in words (`case_text`: "with every part at the low end of its tolerance"),
+  never as a case id.
 - A `Not checked:` line says what was not checked, then, in a second sentence, how to run the
   check or why it cannot run.
 - A hint names both the wizard and web control, in double quotes, and the CLI flag:

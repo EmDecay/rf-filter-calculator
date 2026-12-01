@@ -2,6 +2,7 @@
 
 from typing import Any
 
+from .build_limits import Z_FRACTION, BuildLimits, CaseLimits, MaskOutcome, ZOutcome, build_limits
 from .build_output_model import build_model_payload, realization_summary
 from .build_types import (
     DEFAULT_INDUCTOR_TOLERANCE_PCT,
@@ -9,6 +10,8 @@ from .build_types import (
     CaseTuning,
     CircuitMeasurement,
     ComponentSubstitution,
+    MaskMeasurement,
+    ScreeningCase,
     TrimmerSetting,
     TrimmerUse,
 )
@@ -126,6 +129,102 @@ def _case_tuning_payload(
     }
 
 
+def _z_payload(z: ZOutcome) -> dict[str, Any]:
+    """One case against Z: its status and reasons, the limit and the shifts (hertz)."""
+    payload: dict[str, Any] = {
+        "status": z.status,
+        "reasons": list(z.reasons),
+        "limit_hz": z.limit_hz,
+        "largest_shift_fraction": z.largest_fraction,
+    }
+    if z.cutoff_shift_hz is not None or z.landmark_hz is not None:
+        payload.update({"landmark_hz": z.landmark_hz, "landmark_shift_hz": z.cutoff_shift_hz})
+    else:
+        payload.update(
+            {
+                "f_low_shift_hz": z.low_shift_hz,
+                "f_high_shift_hz": z.high_shift_hz,
+                "bandwidth_error_hz": z.bandwidth_error_hz,
+            }
+        )
+    return payload
+
+
+def _mask_payload(
+    mask: MaskMeasurement | None, outcome: MaskOutcome | None, case: ScreeningCase
+) -> dict[str, Any] | None:
+    """A preset's sourced band in one case: what was measured and how it was judged.
+
+    The record holds both band-edge gains, the refined lowest gain and where it is, the
+    reference peak it is judged against (and the highest peak, when another), the tuning
+    settings the case was judged with, and convergence (spec section 13).
+    """
+    if outcome is None:
+        return None
+    measurement = case.tuning.measurement if case.tuning is not None else case.measurement
+    if mask is None:
+        return {"status": outcome.status, "reasons": list(outcome.reasons)}
+    payload: dict[str, Any] = {
+        "band_hz": list(mask.band_hz),
+        "band_edge_gains_db": list(mask.edge_gains_db),
+        "minimum_gain_db": mask.minimum_db,
+        "minimum_gain_frequency_hz": mask.minimum_hz,
+        "interior_minimum_gain_db": mask.interior_minimum_db,
+        "interior_minimum_frequency_hz": mask.interior_minimum_hz,
+        "minimum_converged": mask.converged,
+        "measurement_converged": measurement.measurement_converged,
+        "reference_peak_frequency_hz": measurement.reference_peak_frequency_hz,
+        "reference_peak_gain_db": measurement.reference_peak_gain_db,
+        "passband_limit_db": outcome.limit_db,
+        "level_db": outcome.level_db,
+        "margin_db": outcome.margin_db,
+        "status": outcome.status,
+        "reasons": list(outcome.reasons),
+        "tuning_settings": (
+            None
+            if case.tuning is None
+            else [trimmer_setting_payload(setting) for setting in case.tuning.settings]
+        ),
+    }
+    if measurement.peak_frequency_hz != measurement.reference_peak_frequency_hz:
+        payload["highest_peak_frequency_hz"] = measurement.peak_frequency_hz
+        payload["highest_peak_gain_db"] = measurement.peak_transducer_gain_db
+    return payload
+
+
+def _case_limits_payload(limits: CaseLimits, case: ScreeningCase) -> dict[str, Any]:
+    """One case against the build limits, classified once (``build_limits``)."""
+    return {
+        "status": limits.status,
+        "failures": list(limits.failures),
+        "not_checked": list(limits.not_checked),
+        "z": _z_payload(limits.z),
+        "mask": _mask_payload(case.mask, limits.mask, case),
+    }
+
+
+def _limits_summary(analysis: BuildAnalysisResult, limits: BuildLimits) -> dict[str, Any]:
+    """Every case's classification counted, and the limiting case of Z and of the mask."""
+    from .build_limits import CASE_FAILURES, CASE_NOT_CHECKED
+
+    z = limits.z_limiting
+    mask = limits.mask_limiting
+    return {
+        "z_fraction": Z_FRACTION,
+        "z_reference": "bandwidth" if analysis.category == "bandpass" else "cutoff",
+        "each_case_classified_once": True,
+        "failure_cases": {code: limits.count(code) for code in CASE_FAILURES},
+        "not_checked_cases": {code: limits.count(code) for code in CASE_NOT_CHECKED},
+        "met_cases": sum(case.status == "met" for case in limits.cases),
+        "z_limiting_case": None
+        if z is None
+        else {"case_id": z.case_id, "largest_shift_fraction": z.z.largest_fraction},
+        "mask_limiting_case": None
+        if mask is None
+        else {"case_id": mask.case_id, "margin_db": mask.mask.margin_db},
+    }
+
+
 def _substitution_payload(substitution: ComponentSubstitution) -> dict[str, Any]:
     """Return an auditable calculated-to-physical substitution record."""
     return {
@@ -221,6 +320,7 @@ def build_analysis_fields(result: dict, analysis: BuildAnalysisResult) -> dict[s
     config = analysis.config
     category = analysis.category
     qualified = analysis.qualified_range_hz
+    limits = build_limits(analysis, result)
     fields: dict[str, Any] = {
         "target": _target_payload(result, category),
         "simulated": {
@@ -290,9 +390,12 @@ def build_analysis_fields(result: dict, analysis: BuildAnalysisResult) -> dict[s
                         case.measurement, category, qualified, chosen_parts=True
                     ),
                     "tuning": _case_tuning_payload(case.tuning, category, qualified),
+                    # The case against Z and the preset's mask, judged after retuning.
+                    "limits": _case_limits_payload(judged, case),
                 }
-                for case in analysis.cases
+                for case, judged in zip(analysis.cases, limits.cases)
             ],
+            "build_limits": _limits_summary(analysis, limits),
             "metric_summaries": [
                 _summary_payload(summary, analysis.metrics_outside_qualified_range())
                 for summary in analysis.metric_summaries

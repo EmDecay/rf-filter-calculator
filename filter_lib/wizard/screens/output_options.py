@@ -42,6 +42,13 @@ from ...design.inductor_option_inputs import (
     INDUCTOR_DETAIL_HELP,
     INDUCTOR_DETAIL_LABEL,
 )
+from ...design.inductor_q_option_inputs import (
+    DEFAULT_INDUCTOR_Q_MODE,
+    INDUCTOR_Q_MODE_CHOICES,
+    INDUCTOR_Q_MODE_HELP,
+    INDUCTOR_Q_MODE_LABEL,
+    INDUCTOR_Q_MODE_VALUES,
+)
 from ...design.option_applicability import (
     ALLOW_SUB_PF,
     BUILD,
@@ -78,6 +85,8 @@ from ..build_options import (
     BUILD_INPUT_FLOW,
     BUILD_OPTION_HELP,
     BUILD_OPTION_PREFIX,
+    INDUCTOR_Q_INPUT,
+    INDUCTOR_Q_MODE_INPUT,
     BuildOptionError,
     BuildOptionValues,
     apply_build_config,
@@ -119,6 +128,9 @@ def _default_marked(
 
 # The web's labels; Auto is the default of both, as in the CLI.
 BUILD_INDUCTOR_CHOICES = _default_marked(BUILD_INDUCTORS_CHOICES, DEFAULT_BUILD_INDUCTORS)
+# "Inductor Q from": the "Inductor Q" field by default, as without --inductor-q stated.
+INDUCTOR_Q_MODE_CHOICES_SHOWN = _default_marked(INDUCTOR_Q_MODE_CHOICES, DEFAULT_INDUCTOR_Q_MODE)
+INDUCTOR_Q_MODE_PREFIX = f"{INDUCTOR_Q_MODE_INPUT}-"
 COUPLER_CHOICES = _default_marked(COUPLER_PARTS_OPTION_CHOICES, DEFAULT_COUPLER_PARTS)
 RESPONSE_CHOICES = (
     ("no-export", None, "None"),
@@ -151,6 +163,16 @@ OPTION_WIDGETS = {
     # Only the forced kinds conflict with Inductor suggestions None.
     BUILD_INDUCTORS: tuple(f"#build-inductors-{kind}" for kind in INDUCTOR_KINDS),
 }
+# The build section's controls in the web form's order: its text fields, with the
+# "Inductor Q from" choice right after "Inductor Q", then "Inductors in the build".
+_AFTER_INDUCTOR_Q = BUILD_INPUT_FLOW.index(INDUCTOR_Q_INPUT) + 1
+BUILD_CHOICES = (f"#{INDUCTOR_Q_MODE_INPUT}", "#build-inductors")
+BUILD_CONTROL_FLOW = (
+    *(f"#{input_id}" for input_id in BUILD_INPUT_FLOW[:_AFTER_INDUCTOR_Q]),
+    BUILD_CHOICES[0],
+    *(f"#{input_id}" for input_id in BUILD_INPUT_FLOW[_AFTER_INDUCTOR_Q:]),
+    BUILD_CHOICES[1],
+)
 # Enter moves through the controls in the web form's order, skipping any that are
 # disabled or hidden (the build fields show only while the build applies).
 FOCUS_FLOW = (
@@ -166,18 +188,18 @@ FOCUS_FLOW = (
     "#raw",
     "#export",
     "#build-analysis-enabled",
-    *(f"#{input_id}" for input_id in BUILD_INPUT_FLOW),
-    "#build-inductors",
+    *BUILD_CONTROL_FLOW,
     "#results-btn",
 )
-BUILD_SECTION = frozenset({*(f"#{input_id}" for input_id in BUILD_INPUT_FLOW), "#build-inductors"})
+BUILD_SECTION = frozenset(BUILD_CONTROL_FLOW)
 # Controls of the band-pass section, hidden for other designs (only band-pass has couplers).
 BANDPASS_SECTION = frozenset({"#coupler-parts"})
 # The capacitor text fields advance on Enter like the build fields (Input.Submitted).
 POLICY_INPUTS = ("#capacitor-tolerance", "#stray-capacitance")
-ENTER_ADVANCES = frozenset(FOCUS_FLOW) - BUILD_SECTION - set(POLICY_INPUTS) - {"#results-btn"} | {
-    "#build-inductors"
-}
+# Choices advance on Enter (on_key); the build section's choices do too.
+ENTER_ADVANCES = (
+    frozenset(FOCUS_FLOW) - BUILD_SECTION - set(POLICY_INPUTS) - {"#results-btn"}
+) | set(BUILD_CHOICES)
 
 
 def reason_id(option: str) -> str:
@@ -289,6 +311,15 @@ class OutputOptionsScreen(Screen):
                         yield Static(build_field.label, classes="field-label")
                         yield Input(values[build_field.input_id], id=build_field.input_id)
                         yield Static(build_field.help, classes="field-help")
+                        if build_field.input_id == INDUCTOR_Q_INPUT:
+                            yield Static(INDUCTOR_Q_MODE_LABEL, classes="field-label")
+                            yield _radio_set(
+                                INDUCTOR_Q_MODE_INPUT,
+                                INDUCTOR_Q_MODE_CHOICES_SHOWN,
+                                state.build_inductor_q_mode,
+                                INDUCTOR_Q_MODE_PREFIX,
+                            )
+                            yield Static(INDUCTOR_Q_MODE_HELP, classes="field-help")
                     yield Static(BUILD_INDUCTORS_LABEL, classes="field-label")
                     yield _radio_set(
                         "build-inductors",
@@ -340,10 +371,16 @@ class OutputOptionsScreen(Screen):
         export = get_selected_radio(self, "export")
         state.export_format = {"export-json": "json", "export-csv": "csv"}.get(export)
         state.build_analysis_enabled = self.query_one("#build-analysis-enabled", Checkbox).value
+        state.build_inductor_q_mode = self._inductor_q_mode()
         build_inductors = _selected_value(self, "build-inductors", "build-inductors-")
         state.build_inductors = (
             build_inductors if build_inductors in BUILD_INDUCTOR_VALUES else DEFAULT_BUILD_INDUCTORS
         )
+
+    def _inductor_q_mode(self) -> str:
+        """The "Inductor Q from" choice shown (the default if none is pressed)."""
+        mode = _selected_value(self, INDUCTOR_Q_MODE_INPUT, INDUCTOR_Q_MODE_PREFIX)
+        return mode if mode in INDUCTOR_Q_MODE_VALUES else DEFAULT_INDUCTOR_Q_MODE
 
     def _show_reason(self, selector: str, reason: str | None) -> None:
         static = self.query_one(selector, Static)
@@ -455,7 +492,8 @@ class OutputOptionsScreen(Screen):
             if state.runs_build:
                 self.notify(f"{BUILD_OPTION_PREFIX}{error}", severity="error")
                 if error.field_id is not None:
-                    self.query_one(f"#{error.field_id}", Input).focus()
+                    # A text field, or the "Inductor Q from" choice.
+                    self.query_one(f"#{error.field_id}").focus()
                 return
             # Not used by the result: a saved JSON that uses the build reports it.
             state.build_input_error = f"{BUILD_OPTION_PREFIX}{error}"
@@ -507,14 +545,15 @@ class OutputOptionsScreen(Screen):
         return True
 
     def _build_values(self) -> BuildOptionValues:
-        """The build fields as typed, in form order."""
+        """The build fields as typed and the "Inductor Q from" choice, in form order."""
 
         def text(input_id: str) -> str:
             return self.query_one(f"#{input_id}", Input).value.strip()
 
         return BuildOptionValues(
             inductor_tolerance=text("build-inductor-tolerance"),
-            inductor_q=text("build-inductor-q"),
+            inductor_q=text(INDUCTOR_Q_INPUT),
+            inductor_q_mode=self._inductor_q_mode(),
             capacitor_q=text("build-capacitor-q"),
             reference_frequency=text("build-reference-frequency"),
             source_resistance=text("build-source-resistance"),

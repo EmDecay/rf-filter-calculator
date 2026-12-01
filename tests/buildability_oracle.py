@@ -12,13 +12,15 @@ Line codes (the product's JSON ``lines[].code``):
 - ``because`` (headline 1), per part: ``below_smallest_sourced``, ``below_one_pf``,
   ``part_not_catalogued``, ``tolerance_unavailable``, ``no_trimmer_fit``,
   ``fit_not_demonstrated``, ``no_inductor``, ``forced_kind_fallback``;
-- ``missed`` (headline 3): ``coupler_error`` (with the couplers it names, as
+- ``missed`` (headline 3): ``end_error`` and ``coupler_error`` (with the parts each names, as
   ``["coupler_error", [parts]]``: one entry per worst case as printed, with one decimal or more
-  where one would print the limit), each failed response
-  check, ``mask_missed``, ``split_passband``, ``trimmer_out_of_range``;
+  where one would print the limit), each failed response check, ``mask_missed``,
+  ``loss_limit``, then the build's ``split_passband``, ``trimmer_out_of_range``,
+  ``passband_moved`` and ``built_mask_missed``;
 - ``not_checked`` (headline 4): ``shape_outside_tested_range``, ``mask_not_checked``,
-  ``split_outside_qualified_range``, ``unresolved_cases``, ``build_not_run`` or
-  ``build_limits_not_assessed``;
+  ``loss_not_stated`` or ``loss_no_part``, then the build's ``split_outside_qualified_range``,
+  ``unresolved_cases``, ``landmark_not_measured`` and ``built_mask_not_checked``, or
+  ``build_not_run`` without a build;
 - ``assumes`` (never the headline), with the parts each names: ``toroid_winding``,
   ``trimmer_series_inductance``, ``trimmer_assumed_tolerances``, ``coupler_fallback``.
 
@@ -33,6 +35,12 @@ catalogued, so its parts' plain choices give no cause and enter no tank need at 
 tolerance; a tapped end with no pair is ``no_tapped_pair`` on both its parts (``because``);
 every end with parts whose worst case is above X_end (20 %) is an ``end_error`` naming its
 parts (``["end_error", [parts]]``, before the coupler errors; plan decision PD24).
+
+Its ``loss`` outcome (phase 10, spec section 11) decides the loss limit Y (1.5 dB): no build in
+the matrix gives its resonators a Q, so the worst stated-Q scenario row decides; a pick whose
+maker states no Q is ``loss_not_stated``. Its ``build`` record (phase 10) counts each case once,
+as a failure or as not checked (``tests/build_limits_oracle.py``); each count above zero gives
+its line.
 """
 
 from __future__ import annotations
@@ -72,6 +80,22 @@ def _coupler_errors(couplers: dict) -> list:
             digits = next(d for d in range(1, 8) if round(pct, d) > X_CK_PCT)
             groups.setdefault(f"{pct:.{digits}f}", []).append(name)
     return [["coupler_error", names] for names in groups.values()]
+
+
+# The build's failure and not-checked lines, in the verdict's order, and the build record's count
+# of cases each states.
+BUILD_FAILURES = (
+    ("split_passband", "split_passband_cases"),
+    ("trimmer_out_of_range", "trimmer_out_of_range_cases"),
+    ("passband_moved", "passband_moved_cases"),
+    ("built_mask_missed", "mask_missed_cases"),
+)
+BUILD_NOT_CHECKED = (
+    ("split_outside_qualified_range", "split_outside_qualified_range_cases"),
+    ("unresolved_cases", "unresolved_cases"),
+    ("landmark_not_measured", "landmark_not_measured_cases"),
+    ("built_mask_not_checked", "mask_not_checked_cases"),
+)
 
 
 # The end limit X_end, in percent (spec section 13).
@@ -201,17 +225,23 @@ def expected_verdict(expected: dict, build: bool, tanks_without_fit: list[str] |
             missed.append("mask_missed")
         elif design["containment"] == "not_checked":
             not_checked.append("mask_not_checked")
+    loss = expected.get("loss")
+    if loss is not None:
+        scenario = loss["scenario"]
+        if scenario.get("part") is None:
+            not_checked.append("loss_no_part")
+        elif "not_checked" in scenario:
+            not_checked.append("loss_not_stated")
+        elif not scenario["meets_loss_limit_1_5_db"]:
+            missed.append("loss_limit")
     if build:
         record = expected["build"]
-        if record["split_passband_cases"]:
-            missed.append("split_passband")
-        if record["trimmer_out_of_range_cases"]:
-            missed.append("trimmer_out_of_range")
-        if record["split_outside_qualified_range_cases"]:
-            not_checked.append("split_outside_qualified_range")
-        if record["unresolved_cases"]:
-            not_checked.append("unresolved_cases")
-        not_checked.append("build_limits_not_assessed")
+        for code, key in BUILD_FAILURES:
+            if record.get(key):
+                missed.append(code)
+        for code, key in BUILD_NOT_CHECKED:
+            if record.get(key):
+                not_checked.append(code)
     else:
         not_checked.append("build_not_run")
 

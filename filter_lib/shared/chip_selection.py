@@ -36,8 +36,15 @@ from .srf_screen import (
 
 # Stated once per table section and with every JSON/CSV suggestion and build.
 CATALOG_NOT_ASSESSED_WARNING = (
-    "Not checked: Q (the minimum is shown, not used), current rating, heating, power "
-    "handling, and the SRF once mounted on a board. Measure before use."
+    "Not checked: Q in part selection (the maker's minimum Q is shown; it does not affect "
+    "which part is chosen), current rating, heating, power handling, and the SRF once "
+    "mounted on a board. Measure before use."
+)
+# The same warning in a build that uses each part's stated minimum Q (``--inductor-q stated``).
+CATALOG_STATED_Q_WARNING = (
+    "Not checked: current rating, heating, power handling, and the SRF once mounted on a "
+    "board; the build uses its stated minimum Q, which its maker states at one frequency. "
+    "Measure before use."
 )
 CATALOG_STATUS = "qualified_by_guaranteed_limits"
 # How each kind names a part, and its part of the built-in catalog, in a no-part reason.
@@ -57,6 +64,26 @@ class CatalogSuggestion:
     window: CheckWindow
     model: PartModel
     screen: ScreenResult
+
+
+@dataclass(frozen=True)
+class StatedQ:
+    """A part's guaranteed minimum Q and the frequency its maker states it at."""
+
+    q_min: float
+    test_frequency_hz: float
+
+
+def stated_q(suggestion: InductorSuggestion | None) -> StatedQ | None:
+    """The minimum Q a suggestion's maker states, or ``None`` (a toroid winding, no part).
+
+    Every packaged catalog family states a guaranteed minimum Q (the catalog refuses a family
+    whose Q is typical only); a toroid winding's maker states none.
+    """
+    if suggestion is None or not isinstance(suggestion.build, CatalogSuggestion):
+        return None
+    part = suggestion.build.part
+    return StatedQ(part.q_min, part.q_test_frequency_hz)
 
 
 def part_model(part: CatalogPart) -> PartModel:

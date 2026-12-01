@@ -53,6 +53,7 @@ from .coupler_display import (
 from .diagrams import format_top_c_diagram
 from .end_display import TAPPED_SECTION_NOTE, end_use_lines, external_q_source
 from .formatters import RESONATOR_INDUCTOR, capacitor_parts, coupling_capacitor_rows
+from .loss_display import loss_block_lines
 from .response_check_text import response_check_findings
 from .response_verification import OUTSIDE_TESTED_RANGE, VALIDATED
 from .transfer import netlist_frequency_sweep
@@ -107,6 +108,7 @@ def format_table_lines(
     show_plot: bool = False,
     coupling_advice=None,
     verdict=None,
+    loss=None,
 ) -> list[str]:
     """Render the bandpass table output as lines, for the CLI, the wizard, and the web.
 
@@ -121,6 +123,8 @@ def format_table_lines(
             capacitor values (``design/coupling_advice.py``)
         verdict: The buildability verdict, shown right after the header
             (``design/buildability.py``)
+        loss: The design's loss figures with its parts (``model_diagnostics.loss_figures``),
+            shown after the insertion-loss comparison with the Qu needed
     """
     lines = format_header_lines(result)
     lines.extend(verdict_table_lines(verdict))
@@ -142,6 +146,7 @@ def format_table_lines(
     il_text = format_insertion_loss_line(result)
     if il_text:
         lines.append(il_text)
+    lines.extend(loss_block_lines(result, loss))
     lines.extend(format_validation_scope_lines(result))
 
     # The Ts are drawn where the table shows the chosen parts (raw units show the calculated

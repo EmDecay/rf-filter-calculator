@@ -605,3 +605,187 @@ def test_loss_reference_frequency_is_applied_when_q_is_supplied(monkeypatch, cap
     expected = 2 * math.pi * 1e6 * values["L1"] / 100
     assert values["RLOSSL1"] == pytest.approx(expected, rel=1e-9, abs=0)
     assert values["RLOSSL1"] == pytest.approx(0.1, rel=1e-9, abs=0)
+
+
+# --- --inductor-q stated: each built part's stated minimum Q (spec section 11, PD7) --------
+# L1 and L3 are a Coilcraft air coil stated at Q 95, L2 a Murata chip stated at Q 32.
+_TWO_RATINGS = ("lp", "ch", "t", "100MHz", "-n", "5", "-r", "0.1", "-e", "E24")
+_TOROIDS = ("bp", "ch", "top", "--band", "40m", "-n", "3", "-r", "0.1", "-e", "E24")
+
+
+def _stdout(monkeypatch, capsys, *arguments: str) -> str:
+    capsys.readouterr()
+    _run(monkeypatch, *arguments)
+    return capsys.readouterr().out
+
+
+def _stated_json(monkeypatch, capsys, *command: str, extra=()) -> dict:
+    text = _stdout(
+        monkeypatch,
+        capsys,
+        *command,
+        "--sim-build",
+        "--analysis-points",
+        "101",
+        "--inductor-q",
+        "stated",
+        *extra,
+        "--format",
+        "json",
+    )
+    return json.loads(text, parse_constant=_reject_constant)
+
+
+def test_stated_q_gives_each_coil_its_own_resistance_in_the_build_and_the_deck(monkeypatch, capsys):
+    payload = _stated_json(monkeypatch, capsys, *_TWO_RATINGS)
+    model = payload["build_model"]
+    by_part = {item["name"]: item for item in model["inductor_q_by_part"]}
+    assert [
+        (name, item["part_name"], item["quality_factor"]) for name, item in by_part.items()
+    ] == [
+        ("L1", "132-09SMGLD", 95.0),
+        ("L2", "LQW18ANR16G00D", 32.0),
+        ("L3", "132-09SMGLD", 95.0),
+    ]
+    assert {item["source"] for item in by_part.values()} == {"stated"}
+    assert by_part["L2"]["stated_q_test_frequency_hz"] == 150e6
+    assert model["inductor_q"] is None and model["inductor_q_mode"] == "stated"
+    assert model["effective_loss_model"]["source"] == "stated_minimum_q"
+    elements = {
+        element["name"]: element for element in payload["nominal_build"]["circuit_elements"]
+    }
+    resistances = {}
+    for name, rating in (("L1", 95.0), ("L2", 32.0), ("L3", 95.0)):
+        element = elements[name]
+        # The ESR of L0 at the loss reference frequency (the cutoff here).
+        want = 2 * math.pi * 100e6 * element["value_si"] / rating
+        assert element["series_resistance_ohm"] == pytest.approx(want, rel=1e-12)
+        resistances[name] = element["series_resistance_ohm"]
+    assert resistances["L1"] == resistances["L3"] != resistances["L2"]
+
+    deck = _deck_values(
+        _stdout(monkeypatch, capsys, *_TWO_RATINGS, "--format", "spice", "--inductor-q", "stated")
+    )
+    assert deck["RLOSSL1"] == pytest.approx(resistances["L1"], rel=1e-10)
+    assert deck["RLOSSL2"] == pytest.approx(resistances["L2"], rel=1e-10)
+    assert deck["RLOSSL1"] != deck["RLOSSL2"]
+
+
+def test_stated_q_leaves_a_toroid_lossless_with_its_reason(monkeypatch, capsys):
+    payload = _stated_json(monkeypatch, capsys, *_TOROIDS)
+    model = payload["build_model"]
+
+    assert {item["source"] for item in model["inductor_q_by_part"]} == {"lossless"}
+    assert {item["lossless_reason"] for item in model["inductor_q_by_part"]} == {
+        "a toroid winding's maker states no Q"
+    }
+    assert model["effective_loss_model"]["is_lossless"]
+    limitations = payload["nominal_build"]["limitations"]
+    assert "L1–L3: lossless, because a toroid winding's maker states no Q." in limitations
+    # Not every resonator has a Q, so the loss limit is the coils' to judge, and is not checked.
+    codes = [line["code"] for line in payload["buildability"]["lines"]]
+    assert "loss_not_stated" in codes and "loss_limit" not in codes
+
+
+def test_stated_q_combines_with_capacitor_q_and_the_q_frequency(monkeypatch, capsys):
+    payload = _stated_json(
+        monkeypatch,
+        capsys,
+        *_TWO_RATINGS,
+        extra=("--capacitor-q", "500", "--loss-reference-frequency", "150MHz"),
+    )
+    elements = {
+        element["name"]: element for element in payload["nominal_build"]["circuit_elements"]
+    }
+    l2 = elements["L2"]
+    assert l2["series_resistance_ohm"] == pytest.approx(
+        2 * math.pi * 150e6 * l2["value_si"] / 32.0, rel=1e-12
+    )
+    assert l2["loss_reference_frequency_hz"] == 150e6
+    assert any(
+        element["kind"] == "C" and element["quality_factor_at_reference"] == 500.0
+        for element in elements.values()
+    )
+
+
+def test_stated_q_leaves_the_tank_sizing_and_parts_unchanged(monkeypatch, capsys):
+    command = ("bp", "ch", "top", "--band", "2m", "-n", "3", "-r", "0.1", "-e", "E24")
+    stated = _stated_json(monkeypatch, capsys, *command)
+    lossless = json.loads(
+        _stdout(
+            monkeypatch,
+            capsys,
+            *command,
+            "--sim-build",
+            "--analysis-points",
+            "101",
+            "--format",
+            "json",
+        )
+    )
+
+    assert stated["tank_trimmers"] == lossless["tank_trimmers"]
+    assert stated["components"] == lossless["components"]
+
+
+@pytest.mark.parametrize(
+    ("label", "extra", "accepted"),
+    [
+        ("table with the build", ("--sim-build", "--analysis-points", "51"), True),
+        ("raw table with the build", ("--raw", "--sim-build", "--analysis-points", "51"), True),
+        (
+            "JSON with the build",
+            ("--sim-build", "--analysis-points", "51", "--format", "json"),
+            True,
+        ),
+        ("chosen-parts deck", ("--format", "spice"), True),
+        ("table without the build", (), False),
+        ("raw table without the build", ("--raw",), False),
+        ("JSON without the build", ("--format", "json"), False),
+        ("CSV", ("--format", "csv"), False),
+        ("calculated-values deck", ("--format", "spice", "--spice-realization", "exact"), False),
+        ("response data", ("--plot-data", "json"), False),
+        ("values only", ("--quiet",), False),
+    ],
+)
+def test_stated_q_applies_where_the_build_or_the_chosen_parts_deck_does(
+    monkeypatch, capsys, label, extra, accepted
+):
+    """Spec section 16's column: with a build (table, raw table, JSON) and in the chosen-parts
+    deck; nowhere else, where the CLI refuses it as it refuses a numeric inductor Q."""
+    argv = (*_TWO_RATINGS, "--inductor-q", "stated", *extra)
+    if accepted:
+        assert _stdout(monkeypatch, capsys, *argv), label
+        return
+    with pytest.raises(SystemExit) as excinfo:
+        _run(monkeypatch, *argv)
+    assert excinfo.value.code == 2, label
+    assert "--inductor-q" in capsys.readouterr().err, label
+
+
+def test_the_json_states_how_each_inductor_q_was_given(monkeypatch, capsys):
+    def model(*extra: str) -> dict:
+        text = _stdout(
+            monkeypatch,
+            capsys,
+            *_TWO_RATINGS,
+            "--sim-build",
+            "--analysis-points",
+            "51",
+            *extra,
+            "--format",
+            "json",
+        )
+        return json.loads(text)["build_model"]
+
+    entered = model("--inductor-q", "80")
+    lossless = model()
+
+    assert entered["inductor_q"] == 80 and entered["inductor_q_mode"] == "entered"
+    assert {item["source"] for item in entered["inductor_q_by_part"]} == {"entered"}
+    assert {item["quality_factor"] for item in entered["inductor_q_by_part"]} == {80.0}
+    assert lossless["inductor_q"] is None and lossless["inductor_q_mode"] is None
+    assert {item["lossless_reason"] for item in lossless["inductor_q_by_part"]} == {
+        "no inductor Q was given"
+    }
+    assert lossless["effective_loss_model"]["is_lossless"]

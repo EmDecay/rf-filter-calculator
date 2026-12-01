@@ -410,8 +410,8 @@ The shared circuit stack is intentionally independent of display formatting:
   (each part's draws from its own generator; `hold=` keeps named parts at nominal)
 - `tank_tuning.py`, `coupling_tuning.py` — the ordered tuning plan and the knob solves of tank,
   coupling and end trimmers
-- `build_limits.py` — a band-pass build case against Z (its edges and bandwidth; a split
-  passband or a clamped trimmer misses it); not yet read by the verdict
+- `build_limits.py` — every build case judged once against the build limits (Z, one passband,
+  trimmer range, a preset's band); the verdict and the build JSON read it
 - `nodal_solver.py` and `branch_admittance.py` — passive AC solution
 - `build_response.py` and `response_refinement.py` — evaluated build landmarks and convergence evidence
 - `response_measurement.py` — existing array-based synthesis/calibration measurement helpers

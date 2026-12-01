@@ -52,6 +52,7 @@ def format_json(
     build_analysis=None,
     coupling_advice=None,
     verdict=None,
+    loss=None,
 ) -> str:
     """Format results as JSON.
 
@@ -62,6 +63,7 @@ def format_json(
         build_analysis: Optional realized-build analysis result
         coupling_advice: The design's tank-inductance advice (``coupling_advice`` key)
         verdict: The buildability verdict (the ``buildability`` object, last)
+        loss: The design's loss figures with its parts (``stated_q_loss``)
 
     Returns:
         JSON formatted string
@@ -104,6 +106,7 @@ def format_json(
         "q_model": result.get("q_model"),
         "il_estimates": result.get("il_estimates", {}),
         "loss_estimate_validation": result.get("loss_estimate_validation"),
+        "qu_needed": result.get("qu_needed"),
         "harmonic_response": result.get("harmonic_response"),
         "response_validation_status": result.get("response_validation_status"),
         "synthesis_validation": result.get("synthesis_validation"),
@@ -143,6 +146,9 @@ def format_json(
         output["band_preset"] = result["band_preset"]
     output["tank_trimmers"] = tank_trimmers_payload(parts)
     output["coupling_advice"] = coupling_advice_payload(coupling_advice)
+    from .loss_display import stated_q_loss_payload
+
+    output["stated_q_loss"] = stated_q_loss_payload(loss)
     if build_analysis is not None:
         from ..shared.build_output import build_analysis_fields
 

@@ -10,8 +10,8 @@
   "couplers": "tests/coupler_tee_oracle.py: every catalogued T with no arm ceiling and no candidate cut, scored over all 16 corners in exact arithmetic; chains of one or two couplers enumerated, a longer one searched exactly by a bound on its largest error and a shortest path with the leximin order as a sum (spec section 9 rules); the build record of a cell with a T is the build simulation's own count; from phase 8 the couplers are chosen with the ends (tests/tapped_end_oracle.py), whose errors over X_end enter the objective (plan decision PD24)",
   "end_coupling": "tests/tapped_end_oracle.py: the tapped divider recomputed by hand from the design's tank frequency, inductance, external Q and port resistance; every pair of catalogued parts (1 pF to 10 nF, no cut) scored at all four corners in exact arithmetic, its loading evaluated independently; series ends scored at their parts' extreme sums; ends and couplers chosen together by the spec section 9 rules as bound searches and a shortest path; the response check of a tapped design from tests/bandpass_response_oracle.py with its own netlist builder; the build record of a tapped cell is the build simulation's own count",
   "verdict": "the truth table of spec section 13, applied to the outcomes fixed for this cell",
-  "loss": "bisection on the exact design's centre loss under a uniform inductor Q (the model of bandpass/model_diagnostics.py)",
-  "build": "the build simulation's per-case records against Z and the preset mask",
+  "loss": "tests/bandpass_loss_oracle.py: an independent ABCD cascade of the exact design with one series resistance 2*pi*f0*L/Qu in each tank inductor; the Qu needed for 1, 2 and 3 dB of added centre loss by bisection in log Qu over 1 to 1e9 after a strict-decrease check on a dense grid (residual 0.001 dB); one scenario row per distinct best pick at the stated minimum Q read from chip_inductor_data.json (a toroid winding states none)",
+  "build": "tests/build_limits_oracle.py: every build case rebuilt from the build's own case factors (perturbed, then retuned) and judged with its own landmark searches: Z against the design's edges (band-pass) or, for ladders (PD28), the case's half-power cutoff against the calculated design's own half-power cutoff measured independently on the exact circuit in the build's peak window, the preset mask over the sourced band against the case's own reference peak, with no allowance; each case counted once, as a failure (trimmer clamped, split passband, Z missed, mask missed) or as not checked (unresolved, a split only beyond the qualified range, no measurable landmark, no judgeable mask), with the limiting case of Z and of the mask",
   "limited_cells": "tests/adjustable_cell_definitions.py: Z measured on the cell's own build cases (after retuning) independently of the product's build_limits, then again with the inter-resonator couplers or the end parts held at nominal by re-running the same cases"
  },
  "verdict_codes": {
@@ -88,23 +88,29 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 19,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 16,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:high", "largest_shift_pct": 4.6171},
+      "mask_limiting_case": {"case": "coherent:high", "margin_db": -0.3458}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "missed": ["built_mask_missed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -177,23 +183,29 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 13,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 5,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 4.2486},
+      "mask_limiting_case": {"case": "coherent:low", "margin_db": -0.1575}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "missed": ["built_mask_missed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -343,20 +355,40 @@
       "worst_case_pct": {"input": 10.8967, "output": 10.8967}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 148.0, "2": 73.72, "3": 48.95},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1812SMS-R15GLC",
+       "stated_q_min": 100,
+       "q_test_frequency_mhz": 150.0,
+       "added_loss_db": 1.48,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": true
+      }
+     }
+    },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 33,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 4,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 5,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 20.3061},
+      "mask_limiting_case": {"case": "coherent:low", "margin_db": -0.1786}
      }
     },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -364,10 +396,14 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "passband_moved",
+       "built_mask_missed"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -445,23 +481,29 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 19,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 5,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 3.7566},
+      "mask_limiting_case": {"case": "coherent:high", "margin_db": -0.1912}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "missed": ["built_mask_missed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -534,23 +576,29 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 13,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 7,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 4.3922},
+      "mask_limiting_case": {"case": "coherent:low", "margin_db": -0.3099}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "missed": ["built_mask_missed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -706,20 +754,40 @@
       "worst_case_pct": {"input": 18.0009, "output": 18.0009}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 419.66, "2": 208.96, "3": 138.72},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1812SMS-56NGLC",
+       "stated_q_min": 100,
+       "q_test_frequency_mhz": 150.0,
+       "added_loss_db": 4.14,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 31,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 28,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:high", "largest_shift_pct": 8.2724},
+      "mask_limiting_case": {"case": "coherent:low", "margin_db": -0.1249}
      }
     },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -727,10 +795,14 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit",
+       "built_mask_missed"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -802,23 +874,29 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 15,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 2,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 4.4315},
+      "mask_limiting_case": {"case": "coherent:high", "margin_db": -0.1538}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "missed": ["built_mask_missed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -897,23 +975,29 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 17,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 6,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 4.9403},
+      "mask_limiting_case": {"case": "coherent:low", "margin_db": -0.485}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "missed": ["built_mask_missed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -1069,20 +1153,40 @@
       "worst_case_pct": {"input": 34.0002, "output": 34.0002}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 859.41, "2": 427.89, "3": 284.03},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "B09TFLC",
+       "stated_q_min": 112,
+       "q_test_frequency_mhz": 150.0,
+       "added_loss_db": 7.43,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 35,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 1,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 6,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 11.4429},
+      "mask_limiting_case": {"case": "coherent:low", "margin_db": -0.2842}
      }
     },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -1094,10 +1198,15 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit",
+       "passband_moved",
+       "built_mask_missed"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -1169,23 +1278,29 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 15,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 2,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 3.9756},
+      "mask_limiting_case": {"case": "coherent:high", "margin_db": -0.0776}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "missed": ["built_mask_missed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -1264,23 +1379,29 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 13,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 6,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 5.7795},
+      "mask_limiting_case": {"case": "coherent:low", "margin_db": -0.4393}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "missed": ["built_mask_missed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -1436,20 +1557,40 @@
       "worst_case_pct": {"input": 22.9503, "output": 22.9503}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 165.36, "2": 82.36, "3": 54.68},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "2508-18NGLC",
+       "stated_q_min": 110,
+       "q_test_frequency_mhz": 250.0,
+       "added_loss_db": 1.5,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 25,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 5,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 9,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 17.1487},
+      "mask_limiting_case": {"case": "coherent:low", "margin_db": -0.1721}
      }
     },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -1461,10 +1602,15 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit",
+       "passband_moved",
+       "built_mask_missed"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -1618,15 +1764,33 @@
       "worst_case_pct": {"input": 9.306, "output": 9.306}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 142.62, "2": 70.64, "3": 46.68},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1008CS-392XGRC",
+       "stated_q_min": 20,
+       "q_test_frequency_mhz": 25.0,
+       "added_loss_db": 6.79,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H1",
-      "because": {"Cp2": ["no_trimmer_fit"]},
-      "missed": ["passband_shape", "ripple"],
+      "because": {
+       "Cp2": ["no_trimmer_fit"]
+      },
+      "missed": ["passband_shape", "ripple", "loss_limit"],
       "not_checked": ["build_not_run"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp3"]},
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp3"]
+      },
       "tanks_without_fit": ["Cp2"]
      }
     }
@@ -1780,14 +1944,23 @@
       "worst_case_pct": {"input": 9.5291, "output": 9.5291}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 111.42, "2": 55.24, "3": 36.53},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T50-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H1",
-      "because": {"Cp2": ["no_trimmer_fit"]},
+      "because": {
+       "Cp2": ["no_trimmer_fit"]
+      },
       "missed": ["passband_shape", "ripple"],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp3"],
@@ -1937,15 +2110,31 @@
       "worst_case_pct": {"input": 10.9767, "output": 10.9767}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 196.19, "2": 97.11, "3": 64.15},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1812SMS-R15GLC",
+       "stated_q_min": 100,
+       "q_test_frequency_mhz": 150.0,
+       "added_loss_db": 1.94,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
-      "missed": ["ripple"],
+      "missed": ["ripple", "loss_limit"],
       "not_checked": ["build_not_run"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -2096,9 +2285,23 @@
       "worst_case_pct": {"input": 27.3951, "output": 27.3951}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 219.07, "2": 108.42, "3": 71.62},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "2508-18NGLC",
+       "stated_q_min": 110,
+       "q_test_frequency_mhz": 250.0,
+       "added_loss_db": 1.97,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -2115,10 +2318,13 @@
         "coupler_error",
         ["Cs23"]
        ],
-       "ripple"
+       "ripple",
+       "loss_limit"
       ],
       "not_checked": ["build_not_run"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -3827,15 +4033,33 @@
       "worst_case_pct": {"input": 9.3155, "output": 9.3155}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 82.48, "2": 41.1, "3": 27.29},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1008CS-392XGRC",
+       "stated_q_min": 20,
+       "q_test_frequency_mhz": 25.0,
+       "added_loss_db": 4.07,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H1",
-      "because": {"Cp2": ["no_trimmer_fit"]},
-      "missed": ["passband_shape", "ripple"],
+      "because": {
+       "Cp2": ["no_trimmer_fit"]
+      },
+      "missed": ["passband_shape", "ripple", "loss_limit"],
       "not_checked": ["build_not_run"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp3"]},
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp3"]
+      },
       "tanks_without_fit": ["Cp2"]
      }
     }
@@ -3989,15 +4213,28 @@
       "worst_case_pct": {"input": 9.5981, "output": 9.5981}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 80.42, "2": 40.08, "3": 26.61},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H1",
-      "because": {"Cp1": ["no_trimmer_fit"], "Cp2": ["no_trimmer_fit"], "Cp3": ["no_trimmer_fit"]},
+      "because": {
+       "Cp1": ["no_trimmer_fit"],
+       "Cp2": ["no_trimmer_fit"],
+       "Cp3": ["no_trimmer_fit"]
+      },
       "missed": ["passband_shape", "ripple"],
-      "not_checked": ["build_not_run"],
-      "assumes": {"toroid_winding": ["L1", "L2", "L3"]},
+      "not_checked": ["loss_not_stated", "build_not_run"],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"]
+      },
       "tanks_without_fit": ["Cp1", "Cp2", "Cp3"]
      }
     }
@@ -4151,14 +4388,21 @@
       "worst_case_pct": {"input": 10.2029, "output": 10.2029}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 815.91, "2": 406.23, "3": 269.66},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H4",
       "because": {},
       "missed": [],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -4317,14 +4561,21 @@
       "worst_case_pct": {"input": 11.0344, "output": 11.0344}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 273.68, "2": 136.28, "3": 90.47},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H4",
       "because": {},
       "missed": [],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -4483,9 +4734,16 @@
       "worst_case_pct": {"input": 10.2999, "output": 10.2999}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 2336.22, "2": 1163.17, "3": 772.11},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T25-6", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -4495,7 +4753,7 @@
         ["Cs12", "Cs23"]
        ]
       ],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -4645,14 +4903,21 @@
       "worst_case_pct": {"input": 9.9167, "output": 9.9167}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 465.73, "2": 231.9, "3": 153.94},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H4",
       "because": {},
       "missed": [],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -4802,9 +5067,16 @@
       "worst_case_pct": {"input": 14.9069, "output": 14.9069}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 2090.25, "2": 1040.7, "3": 690.81},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T25-6", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -4814,7 +5086,7 @@
         ["Cs12", "Cs23"]
        ]
       ],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -4964,14 +5236,21 @@
       "worst_case_pct": {"input": 10.193, "output": 10.193}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 542.49, "2": 270.12, "3": 179.31},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H4",
       "because": {},
       "missed": [],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -5127,9 +5406,16 @@
       "worst_case_pct": {"input": 16.2685, "output": 16.2685}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 2884.9, "2": 1436.26, "3": 953.34},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T50-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -5139,7 +5425,7 @@
         ["Cs12", "Cs23"]
        ]
       ],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -5298,14 +5584,21 @@
       "worst_case_pct": {"input": 11.2861, "output": 11.2861}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 193.88, "2": 96.56, "3": 64.1},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H4",
       "because": {},
       "missed": [],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -5469,26 +5762,50 @@
       "worst_case_pct": {"input": 9.3155, "output": 9.3155}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 82.48, "2": 41.1, "3": 27.29},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1008CS-392XGRC",
+       "stated_q_min": 20,
+       "q_test_frequency_mhz": 25.0,
+       "added_loss_db": 4.07,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 37,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 10,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 36,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 20.9682},
+      "mask_limiting_case": {"case": "coherent:low", "margin_db": -1.889}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H1",
-      "because": {"Cp2": ["no_trimmer_fit"]},
-      "missed": ["passband_shape", "ripple"],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp3"]},
+      "because": {
+       "Cp2": ["no_trimmer_fit"]
+      },
+      "missed": ["passband_shape", "ripple", "loss_limit", "passband_moved", "built_mask_missed"],
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp3"]
+      },
       "tanks_without_fit": ["Cp2"]
      }
     }
@@ -5647,25 +5964,38 @@
       "worst_case_pct": {"input": 11.0344, "output": 11.0344}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 273.68, "2": 136.28, "3": 90.47},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 33,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 2,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 23,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:high", "largest_shift_pct": 16.8098},
+      "mask_limiting_case": {"case": "one:LT2:high", "margin_db": -0.0712}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "missed": ["passband_moved", "built_mask_missed"],
+      "not_checked": ["loss_not_stated"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -5829,25 +6159,38 @@
       "worst_case_pct": {"input": 11.2861, "output": 11.2861}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 193.88, "2": 96.56, "3": 64.1},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 29,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 2,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 23,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:high", "largest_shift_pct": 20.7025},
+      "mask_limiting_case": {"case": "one:LT2:high", "margin_db": -0.0821}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H3",
       "because": {},
-      "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "missed": ["passband_moved", "built_mask_missed"],
+      "not_checked": ["loss_not_stated"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -6628,9 +6971,23 @@
       "worst_case_pct": {"input": 16.8152, "output": 16.8152}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 371.5, "2": 185.44, "3": 123.29},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1812SMS-56NGLC",
+       "stated_q_min": 100,
+       "q_test_frequency_mhz": 150.0,
+       "added_loss_db": 3.69,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -6638,10 +6995,13 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit"
       ],
       "not_checked": ["build_not_run"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -6795,14 +7155,21 @@
       "worst_case_pct": {"input": 9.4563, "output": 9.4563}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 242.21, "2": 120.9, "3": 80.38},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H4",
       "because": {},
       "missed": [],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -6952,9 +7319,23 @@
       "worst_case_pct": {"input": 10.2606, "output": 17.5413}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 198.2, "2": 97.91, "3": 64.46},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1812SMS-56NGLC",
+       "stated_q_min": 100,
+       "q_test_frequency_mhz": 150.0,
+       "added_loss_db": 1.96,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -6966,10 +7347,13 @@
        [
         "coupler_error",
         ["Cs23"]
-       ]
+       ],
+       "loss_limit"
       ],
       "not_checked": ["build_not_run"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -7123,14 +7507,21 @@
       "worst_case_pct": {"input": 7.1168, "output": 11.207}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 130.25, "2": 64.34, "3": 42.36},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H4",
       "because": {},
       "missed": [],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -7286,20 +7677,40 @@
       "worst_case_pct": {"input": 16.8152, "output": 16.8152}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 371.5, "2": 185.44, "3": 123.29},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1812SMS-56NGLC",
+       "stated_q_min": 100,
+       "q_test_frequency_mhz": 150.0,
+       "added_loss_db": 3.69,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 29,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "mask_missed_cases": 0,
+      "mask_not_checked_cases": 0,
+      "z_limiting_case": {"case": "coherent:high", "largest_shift_pct": 7.5221},
+      "mask_limiting_case": {"case": "one:COUT:high", "margin_db": 0.3111}
      }
     },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -7307,10 +7718,13 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -7431,9 +7845,23 @@
       "worst_case_pct": {"input": 17.1344, "output": 17.1344}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 221.72, "2": 110.23, "3": 72.86},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1812SMS-56NGLC",
+       "stated_q_min": 100,
+       "q_test_frequency_mhz": 150.0,
+       "added_loss_db": 2.2,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -7441,10 +7869,13 @@
        [
         "coupler_error",
         ["Cs12"]
-       ]
+       ],
+       "loss_limit"
       ],
       "not_checked": ["build_not_run"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2"]},
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -7775,9 +8206,23 @@
       "worst_case_pct": {"input": 23.0689, "output": 23.0689}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 1958.87, "2": 978.15, "3": 651.34},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "1812SMS-56NGLC",
+       "stated_q_min": 100,
+       "q_test_frequency_mhz": 150.0,
+       "added_loss_db": 19.21,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -7801,7 +8246,8 @@
        [
         "coupler_error",
         ["Cs45", "Cs56"]
-       ]
+       ],
+       "loss_limit"
       ],
       "not_checked": ["build_not_run"],
       "assumes": {
@@ -8120,18 +8566,21 @@
      }
     },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 37,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:high", "largest_shift_pct": 9.5679}
      }
     },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -8143,10 +8592,13 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -8309,18 +8761,21 @@
      }
     },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 35,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:high", "largest_shift_pct": 8.0413}
      }
     },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -8332,10 +8787,13 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -8500,20 +8958,37 @@
       "worst_case_pct": {"input": 23.048, "output": 23.048}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 4289.83, "2": 2135.71, "3": 1417.61},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "B09TFLC",
+       "stated_q_min": 112,
+       "q_test_frequency_mhz": 150.0,
+       "added_loss_db": 28.71,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 35,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 1,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 11.1779}
      }
     },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -8525,9 +9000,11 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit",
+       "passband_moved"
       ],
-      "not_checked": ["build_limits_not_assessed"],
+      "not_checked": [],
       "assumes": {
        "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
       },
@@ -8695,20 +9172,37 @@
       "worst_case_pct": {"input": 26.9676, "output": 23.9825}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 839.83, "2": 418.12, "3": 277.54},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "2508-18NGLC",
+       "stated_q_min": 110,
+       "q_test_frequency_mhz": 250.0,
+       "added_loss_db": 7.39,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "build": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "cases": 29,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 1,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 2,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 17.9405}
      }
     },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -8729,9 +9223,11 @@
         "coupler_error",
         ["Cs23"]
        ],
-       "trimmer_out_of_range"
+       "loss_limit",
+       "trimmer_out_of_range",
+       "passband_moved"
       ],
-      "not_checked": ["build_limits_not_assessed"],
+      "not_checked": [],
       "assumes": {
        "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
       },
@@ -8899,20 +9395,37 @@
       "worst_case_pct": {"input": 26.9337, "output": 26.9337}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 4174.15, "2": 2078.12, "3": 1379.39},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {
+       "part": "A05TFLC",
+       "stated_q_min": 132,
+       "q_test_frequency_mhz": 150.0,
+       "added_loss_db": 25.11,
+       "q_at_f0_stated": false,
+       "meets_loss_limit_1_5_db": false
+      }
+     }
+    },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 29,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 7,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 21.325}
      }
     },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -8928,9 +9441,11 @@
        [
         "coupler_error",
         ["Cs23"]
-       ]
+       ],
+       "loss_limit",
+       "passband_moved"
       ],
-      "not_checked": ["build_limits_not_assessed"],
+      "not_checked": [],
       "assumes": {
        "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
       },
@@ -9081,18 +9596,21 @@
      }
     },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 29,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 8.6033}
      }
     },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -9100,10 +9618,13 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -9251,18 +9772,21 @@
      }
     },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 29,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 7.5614}
      }
     },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -9278,10 +9802,13 @@
        [
         "coupler_error",
         ["Cs23"]
-       ]
+       ],
+       "loss_limit"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -9341,24 +9868,29 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 19,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 8.1723}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H5",
       "because": {},
       "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"toroid_winding": ["L1", "L2"]}
+      "not_checked": [],
+      "assumes": {
+       "toroid_winding": ["L1", "L2"]
+      }
      }
     }
    }
@@ -9416,24 +9948,29 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 17,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 7.2823}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H5",
       "because": {},
       "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"toroid_winding": ["L1", "L2", "L3"]}
+      "not_checked": [],
+      "assumes": {
+       "toroid_winding": ["L1", "L2", "L3"]
+      }
      }
     }
    }
@@ -9496,23 +10033,26 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 13,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 8.566}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H5",
       "because": {},
       "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -9597,23 +10137,26 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 25,
       "split_passband_cases": 25,
       "nominal_split": true,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": null
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
       "missed": ["split_passband"],
-      "not_checked": ["build_limits_not_assessed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -9697,23 +10240,26 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 21,
       "split_passband_cases": 18,
       "nominal_split": true,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 1,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 11.8898}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
-      "missed": ["split_passband"],
-      "not_checked": ["build_limits_not_assessed"],
+      "missed": ["split_passband", "passband_moved"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -9777,18 +10323,21 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 21,
       "split_passband_cases": 18,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "one:C1:high", "largest_shift_pct": 0.3943}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H1",
       "because": {
@@ -9803,7 +10352,7 @@
        "L4": ["no_inductor"]
       },
       "missed": ["split_passband"],
-      "not_checked": ["build_limits_not_assessed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -9951,18 +10500,21 @@
      }
     },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 35,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:high", "largest_shift_pct": 6.7136}
      }
     },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -9970,10 +10522,13 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -10033,24 +10588,29 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 15,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 9.1491}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H5",
       "because": {},
       "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"toroid_winding": ["L1", "L2"]}
+      "not_checked": [],
+      "assumes": {
+       "toroid_winding": ["L1", "L2"]
+      }
      }
     }
    }
@@ -10197,18 +10757,21 @@
      }
     },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 37,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 8.8078}
      }
     },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -10220,10 +10783,13 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -10283,23 +10849,26 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 19,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 7.367}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H5",
       "because": {},
       "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -10447,18 +11016,21 @@
      }
     },
     "build": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "cases": 35,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 1,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 10.1179}
      }
     },
     "verdict": {
-     "holds_from_phase": 7,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -10466,10 +11038,14 @@
        [
         "coupler_error",
         ["Cs12", "Cs23"]
-       ]
+       ],
+       "loss_limit",
+       "passband_moved"
       ],
-      "not_checked": ["build_limits_not_assessed"],
-      "assumes": {"trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]},
+      "not_checked": [],
+      "assumes": {
+       "trimmer_series_inductance": ["Cp1", "Cp2", "Cp3"]
+      },
       "tanks_without_fit": []
      }
     }
@@ -10529,23 +11105,26 @@
      }
     },
     "build": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "cases": 19,
       "split_passband_cases": 0,
       "nominal_split": false,
       "split_outside_qualified_range_cases": 0,
       "trimmer_out_of_range_cases": 0,
-      "unresolved_cases": 0
+      "unresolved_cases": 0,
+      "passband_moved_cases": 0,
+      "landmark_not_measured_cases": 0,
+      "z_limiting_case": {"case": "coherent:low", "largest_shift_pct": 7.1987}
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
-      "headline": "H4",
+      "headline": "H5",
       "because": {},
       "missed": [],
-      "not_checked": ["build_limits_not_assessed"],
+      "not_checked": [],
       "assumes": {}
      }
     }
@@ -10695,9 +11274,16 @@
       "worst_case_pct": {"input": 20.1788, "output": 20.1788}
      }
     },
-    "loss": {"fixed_at_start_of_phase": 10},
+    "loss": {
+     "holds_from_phase": 10,
+     "value": {
+      "qu_for_added_loss_db": {"1": 1079689.6, "2": 537528.35, "3": 356793.67},
+      "tolerance": "0.01 in Q, 0.01 dB",
+      "scenario": {"part": "T68-2", "not_checked": "its maker states no Q"}
+     }
+    },
     "verdict": {
-     "holds_from_phase": 8,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H3",
       "because": {},
@@ -10711,7 +11297,7 @@
         ["Cs12", "Cs23"]
        ]
       ],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -10905,7 +11491,7 @@
      }
     },
     "verdict": {
-     "holds_from_phase": 6,
+     "holds_from_phase": 10,
      "value": {
       "headline": "H1",
       "because": {
@@ -10918,7 +11504,7 @@
        "Ce_out": ["below_smallest_sourced"]
       },
       "missed": [],
-      "not_checked": ["build_not_run"],
+      "not_checked": ["loss_not_stated", "build_not_run"],
       "assumes": {
        "toroid_winding": ["L1", "L2", "L3"],
        "trimmer_assumed_tolerances": ["Cp1", "Cp2", "Cp3"],
@@ -10961,7 +11547,12 @@
   }
  ],
  "named_failures": [
-  {"id": "F1", "cell": "non-us-bp-70mhz-1pct", "diagnosis": "loss (Y)", "fixed_at_start_of_phase": 10},
+  {
+   "id": "F1",
+   "cell": "non-us-bp-70mhz-1pct",
+   "diagnosis": "loss (Y): with its coil's stated minimum Q the added centre loss is above 1.5 dB (the cell's loss field), so its verdict misses the loss limit",
+   "holds_from_phase": 10
+  },
   {
    "id": "F2",
    "cell": "range-hp-450mhz-n9-pi",
@@ -10977,8 +11568,8 @@
   {
    "id": "F4",
    "cell": "range-hp-450mhz-n9-t",
-   "diagnosis": "disconnected cases fail Z; reported from phase 6 as a split passband in the build (a missed limit), judged against Z in phase 10",
-   "holds_from_phase": 6
+   "diagnosis": "disconnected cases fail Z: reported from phase 6 as a split passband in the build (a missed limit); from phase 10 each split case is a failure of the build limits, counted once",
+   "holds_from_phase": 10
   },
   {
    "id": "F5",

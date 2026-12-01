@@ -300,8 +300,10 @@ def test_realized_build_output_is_the_cli_output(
     expected = cli_stdout(monkeypatch, capsys, *design.cli_argv(mode, *build_flags))
     if output_format == "raw":
         # A result with a build keeps its build verdict as a raw table.
+        # A result with a build keeps its build verdict as a raw table, capacitor causes and all
+        # (E96's 392 pF is not in the sourced data).
         assert "Not checked: the capacitor parts" not in expected
-        assert "build simulation does not assess" in " ".join(expected.split())
+        assert "Because: the part chosen for C1, C2" in expected
 
     if output_format == "json":
         response = client.post(f"/api/design/{design.category}", data=form)

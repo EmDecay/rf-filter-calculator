@@ -14,6 +14,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
+from filter_lib.design.inductor_q_option_inputs import DEFAULT_INDUCTOR_Q_MODE
 from filter_lib.shared.build_types import BuildConfig
 from filter_lib.shared.cli_aliases import DEFAULT_ESERIES, DEFAULT_RIPPLE_DB
 from filter_lib.shared.coupler_tee import DEFAULT_COUPLER_PARTS
@@ -158,6 +159,9 @@ class FilterState(DesignInputsMixin):
     build_analysis_enabled: bool = False
     build_inductor_tolerance_pct: float | None = _BUILD_DEFAULTS.inductor_tolerance_pct
     build_inductor_q: float | None = None
+    # "Inductor Q from" (CLI --inductor-q stated): "entered" (the "Inductor Q" field) or
+    # "stated" (each built part's stated minimum Q); ``make_build_config`` maps it.
+    build_inductor_q_mode: str = DEFAULT_INDUCTOR_Q_MODE
     build_capacitor_q: float | None = None
     build_reference_frequency_hz: float | None = None
     build_source_resistance_ohm: float | None = None

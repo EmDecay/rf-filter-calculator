@@ -18,8 +18,11 @@ from filter_lib.design import (
     coupler_option_inputs,
     end_coupling_option_inputs,
     inductor_option_inputs,
+    inductor_q_option_inputs,
+    q_reference_frequency,
+    render_options,
 )
-from filter_lib.design.render_options import BUILD_OPTION_LABEL
+from filter_lib.design.render_options import BUILD_INDUCTOR_Q_LABEL, BUILD_OPTION_LABEL
 from filter_lib.wizard.build_options import (
     BUILD_FIELDS,
     build_field_values,
@@ -50,6 +53,9 @@ from filter_lib.wizard.screens.output_options import (
     INDUCTOR_CHOICES,
     INDUCTOR_DETAIL_HELP,
     INDUCTOR_DETAIL_LABEL,
+    INDUCTOR_Q_MODE_CHOICES_SHOWN,
+    INDUCTOR_Q_MODE_HELP,
+    INDUCTOR_Q_MODE_LABEL,
     RAW_UNITS_HELP,
     RAW_UNITS_LABEL,
     SUB_PF_HELP,
@@ -67,24 +73,33 @@ def _template(name: str) -> str:
 
 
 # The shared modules whose constants the ``labels.<key>`` entries these tests resolve name.
-_LABEL_MODULES = (inductor_option_inputs, coupler_option_inputs, end_coupling_option_inputs)
+_LABEL_MODULES = (
+    inductor_option_inputs,
+    inductor_q_option_inputs,
+    coupler_option_inputs,
+    end_coupling_option_inputs,
+    q_reference_frequency,
+    render_options,
+)
 
 
 def _web_label(key: str):
     """``labels.<key>`` in the templates, as ``create_app`` sets it in ``app.py``.
 
-    The entries these tests resolve name constants of
-    ``filter_lib.design.inductor_option_inputs``, ``coupler_option_inputs`` or
-    ``end_coupling_option_inputs``, which the wizard also imports.
+    The entries these tests resolve name constants of the shared ``filter_lib.design``
+    modules in ``_LABEL_MODULES``, which the wizard also imports. A module may re-export
+    another's constant (``inductor_q_option_inputs`` uses the "Inductor Q" label); it is
+    then the same object.
     """
     entry = re.search(rf'^\s*"{key}": (\w+),$', (WEB / "app.py").read_text("utf-8"), re.M)
     assert entry, key
-    (value,) = [
+    values = [
         getattr(module, entry.group(1))
         for module in _LABEL_MODULES
         if hasattr(module, entry.group(1))
     ]
-    return value
+    assert values and all(value is values[0] for value in values), key
+    return values[0]
 
 
 def _segmented_choices(template: str, name: str) -> list[tuple[str, str]]:
@@ -114,6 +129,7 @@ def _wizard_choices(choices) -> list[tuple[str, str]]:
         ("output_options.html", "eseries", ESERIES_CHOICES),
         ("output_options.html", "inductor_suggestions", INDUCTOR_CHOICES),
         ("output_options.html", "coupler_parts", COUPLER_CHOICES),
+        ("build_options.html", "build_inductor_q_mode", INDUCTOR_Q_MODE_CHOICES_SHOWN),
         ("build_options.html", "build_inductors", BUILD_INDUCTOR_CHOICES),
         ("bandpass_fields.html", "end_coupling", END_COUPLING_CHOICES_SHOWN),
     ],
@@ -133,6 +149,12 @@ def test_output_choices_have_the_web_values_labels_and_order(template, name, wiz
             INDUCTOR_DETAIL_LABEL,
             INDUCTOR_DETAIL_HELP,
         ),
+        (
+            "build_options.html",
+            "build_inductor_q_mode",
+            INDUCTOR_Q_MODE_LABEL,
+            INDUCTOR_Q_MODE_HELP,
+        ),
         ("build_options.html", "build_inductors", BUILD_INDUCTORS_LABEL, BUILD_INDUCTORS_HELP),
         ("output_options.html", "coupler_parts", COUPLER_PARTS_LABEL, COUPLER_PARTS_HELP),
         ("bandpass_fields.html", "end_coupling", END_COUPLING_LABEL, END_COUPLING_HELP),
@@ -147,6 +169,21 @@ def test_shared_choice_controls_have_the_web_label_and_help(template, name, labe
     assert _web_label(key) == label
     assert f"{{{{ labels.{key}_help }}}}" in text
     assert _web_label(f"{key}_help") == help_text
+
+
+def test_inductor_q_from_follows_the_inductor_q_field_on_both_interfaces():
+    """The CLI's one --inductor-q option is the number field and, right after it, the
+    choice of where the Q comes from; the choice names the field by its shared label."""
+    template = _template("build_options.html")
+    number = template.index('text_field("build_inductor_q", labels.build_inductor_q,')
+    control = template.index('segmented("build_inductor_q_mode"')
+
+    assert number < control < template.index('text_field("build_capacitor_q"')
+    assert _web_label("build_inductor_q") is BUILD_INDUCTOR_Q_LABEL
+    assert f'"{BUILD_INDUCTOR_Q_LABEL}"' in dict(INDUCTOR_Q_MODE_CHOICES_SHOWN)["entered"]
+    flow = list(FOCUS_FLOW)
+    assert flow[flow.index("#build-inductor-q") + 1] == "#build-inductor-q-mode"
+    assert flow[flow.index("#build-inductor-q-mode") + 1] == "#build-capacitor-q"
 
 
 def test_coupler_parts_follow_the_stray_field_for_bandpass_only_on_both_interfaces():
@@ -235,16 +272,19 @@ def test_output_labels_and_help_are_the_web_text(text):
     assert text in _template("output_options.html")
 
 
+def _template_label(label: str) -> str:
+    """A ``text_field`` label: a literal, or a ``labels.<key>`` shared constant."""
+    if label.startswith("labels."):
+        return _web_label(label.removeprefix("labels."))
+    return label.strip('"')
+
+
 def test_build_fields_have_the_web_labels_help_and_order():
     template = _template("build_options.html")
     web = re.findall(r'text_field\("(build_\w+)", ([^,]+), help="([^"]*)"', template)
 
-    assert [(label.strip('"'), help_text) for _name, label, help_text in web] == [
-        (
-            "labels.q_frequency" if field.input_id == "build-reference-frequency" else field.label,
-            field.help,
-        )
-        for field in BUILD_FIELDS
+    assert [(_template_label(label), help_text) for _name, label, help_text in web] == [
+        (field.label, field.help) for field in BUILD_FIELDS
     ]
     assert BUILD_OPTION_LABEL in template
 
@@ -270,6 +310,8 @@ def test_defaults_are_the_web_form_defaults(category):
     assert state.show_plot is ("plot" in web)
     assert state.build_analysis_enabled is ("sim_build" in web)
     assert state.build_inductors == web["build_inductors"]
+    # "Inductor Q from": the "Inductor Q" field, as without --inductor-q stated.
+    assert state.build_inductor_q_mode == web["build_inductor_q_mode"] == "entered"
     # "Custom": no band preset.
     assert state.band is None and web["band"] == "custom"
     # Coupler parts and end coupling Auto; only the band-pass form has the choices.
@@ -284,7 +326,7 @@ def test_defaults_are_the_web_form_defaults(category):
     # Build fields are pre-filled with the CLI defaults, as on the web (D10).
     values = build_field_values(state)
     for name, value in web.items():
-        if name.startswith("build_") and name != "build_inductors":
+        if name.startswith("build_") and name not in {"build_inductors", "build_inductor_q_mode"}:
             input_id = name.replace("_pct", "").replace("_", "-")
             assert values[input_id] == value, name
 

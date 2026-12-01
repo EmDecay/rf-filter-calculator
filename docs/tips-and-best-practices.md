@@ -103,9 +103,15 @@ stability or select parts. For a real loss model:
 
 - use `--qu` for the resonator Qu (inductor and capacitor losses together), or `--ql` and
   `--qc` for a separate resonator inductor Q and resonator capacitor Q;
-- use `--inductor-q` / `--capacitor-q` with the build simulation for part losses (Q);
+- use `--inductor-q` / `--capacitor-q` with the build simulation for part losses (Q), or
+  `--inductor-q stated` (wizard and web: **Inductor Q from**, each part's stated minimum Q) to
+  give each suggested chip inductor or air-core coil its maker's stated minimum Q;
+- read the **Resonator Qu needed** line before choosing coils: it is the uniform resonator Q
+  for 1, 2 and 3 dB of added loss at f₀, and each stated-Q row below it shows a suggested
+  coil's loss at its maker's minimum Q;
 - remember that each Q becomes a fixed series resistance at one frequency (the frequency at
-  which the Q values apply);
+  which the Q values apply), and that a stated Q is the maker's minimum at its own test
+  frequency, not a measured Q at yours;
 - verify insertion loss and bandwidth on a VNA after construction.
 
 ---

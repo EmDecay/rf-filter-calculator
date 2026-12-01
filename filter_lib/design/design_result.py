@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from ..shared.build_types import resolve_build_config
 
 if TYPE_CHECKING:
+    from ..bandpass.model_diagnostics import LossFigures
     from ..shared.build_types import BuildAnalysisResult, BuildConfig
     from ..shared.eseries import MatchPolicy
     from ..shared.resolved_parts import ResolvedParts
@@ -30,7 +31,9 @@ class DesignResult:
     ``coupling_advice`` is the band-pass tank-inductance advice when a coupling capacitor
     has no part of 1 pF or more (``None`` otherwise). ``findings`` are the buildability
     verdict's lines (``buildability.collect_findings``); each document picks its headline
-    from them when it is rendered (``buildability.buildability_verdict``).
+    from them when it is rendered (``buildability.buildability_verdict``). ``loss`` holds a
+    band-pass design's loss figures with its parts (``model_diagnostics.loss_figures``: one
+    stated-Q scenario row per distinct best inductor pick); ``None`` for ladders.
     """
 
     category: str
@@ -41,6 +44,7 @@ class DesignResult:
     build_analysis: BuildAnalysisResult | None = None
     coupling_advice: CouplingAdvice | None = None
     findings: tuple[Finding, ...] = ()
+    loss: LossFigures | None = None
 
     @property
     def match_policy(self) -> MatchPolicy:

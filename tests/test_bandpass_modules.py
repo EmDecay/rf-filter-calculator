@@ -283,7 +283,7 @@ class TestDisplay:
             (
                 "json",
                 lambda outcome, verdict: format_json(
-                    outcome.result, outcome.parts, verdict=verdict
+                    outcome.result, outcome.parts, verdict=verdict, loss=outcome.loss
                 ),
             ),
             (

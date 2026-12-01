@@ -21,6 +21,8 @@ FORMAT_OPTION_LABEL = "Format"
 ESERIES_OPTION_LABEL = "Standard capacitor values"
 RAW_UNITS_LABEL = "Raw units (F, H)"
 BUILD_OPTION_LABEL = "Simulate the built filter"
+# The build simulation's inductor Q field (``--inductor-q``).
+BUILD_INDUCTOR_Q_LABEL = "Inductor Q"
 
 
 def needs_eseries_message(subject: str) -> str:

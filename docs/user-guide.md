@@ -98,6 +98,7 @@ uses the chosen parts: the standard capacitor values and the inductor suggestion
 | `--sim-build` | Simulate the ideal values and the chosen parts, at nominal values and across tolerance cases (all parts low, all high, each part low and high alone). Table or JSON output only |
 | `--inductor-tolerance PCT` (alias `--ind-tolerance`) | Tolerance of every inductor in ± percent, 0 to under 100 (default: each chip inductor's or air-core coil's own guaranteed tolerance, and 10 for toroid windings and calculated values). Capacitors use their own tolerances; see Standard Capacitor Values |
 | `--inductor-q Q`, `--capacitor-q Q` | Part losses (Q), 0.01 to 1e9, for `--sim-build` and the chosen-parts SPICE deck. Each Q becomes a fixed series resistance at the frequency where the Q values apply. Omit for lossless parts |
+| `--inductor-q stated` | Instead of a number: each chip inductor or air-core coil the build uses gets its maker's stated minimum Q; see [Stated inductor Q](#stated-inductor-q) |
 | `--source-resistance`, `--load-resistance` | Simulation source and load resistance (1e-6 to 1e6 times `-z`). Component values are still designed for equal source and load impedance |
 | `--loss-reference-frequency` | Frequency at which the Q values apply (default: cutoff or center frequency); needs a Q option |
 | `--sample-count N` (alias `--samples`), `--seed S` | Extra random tolerance cases, 0 to 10000, each part drawn uniformly within its tolerance; the same seed repeats the same cases. Each part draws from its own generator, seeded with the seed and the part's name, so two builds of one design (with fixed and with adjustable couplers, say) give every part they share the same draws. Not a production-yield estimate |
@@ -108,6 +109,38 @@ uses the chosen parts: the standard capacitor values and the inductor suggestion
 
 The build simulation is a simulation, not a measurement, and the tolerance cases do not
 guarantee the true worst case.
+
+### Stated inductor Q
+
+```bash
+uv run filter-calc lp ch pi 146MHz -n 5 -r 0.1 --sim-build --inductor-q stated
+```
+
+`--inductor-q` takes a number or exactly the word `stated` (any other word is refused). With
+`stated`, each chip inductor or air-core coil the build uses gets its maker's stated minimum Q
+as the series resistance of its inductance at the frequency where the Q values apply
+(`--loss-reference-frequency`, default the cutoff or center frequency): `Part losses (Q at 146
+MHz): inductors 25.` for the LQW15AN75NG80D chips above. The maker states that minimum at its
+own test frequency (here 200 MHz), so the part's Q at the model frequency is not stated unless
+the two are the same; a model-limit line says so. A toroid winding (its maker states no Q), an
+inductor built at its calculated value (no qualifying part, `--inductor-suggestions none`,
+`--build-inductors calculated`, or a forced kind without a part) and a stated Q outside 0.01 to
+1e9 stay lossless, and a model-limit line gives the reason (`L1, L2: lossless, because a toroid
+winding's maker states no Q.`).
+
+It applies where a numeric inductor Q does, with `--sim-build` (table, raw table or JSON) and
+to the chosen-parts SPICE deck, and is refused elsewhere with the same message. It combines
+with `--capacitor-q` and `--loss-reference-frequency`, and is refused with the band-pass
+resonator Q (`--qu`, `--ql`, `--qc`). With no Q option every part stays lossless, and
+band-pass tank sizing never changes with the mode. In the wizard and web UI it is **Inductor Q
+from**, beside **Inductor Q** in the build fields: **The "Inductor Q" field** (default; web
+`build_inductor_q_mode=entered`) or **Each part's stated minimum Q** (`stated`), which needs
+the **Inductor Q** field blank. Build JSON keeps `build_model.inductor_q` a number or `null`
+and adds `inductor_q_mode` (`entered`, `stated`, or `null` without an inductor Q),
+`inductor_q_by_part` (each inductor's `quality_factor` and `source`, the maker's test frequency,
+and the `lossless_reason`) and, in this mode, `effective_loss_model.source:
+"stated_minimum_q"`. For band-pass, a build that gives every resonator coil its stated Q decides
+the [loss limit](#loss-and-resonator-q) with its own loss.
 
 ### Interpreting response measurements
 
@@ -256,6 +289,22 @@ Wide designs often miss the shape check even inside the tested range, and some c
 check each result. The `Attenuation at 2×f₀ … at 3×f₀` line (`harmonic_response` in
 JSON) reports the lossless circuit there, without an acceptance limit.
 
+### Loss and resonator Q
+
+```bash
+uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24
+```
+
+```text
+Insertion loss at f₀ for resonator Qu (inductor and capacitor losses together):
+  Qu=100:  Cohn estimate 5.59 dB, circuit simulation 5.45 dB
+  Qu=250:  Cohn estimate 2.24 dB, circuit simulation 2.21 dB
+Resonator Qu needed for added loss at f₀: 556 for 1 dB, 277 for 2 dB, 184 for 3 dB
+With each suggested coil at its stated minimum Q (capacitors lossless):
+  1812SMS-56NGLC (L1–L3): stated minimum Q 100 at 150 MHz, modelled at 144 MHz: 5.45 dB added
+    loss; the part's Q at f₀ is not stated
+```
+
 The **Insertion loss at f₀** block gives, for each resonator Qu, the Cohn estimate (a small-loss
 approximation) and a circuit simulation of the calculated parts with one equivalent series loss
 in each resonator inductor. When they differ by more than 0.5 dB the table adds `(estimate off by
@@ -263,6 +312,68 @@ more than 0.5 dB; use the simulated value)` and JSON `loss_estimate_validation` 
 `poor_approximation_at_center`; this is a reporting rule, not a reason to reject the design.
 Use `--sim-build` for separate inductor and capacitor Q or the chosen parts. Q keys in
 `il_estimates` keep enough precision to tell a user value from the examples; parse them as numbers.
+
+**Resonator Qu needed** uses the same model: every resonator has the same Qu, set as one series
+resistance in each tank inductor at f₀, and the added loss is the calculated circuit's lossless
+gain at f₀ less its lossy gain, between the design's equal source and load. The line gives the
+Qu for 1, 2 and 3 dB of added loss, rounded up to a whole number; it can read `unavailable`,
+with the reason, for one loss or all three (see [filter theory](filter-theory.md#resonator-qu)).
+JSON `qu_needed` has each solved Qu with its residual, or its status and reason.
+
+**Stated-Q rows.** After it comes one row per distinct suggested coil (the part the inductor
+suggestions show as best): the added loss in the same model with Qu equal to that part's stated
+minimum Q and the capacitors lossless. The row names the part, the inductors it serves, its
+stated minimum Q, the maker's test frequency and the model frequency (f₀), and adds `the part's
+Q at f₀ is not stated` when they differ. A toroid winding's row says `its maker states no Q, so
+its loss is not checked`; inductors with no part (no qualifying part, or `--inductor-suggestions
+none`) say `no part chosen, so no stated Q`; a stated Q outside 0.01 to 1e9 ends `outside the Q
+range the calculator accepts, so not used`. JSON `stated_q_loss` has one record per row
+(`part_name`, `kind`, `inductors`, `status`, `stated_q_min`, `q_test_frequency_hz`,
+`model_frequency_hz`, `q_stated_at_model_frequency`, `added_center_loss_db`).
+
+**The loss limit (1.5 dB).** The [buildability verdict](#buildability-verdict) holds a
+band-pass design's loss against 1.5 dB; low-pass and high-pass loss is not judged. One figure
+decides:
+
+1. With the build simulation, when the build gave every resonator a Q (`--inductor-q` with a
+   number; the resonator Q from `--qu`, `--ql` or `--qc`, which sets the complete resonator Qu;
+   or `--inductor-q stated` with every resonator coil rated): the build's own loss, the highest
+   loss at a tolerance case's reference peak among the cases whose measurement converged with
+   that peak where the chosen parts are qualified. When no case qualifies, the loss is not
+   checked (`Not checked: the loss in the build simulation. None of the … simulated cases has a
+   converged reference peak where the chosen parts are qualified, …`); the stated-Q rows do not
+   stand in for it.
+2. Otherwise the worst stated-Q row, also with `--capacitor-q` alone, which leaves the coils
+   lossless. A row with no figure gives its own "Not checked" line (a toroid winding; no part;
+   a stated Q outside 0.01 to 1e9, `Its stated Q (…) is outside the 0.01 to 1e+09 the
+   calculator accepts.`), and the other rows still count.
+
+A missed limit names the part, its stated Q and where its maker states it, the resonator Qu the
+model needs to stay within the limit, and a possibility outside this calculator:
+
+```text
+  Missed limit: the loss with the chosen coils: with 1812SMS-56NGLC (L1–L3) at
+    its stated minimum Q of 100, the added loss at f₀ is 5.45 dB (limit 1.5 dB).
+    Its maker states that Q at 150 MHz; its Q at 144 MHz is not stated. The
+    model needs a resonator Q of 370 to stay within the limit. Distributed
+    resonators (helical, cavity) are a possibility outside this calculator.
+```
+
+The build's line starts `Missed limit: the loss in the build simulation: with every part at the
+low end of its tolerance, the loss at the passband's reference peak is 4.52 dB (limit 1.5 dB),
+with the Q the build simulation gives each resonator.` (the 2 m preset with
+[`--inductor-q stated`](#stated-inductor-q); [sample](sample-output.md#band-pass-loss)). A coil
+whose maker states no Q leaves the loss unchecked until you give a Q:
+
+```bash
+uv run filter-calc bp ch top --band 40m -n 3 -r 0.1
+```
+
+```text
+  Not checked: the loss with T68-2 (L1–L3). Its maker states no Q; give
+    "Inductor Q" (--inductor-q) with "Simulate the built filter" (--sim-build)
+    to check the loss with a Q you choose.
+```
 
 ### Couplers between resonators
 
@@ -711,7 +822,8 @@ limit**: the ripple for Chebyshev, 0.5 dB for Butterworth and Bessel. The design
 **inside the passband**: no frequency of the mask loses more than the passband limit (with a
 0.001 dB allowance) in the calculated design, with exact lossless values between equal source
 and load. Chosen parts, losses and tolerances are not part of that check; `--sim-build`
-simulates them.
+simulates them, and the verdict then judges every tolerance case over the band itself
+([Build simulation lines](#build-simulation-lines)).
 The edges come from 47 CFR 97.301 and, for 60 m, 97.303(h)
 ([Band Edges](component-data-sources-band-edges.md#band-edges) gives each rule and source):
 
@@ -845,7 +957,9 @@ the results. It is the ideal response, so it leaves out the resonator Q.
 
 *Build simulation (optional)*: tick **Simulate the built filter** (`--sim-build`) to show its
 fields, pre-filled with the CLI defaults (a blank field takes that default): capacitor and
-inductor tolerance (±%), inductor Q and capacitor Q, **Frequency at which the Q values apply**
+inductor tolerance (±%), inductor Q with **Inductor Q from** beside it (the field, or each
+part's stated minimum Q: `--inductor-q stated`, see [Stated inductor Q](#stated-inductor-q)),
+capacitor Q, **Frequency at which the Q values apply**
 (`--loss-reference-frequency`; blank = the cutoff or center frequency), simulation source and
 load resistance, extra random tolerance cases, random seed, frequency points, and **Inductors
 in the build** (`--build-inductors`): Auto (default), Toroid windings, Air-core coils, Chip
@@ -967,6 +1081,7 @@ Field names mirror the CLI flags, so a design can move between the two.
 | Response graph (`svg_plot`) | none | Web only |
 | Simulate the built filter (`sim_build`) | `--sim-build` | Needs table or JSON output and an E-series |
 | Build fields (`build_inductor_tolerance_pct`, `build_inductor_q`, `build_capacitor_q`, `build_reference_frequency`, `build_source_resistance`, `build_load_resistance`, `build_sample_count`, `build_seed`, `build_grid_points`) | `--inductor-tolerance`, `--inductor-q`, `--capacitor-q`, `--loss-reference-frequency`, `--source-resistance`, `--load-resistance`, `--sample-count`, `--seed`, `--analysis-points` | Labeled Inductor tolerance (±%), Inductor/Capacitor Q, Frequency at which the Q values apply, Simulation source/load resistance (Ω), Extra random tolerance cases, Random seed, Frequency points. Pre-filled with the CLI defaults (the inductor tolerance is blank: each chip inductor's own tolerance, and 10% for toroid windings and calculated values); a blank takes the default. Read only when the build box is ticked. A nonzero seed needs extra random cases |
+| Inductor Q from (`build_inductor_q_mode`: entered, stated) | `--inductor-q stated` | The "Inductor Q" field (`entered`, default) / Each part's stated minimum Q (`stated`, which needs the Inductor Q field blank and no resonator Q). A build field, like the other inductor Q; a hand-made request that sends `stated` with a number is refused |
 | Inductors in the build (`build_inductors`: auto, toroid, air-coil, chip, calculated) | `--build-inductors` | Auto (default) / Toroid windings / Air-core coils / Chip inductors / Calculated values. A build field: read only when the build box is ticked. With Inductor suggestions None, the three forced kinds are disabled; the SPICE – calculated values and response-data downloads leave it out |
 
 An option that cannot apply is disabled, with the reason under it, by the wizard's rule, and is
@@ -1021,9 +1136,9 @@ The headline is the first of these that applies:
 |---|---|
 | Cannot be built with catalogued parts | A part has no catalogued choice: a capacitor below 1 pF (without "Allow capacitors below 1 pF") or below 0.5 pF, a chosen part that is not in the sourced data, a capacitor whose tolerance cannot be given, a band-pass [tapped end](#end-coupling) with no catalogued pair, a band-pass tank that no trimmer fits or whose fit is not demonstrated, an inductor with no qualifying part, or a forced inductor kind with no part |
 | Buildability was not checked: part selection is turned off | "Standard capacitor values" is None (`--no-match`), "Raw units (F, H)" (`--raw`) hides the capacitor parts of a table without a build, "Inductor suggestions (table detail)" is None, or "Inductors in the build" is Calculated values |
-| Can be built with catalogued parts, but misses a limit | Every part is catalogued, and a check that ran failed: a band-pass response check, a band preset's mask, a band-pass [coupler between resonators](#couplers-between-resonators) whose worst case is above 10%, a band-pass [end](#end-coupling) whose external Q worst case is above 20%, a split passband in the build simulation (the response above its half-power level, 3 dB below the case's reference peak, in separate ranges), or a trimmer (a tank's, an adjustable T's or an adjustable end's) that cannot reach its setting |
+| Can be built with catalogued parts, but misses a limit | Every part is catalogued, and a check that ran failed: a band-pass response check, a band preset's mask, a band-pass [coupler between resonators](#couplers-between-resonators) whose worst case is above 10%, a band-pass [end](#end-coupling) whose external Q worst case is above 20%, a band-pass [loss](#loss-and-resonator-q) above 1.5 dB, or a tolerance case in the build simulation that [fails a build limit](#build-simulation-lines) |
 | Can be built with catalogued parts; some checks did not run | Every part is catalogued, nothing failed, and something was not checked |
-| Can be built with catalogued parts; every check the calculator runs passed | Every check ran and passed |
+| Can be built with catalogued parts; every check the calculator runs passed | Every check ran and passed; only a result with the build simulation can get it, since without one the tolerance spread is not checked |
 
 The lines under it list every cause (`Because:`), every missed limit with its value and limit
 or its count of cases (`Missed limit:`), every check that did not run with how to run it or why
@@ -1037,20 +1152,17 @@ checked", never a pass.
   inductors. It does not mean a part is in stock, still made, or sold in the package you need;
   the sources do not record availability, lifecycle or packaging.
 - **The limits are advisory.** They are the calculator's own limits (the response check's, a
-  preset's passband limit, the 10% coupler limit, the 20% end limit, one passband in every
-  simulated case), not a
-  promise that a built filter will meet them.
+  preset's passband limit, the 10% coupler limit, the 20% end limit, the 1.5 dB band-pass loss
+  limit, and in the build simulation one passband, every trimmer within its range, a passband
+  that moves by at most 10% and a preset's band inside the passband in every simulated case),
+  not a yield promise: a built filter can miss them, and a design that misses one can still
+  serve.
 - **Without a build** the verdict judges the parts, the calculated design's own checks (the
-  band-pass response check, a preset's mask) and says the tolerance spread was not checked
+  band-pass response check, a preset's mask), the band-pass loss from the
+  [stated-Q rows](#loss-and-resonator-q), and says the tolerance spread was not checked
   (without standard values, that the build needs them). **With "Simulate the built filter"**
-  (`--sim-build`) it also reports a split passband (each case after retuning its trimmers)
-  and a trimmer that cannot reach its setting. A split counts when the case's measurement
-  converged, or when its last two refinement passes both found it; any other case that did not
-  converge, or whose split is shown only with frequencies where a chosen part is not
-  qualified, is "Not checked", not a pass. The build simulation does not yet judge how far tolerances move the
-  band edges or cutoff, whether every case keeps a preset's band inside the passband, or the
-  loss, and one "Not checked" line says so. Until it does, no result with a build gets the
-  last headline.
+  (`--sim-build`) it also judges every tolerance case against the
+  [build limits](#build-simulation-lines).
 - **Adjustable offers.** When a coupler between resonators misses the 10% limit and an
   [adjustable capacitor T](#adjustable-coupling) fits every coupler (every tank keeping a fit),
   the coupler line ends `An adjustable capacitor T would let alignment set the coupling, with 2
@@ -1087,6 +1199,88 @@ checked", never a pass.
 uv run filter-calc bp ch top --band 2m -n 3 -r 0.1
 uv run filter-calc lp ch pi --band 40m -n 5 -r 0.1 --no-match
 ```
+
+### Build simulation lines
+
+```bash
+uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1 -e E24 --sim-build
+uv run filter-calc bp ch top --band 2m -n 3 -r 0.1 -e E24 --sim-build --inductor-q stated
+```
+
+With `--sim-build` the verdict judges every tolerance case (the nominal case among them) on the
+case's response after retuning its trimmers, or as built when it has none, and classifies each
+case exactly once:
+
+- **Failed**, a `Missed limit:` line: a trimmer cannot reach its setting and stays at the end
+  of its range; the response is above its half-power level (3 dB below the case's reference
+  peak) in separate ranges within the qualified frequencies (a split counts when the case's
+  measurement converged, or when its last two refinement passes both found it); the passband
+  moves by more than Z (below); or, with a band preset, the response somewhere in the band falls
+  more than the passband limit below the case's own reference peak.
+- **Not checked**, a `Not checked:` line, when nothing failed: the measurement did not converge;
+  a split is shown only with frequencies where a chosen part is not qualified; the landmark Z
+  is measured at lies at the end of the simulated frequencies, was not found, or lies where the
+  chosen parts are predicted with the parasitic model, not qualified, or (ladders) the
+  calculated design's own −3 dB cutoff was not measured; or a preset's band was not measured or
+  could not be judged (its reference peak or the band is not qualified, or the search for the
+  band's lowest gain did not converge).
+- **Met** otherwise.
+
+Every limit here is judged in every simulated case; none is left as a blanket "not assessed"
+line, so a build that meets them all can reach the last headline (the 30 MHz low-pass above).
+A failed case is never also counted as not checked, a case that could not be judged never
+counts as met, and a case that fails two limits is counted on both lines. Each line counts its
+cases among the simulated ones, and the lines on how far the passband moves and on the preset's
+band name the limiting case in words: `with every part at the low end of its tolerance`, `with
+L2 alone at the high end of its tolerance`, or `in random tolerance case 3`. The 2 m preset
+above, with its coils at their stated Q, misses both (and the
+[loss limit](#loss-and-resonator-q)):
+
+```text
+  Missed limit: how far the passband moves in the build simulation: in 1 of the
+    31 simulated cases a -3 dB edge or the -3 dB bandwidth moves by more than
+    10% of the bandwidth (670.7 kHz); the most, 13.9% (931.7 kHz), with every
+    part at the low end of its tolerance.
+  Missed limit: the 2m band (144 MHz to 148 MHz) inside the passband in the
+    build simulation: in 31 of the 31 simulated cases the response somewhere in
+    the band falls more than 0.1 dB below the case's own reference peak; the
+    most, 1.23 dB at 144 MHz, with every part at the low end of its tolerance.
+```
+
+**Z, how far the passband may move,** is 10% of a reference, judged like for like:
+
+- **Band-pass:** either −3 dB edge moves by more than 10% of the reference −3 dB bandwidth, or
+  the bandwidth is off by more than that. The reference is the design's own edges: the
+  requested ones, or a preset's calculated half-power points.
+- **Low-pass and high-pass, every response type, entered cutoff or preset:** the case's −3 dB
+  cutoff moves by more than 10% of the calculated design's own −3 dB cutoff, which the build
+  simulates in the same frequency window (JSON `simulated.measurement.cutoff_hz`). The entered
+  cutoff is not the reference: for Chebyshev it is the ripple-band edge, but with part
+  tolerances most cases dip below the ripple level inside the passband, and coil losses move
+  that edge far, so it is no stable landmark. When the calculated design's cutoff was not measured,
+  the cases are not checked (`… cannot be compared: the calculated design's own -3 dB cutoff
+  was not measured`).
+
+**A preset's band in each built case** is judged over the sourced band itself, not the mask
+around it: the mask's margin is the allowance for tolerance, so there is no further allowance.
+The case's lowest gain there must be at least its own reference peak less the passband limit.
+The reference peak is, for band-pass, the qualified peak nearest the center, and for low-pass
+and high-pass the highest eligible peak. A case whose band was not measured is not checked,
+never met. The calculated design's mask check (the header's **Mask Check**) is separate,
+covers the whole mask and keeps its 0.001 dB allowance.
+
+Build JSON gives each tolerance case a `limits` record: its `status` (`met`, `missed`,
+`not_checked`), its `failures` and `not_checked` codes, `z` (status, reasons, the limit and the
+shifts; for a ladder `landmark_hz`, the case's −3 dB cutoff) and, with a preset, `mask` (both
+band-edge gains, the lowest gain over the band and where it is, the lowest refined interior
+minimum as `interior_minimum_gain_db` and `interior_minimum_frequency_hz` (`null` when the
+band has none), the reference peak,
+and the highest peak when that is another, the passband limit and margin, the trimmer settings
+the case was judged with, and convergence).
+`tolerance_analysis.build_limits` counts the cases of each failure and each check not run, the
+cases that met every limit, and names the limiting case of Z and of the band
+([sample](sample-output.md#buildability-verdict)). The limits apply to the cases simulated:
+the fixed tolerance cases and any extra random ones, not every possible combination.
 
 ## Output Formats
 
@@ -1534,8 +1728,9 @@ From `uv run filter-calc lp ch pi 146MHz -n 5 -r 0.1`:
 Chip inductors (wirewound; the maker's guaranteed tolerance and minimum SRF):
 Checked from DC to 146 MHz: SRF drift within ±5% of the catalog value, and tolerance
 plus drift within ±10% of the target.
-Not checked: Q (the minimum is shown, not used), current rating, heating, power
-handling, and the SRF once mounted on a board. Measure before use.
+Not checked: Q in part selection (the maker's minimum Q is shown; it does not affect
+which part is chosen), current rating, heating, power handling, and the SRF once mounted
+on a board. Measure before use.
 L at 146 MHz: the part's inductance there at its minimum SRF. Self-capacitance: the
 upper bound from that SRF at the catalog inductance.
 Inductance, self-capacitance and allowance range come from the parallel-LC part model

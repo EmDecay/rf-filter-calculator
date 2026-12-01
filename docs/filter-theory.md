@@ -224,6 +224,33 @@ a 3-resonator Butterworth design at 10 MHz with 10 kHz bandwidth and Qu=100, Coh
 does not establish an approximation's applicability. See the [reporting policy](user-guide.md#interpreting-response-measurements)
 and [independent circuit regressions](../tests/test_response_accuracy.py).
 
+**Uniform-Qu model and the Qu needed.** The circuit simulation, the **Resonator Qu needed** line
+and the stated-Q rows share one model. Every resonator gets the same Qu, as one series
+resistance in its tank inductor, `R = ω₀L / Qu` at f₀; the capacitors are lossless, so this Qu
+stands for inductor and capacitor losses together. The added loss is the calculated circuit's
+lossless gain at f₀ less its lossy gain there, between the design's equal source and load
+(exact nodal analysis, not the Cohn approximation). The Qu needed for 1, 2 and 3 dB solves
+`added loss(Qu) = target`:
+
+1. The loss is evaluated at ten points per decade over Qu = 1 to 10⁹ and must fall at every
+   step as Qu rises. The bisection relies on that, so a design where the loss does not fall
+   steadily gets no answer.
+2. The target must lie between the loss at Qu = 1 and at Qu = 10⁹.
+3. Bisection in log Qu then narrows the bracket, and the answer must reproduce the target
+   within 0.001 dB.
+
+When a step fails, or the gain is outside the numeric range the solver can evaluate, the line
+says `unavailable` with the reason for that loss (or once, for all three). The answer is
+rounded up to a whole number, since a coil needs at least that Q. As loss in dB is roughly
+proportional to 1/Qu at low loss, the three figures fall roughly as 1 : 1/2 : 1/3 (556, 277,
+184 for a 3-resonator 0.1 dB Chebyshev at 144 MHz with 5 MHz bandwidth).
+
+A stated-Q row sets Qu to a suggested coil's stated minimum Q and reads the added loss from
+the same model. The maker states that minimum at its own test frequency, so unless that is f₀
+the row says the part's Q at f₀ is not stated; the row is a scenario, not a prediction of the
+built filter. The build simulation instead applies each part's own losses to the chosen parts,
+as fixed series resistances at the frequency where the Q values apply.
+
 ### Top-coupled rejection away from the passband
 
 Capacitive couplers are frequency dependent; their near-passband equivalence to prototype

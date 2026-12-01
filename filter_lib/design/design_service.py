@@ -197,6 +197,11 @@ def design(request: DesignRequest, should_cancel: CancellationCheck | None = Non
     result = synthesize(request, should_cancel, budget=budget)
     parts = resolve_parts(request, result, should_cancel, offers=True)
     advice = advise_coupling(request, result, parts, should_cancel, budget=budget)
+    loss = None
+    if request.category == "bandpass":
+        from ..bandpass.model_diagnostics import loss_figures
+
+        loss = loss_figures(result, parts, should_cancel)
     analysis = None
     if request.run_build_analysis:
         from ..shared.build_simulation import analyze_build
@@ -216,5 +221,6 @@ def design(request: DesignRequest, should_cancel: CancellationCheck | None = Non
         warnings=tuple(result.get("warnings", ())),
         build_analysis=analysis,
         coupling_advice=advice,
-        findings=collect_findings(request, result, parts, analysis),
+        findings=collect_findings(request, result, parts, analysis, loss),
+        loss=loss,
     )

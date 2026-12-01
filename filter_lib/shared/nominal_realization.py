@@ -180,8 +180,9 @@ def _realize_element(
             element,
             parts.inductor(element.name),
             config,
-            losses.inductor_q,
+            losses.inductor_q_for(element.name),
             losses.reference_frequency_hz,
+            stated_q=losses.inductor_q_mode is not None,
         )
     raise ValueError(f"nominal realization supports only C and L elements, got {element.kind!r}")
 
@@ -206,11 +207,12 @@ def realize_nominal_build(
     exact = build_named_circuit(result, category)
     # The cutoff or center frequency must be physical even when no part depends on it.
     _design_frequency(result, category)
-    losses = loss_model(result, category, active_config)
-    inductor_q, capacitor_q = losses.inductor_q, losses.capacitor_q
+    losses = loss_model(result, category, active_config, parts)
+    has_inductor_q, capacitor_q = losses.has_inductor_q, losses.capacitor_q
     if (
         active_config.reference_frequency_hz is not None
-        and inductor_q is None
+        and losses.inductor_q is None
+        and active_config.inductor_q_mode is None
         and capacitor_q is None
     ):
         raise ValueError(
@@ -328,7 +330,7 @@ def realize_nominal_build(
         warnings.extend(part_warnings)
 
     limitations = list(losses.limitations)
-    if inductor_q is not None or capacitor_q is not None:
+    if has_inductor_q or capacitor_q is not None:
         reference = format_frequency(loss_reference_frequency)
         limitations.append(
             f"Each Q is modeled as a fixed series resistance that gives that Q at {reference}; "
@@ -345,7 +347,7 @@ def realize_nominal_build(
         )
     if any(item.self_capacitance_f for item in substitutions):
         limitations.append(SELF_CAPACITANCE_LIMITATION)
-        if inductor_q is not None:
+        if has_inductor_q:
             limitations.append(CATALOG_Q_LIMITATION)
     limitations.append(TOROID_LIMITATION)
     circuit = NamedCircuit(
@@ -393,4 +395,5 @@ def realize_nominal_build(
         limitations=tuple(limitations),
         tuning=tuning,
         trimmer_settings=settings,
+        inductor_qs=losses.inductor_qs,
     )

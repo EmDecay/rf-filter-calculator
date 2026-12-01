@@ -682,12 +682,22 @@ def test_band_pass_synthesis_polls_before_every_circuit_evaluation(monkeypatch):
         polls[0] += 1
         return False
 
-    synthesize(_bandpass(), should_cancel=never)
+    result = synthesize(_bandpass(), should_cancel=never)
+    from filter_lib.bandpass.model_diagnostics import qu_needed
+
+    qu_polls = [0]
+
+    def counted() -> bool:
+        qu_polls[0] += 1
+        return False
+
+    qu_needed(result, should_cancel=counted)
 
     # Once before synthesis, once before each calibration evaluation, once before the
-    # response check.
+    # response check, then once before each step of the Qu-needed solve.
     assert evaluations[0] > 1
-    assert polls[0] == evaluations[0] + 2
+    assert qu_polls[0] > 1
+    assert polls[0] == evaluations[0] + 2 + qu_polls[0]
 
 
 def test_part_resolution_polls_before_each_part():
