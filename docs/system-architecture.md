@@ -511,7 +511,7 @@ the core install never needs the `web` extra.
   `download_fields` applies each visible value to the downloads that can use it. The server
   still refuses a hand-made request that sets an option the rule disables.
 - **Execution.** Calculations run on a bounded thread pool (two workers by default) so
-  the event loop stays free. Each request waits up to 60 seconds; on expiry its
+  the event loop stays free. Each request waits up to 180 seconds (`DEFAULT_CALCULATION_TIMEOUT_S`); on expiry its
   cancellation flag is set and the request returns 503. `design()` polls that flag, so a
   band-pass calibration, part resolution, or build simulation stops at its next check
   and its result is dropped; a ladder synthesis is one closed-form step, checked before it

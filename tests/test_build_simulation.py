@@ -31,6 +31,7 @@ from filter_lib.shared.eseries import MatchPolicy
 from filter_lib.shared.parsing import parse_impedance
 from filter_lib.shared.q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE
 from filter_lib.shared.tolerance_screening import summarize_cases
+from filter_lib.web.settings import DEFAULT_CALCULATION_TIMEOUT_S
 from tests.parts_helpers import parts_for
 
 
@@ -61,8 +62,8 @@ def test_build_simulation_facade_preserves_public_contract():
     assert BuildConfig().grid_points == 601
 
 
-# The web stops a calculation after this many seconds (web/settings.py).
-WEB_TIMEOUT_S = 60.0
+# The web stops a calculation after this many seconds.
+WEB_TIMEOUT_S = DEFAULT_CALCULATION_TIMEOUT_S
 # ``_reference_workload`` takes about this long on the Apple M-series machine whose
 # measurements set the build's budget (Python 3.11 to 3.14 within 25%).
 REFERENCE_WORKLOAD_S = 0.26
@@ -965,11 +966,10 @@ class TestBuildAnalysis:
     def test_a_9_resonator_build_with_trimmers_and_100_cases_fits_the_web_timeout(
         self, coupler_parts, end_coupling
     ):
-        # On the reference machine the build takes about 24 s (about 91 reference workloads,
-        # Python 3.11 to 3.14), against the web's 60 s; each case is measured twice, with its
-        # trimmers at their nominal settings and after retuning them. The limit scales with
-        # this machine's speed, so a slow CI runner does not fail it but a build about 2.5
-        # times slower does.
+        # Each case is measured twice, with its trimmers at their nominal settings and after
+        # retuning them; on a multi-core machine worker processes measure the cases, as in
+        # the web. The limit scales with this machine's speed, so a slow CI runner does not
+        # fail it; the one-process test below keeps the margin for a single-CPU machine.
         from filter_lib.design import DesignRequest, design
 
         request = DesignRequest(
@@ -1015,6 +1015,42 @@ class TestBuildAnalysis:
         limit = WEB_TIMEOUT_S * speed
         assert elapsed < limit, (
             f"{elapsed:.1f} s, over the {limit:.1f} s this machine is allowed "
+            f"({speed:.2f} times the reference machine's time)"
+        )
+
+    @pytest.mark.runtime_budget
+    def test_the_9_resonator_build_in_one_process_fits_the_web_timeout_on_a_slower_machine(
+        self, monkeypatch
+    ):
+        # In one process (a single-CPU machine) the build takes about 51 reference-machine
+        # seconds (Python 3.12), so the web's limit leaves room for a machine about twice as
+        # slow as the reference; the limit here is half the web's, scaled with this machine.
+        from filter_lib.design import DesignRequest, design
+        from filter_lib.shared import tolerance_screening
+
+        monkeypatch.setattr(tolerance_screening, "MAX_CASE_WORKERS", 1)
+        request = DesignRequest(
+            "bandpass",
+            "chebyshev",
+            "top",
+            146e6,
+            50.0,
+            9,
+            ripple_db=0.5,
+            bandwidth_hz=4e6,
+            realization=BuildConfig(grid_points=601, sample_count=100),
+            run_build_analysis=True,
+        )
+
+        speed = _machine_speed_factor()
+        started = time.perf_counter()
+        analysis = design(request).build_analysis
+        elapsed = time.perf_counter() - started
+
+        assert len(analysis.cases) > 100
+        limit = WEB_TIMEOUT_S / 2 * speed
+        assert elapsed < limit, (
+            f"{elapsed:.1f} s in one process, over the {limit:.1f} s this machine is allowed "
             f"({speed:.2f} times the reference machine's time)"
         )
 

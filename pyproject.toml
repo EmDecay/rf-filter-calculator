@@ -103,6 +103,7 @@ python_functions = ["test_*"]
 addopts = "-v --tb=short --strict-markers"
 markers = [
     "runtime_budget: wall-clock budget check; run without coverage (-m runtime_budget)",
+    "case_workers: measure build cases in worker processes, as the CLI and web do",
 ]
 
 [tool.coverage.run]

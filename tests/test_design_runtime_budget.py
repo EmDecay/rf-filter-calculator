@@ -298,6 +298,9 @@ def _cancel_on_entry(monkeypatch, module, name: str):
 def test_a_cancel_inside_the_band_measurement_stops_the_build_quickly(monkeypatch):
     from filter_lib.shared import tolerance_screening
 
+    # The band measurement's own polling, in this process (a worker would not see the patch;
+    # tests/test_parallel_build_cases.py times a cancel among workers).
+    monkeypatch.setattr(tolerance_screening, "MAX_CASE_WORKERS", 1)
     state, should_cancel = _cancel_on_entry(monkeypatch, tolerance_screening, "measure_mask")
     with pytest.raises(DesignCancelled):
         design(NINE_2M_BUILD, should_cancel=should_cancel)

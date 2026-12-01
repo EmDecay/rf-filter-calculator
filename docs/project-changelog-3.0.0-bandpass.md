@@ -533,6 +533,13 @@ RF practice. Flags, choice values, JSON keys, and CSV columns are unchanged.
   SPICE deck, or a build option without `--sim-build`): the command prints what it prints
   without the option, as the wizard and web UI treat those choices. Any other choice is still
   refused there, and `calculated` still applies wherever a build or a chosen-parts deck runs.
+- **Large builds measure their tolerance cases in worker processes.** With 24 or more cases
+  and more than one CPU, the build simulation measures its cases in worker processes, one per
+  CPU, and gives the same output. A nine-resonator band-pass with 100 extra random cases took
+  83 s in one process and 7 s with 14 workers (22 s with 4). A cancel stops the workers at once.
+- **The web UI waits up to 180 s for a calculation** (was 60 s). That nine-resonator build took
+  longer than 60 s in one process on a recent laptop, so the page stopped it; 180 s also covers
+  a single-CPU machine about twice as slow.
 
 ### Fixed
 
