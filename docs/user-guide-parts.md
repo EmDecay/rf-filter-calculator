@@ -75,7 +75,8 @@ The section heading states the grade, its tolerances, any override and the stray
 options change the choice; they apply to the table, CSV, JSON, `--sim-build` and the
 chosen-parts SPICE deck, need an E-series, and are refused with `--no-match`, `--quiet`,
 `--raw` (unless `--sim-build` is used), `--explain`, `--plot-data` and
-`--spice-realization exact`:
+`--spice-realization exact`. `--capacitor-grade standard` is the default, what leaving the
+option out means, so it is never refused, on the CLI as in the wizard and web UI:
 
 | Option | Wizard and web | Meaning |
 |--------|----------------|---------|
@@ -232,8 +233,10 @@ air coil the matching `AirCoil…` columns, after them.
 | `toroid`, `air-coil`, `chip` | Toroid windings, Air-core coils, Chip inductors | That kind's best suggestion |
 | `calculated` | Calculated values | The calculated inductances; the suggestions stay visible |
 
-It needs `--sim-build` or `--format spice` (`--build-inductors requires --sim-build or --format
-spice`) and is refused with an exact SPICE deck, which uses no parts. An inductor with no
+A kind (`toroid`, `air-coil`, `chip`) needs `--sim-build` or `--format spice`
+(`--build-inductors requires --sim-build or --format spice`) and is refused with an exact SPICE
+deck, which uses no parts. `auto`, and `calculated` where nothing builds the parts, are what
+leaving the option out gives, so they are never refused, as in the wizard and web UI. An inductor with no
 suggestion of the chosen kind is simulated at its calculated value and the build warnings say
 why; with `uv run filter-calc lp bw pi 10MHz --sim-build --build-inductors air-coil`, whose
 1.59 µH is above the air-core coil catalog: `L1: No catalog air-core coil qualifies: every part

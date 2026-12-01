@@ -525,12 +525,14 @@ RF practice. Flags, choice values, JSON keys, and CSV columns are unchanged.
   Q ("Inductor Q", "Capacitor Q"; --inductor-q, --capacitor-q), not both".
 - Filter theory lists the ARRL Handbook names for each ladder: low-pass Pi is capacitor-input
   and T is inductor-input; high-pass T is capacitor-input and Pi is inductor-input.
-- **An explicit `auto` is the option left out.** `--coupler-parts auto`, `--end-coupling auto`
-  and `--build-inductors auto` are no longer refused where the option cannot apply (with
+- **An option given as its default is the option left out.** Every `auto`
+  (`--coupler-parts`, `--end-coupling`, `--build-inductors`), `--capacitor-grade standard`,
+  `--inductor-suggestions best`, and `--build-inductors calculated` where no build or
+  chosen-parts deck runs are no longer refused where the option cannot apply (with
   `--no-match`, `-q`, `--raw` without a build, `--plot-data`, `--explain`, the calculated-values
   SPICE deck, or a build option without `--sim-build`): the command prints what it prints
-  without the option, as the wizard and web UI treat Auto. Any other choice is still refused
-  there.
+  without the option, as the wizard and web UI treat those choices. Any other choice is still
+  refused there, and `calculated` still applies wherever a build or a chosen-parts deck runs.
 
 ### Fixed
 
