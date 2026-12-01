@@ -10,6 +10,7 @@ from .build_types import (
     TrimmerSetting,
     TrimmerUse,
 )
+from .chip_selection import CATALOG_NOT_ASSESSED_WARNING, CATALOG_STATED_Q_WARNING
 from .circuit_display_names import (
     SELF_CAPACITANCE_PREFIX,
     STRAY_PREFIX,
@@ -525,12 +526,14 @@ def _realize_inductor(
     config: BuildConfig,
     quality_factor: float | None,
     loss_reference_frequency_hz: float,
+    stated_q: bool = False,
 ) -> tuple[list[CircuitElement], ComponentSubstitution, list[str]]:
     """Realize one inductor as its build pick, or at its calculated value with the reason.
 
     A pick with a part model (a chip inductor) is its ``L0`` with the self-capacitance
     from its minimum SRF across it, which together give the catalog value at the test
-    frequency; the self-capacitance stays fixed in every tolerance case.
+    frequency; the self-capacitance stays fixed in every tolerance case. ``stated_q``: its
+    ``quality_factor`` is the part's stated minimum Q, so its warning says the Q is used.
     """
     name = display_component_name(element.name)
     pick = parts.build_pick
@@ -558,6 +561,12 @@ def _realize_inductor(
             physical.append(self_capacitance_element(element, self_capacitance))
         # A toroid winding also records its core, turns, and wire.
         toroid = pick.build if pick.kind == "toroid" else None
+        warnings = pick.warnings
+        if stated_q and quality_factor is not None:
+            warnings = tuple(
+                CATALOG_STATED_Q_WARNING if item == CATALOG_NOT_ASSESSED_WARNING else item
+                for item in warnings
+            )
         substitution = ComponentSubstitution(
             logical_name=element.name,
             kind="L",
@@ -566,7 +575,7 @@ def _realize_inductor(
             physical_parts=(nominal,),
             method=SUGGESTED_INDUCTOR_METHOD,
             status=pick.status,
-            warnings=pick.warnings,
+            warnings=warnings,
             inductor_kind=pick.kind,
             part_name=pick.part_name,
             core_name=toroid.core.name if toroid is not None else None,
@@ -577,7 +586,7 @@ def _realize_inductor(
             tolerance_pct=tolerance_pct,
             own_tolerance=own_tolerance,
         )
-        return physical, substitution, [f"{name}: {warning}" for warning in pick.warnings]
+        return physical, substitution, [f"{name}: {warning}" for warning in warnings]
 
     warning = f"{name}: {parts.build_note} The simulation uses the calculated value."
     realized = _with_loss(

@@ -72,7 +72,9 @@ async def export(request: Request, category: str, kind: str) -> Response:
     if kind not in EXPORT_KINDS:
         raise ValueError(f"Unknown export: {kind}")
     # The inputs of the result shown, with the visible values of controls it could not use.
-    submitted = parse_design_form(category, download_fields(await form_fields(request), kind))
+    submitted = parse_design_form(
+        category, download_fields(await form_fields(request), kind), document=kind
+    )
     if kind == "spice-nominal" and submitted.request.eseries is None:
         raise ValueError(NOMINAL_SPICE_NEEDS_ESERIES)
     if kind in LOSS_Q_HIDDEN:

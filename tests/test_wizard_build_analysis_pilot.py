@@ -48,6 +48,9 @@ def test_advanced_build_controls_are_keyboard_accessible() -> None:
             } == expected
             build_inductors = app.screen.query_one("#build-inductors", RadioSet)
             assert build_inductors.pressed_button.id == "build-inductors-auto"
+            # "Inductor Q from" starts at the "Inductor Q" field, as on the web.
+            q_mode = app.screen.query_one("#build-inductor-q-mode", RadioSet)
+            assert q_mode.pressed_button.id == "build-inductor-q-mode-entered"
             # Resonator Q is entered on the band-pass design screen, not here (D5).
             assert not app.screen.query("#build-resonator-q")
 
@@ -61,8 +64,18 @@ def test_advanced_build_controls_are_keyboard_accessible() -> None:
 
             await pilot.press("enter")
             assert app.screen.query_one("#build-inductor-q", Input).has_focus
+            await pilot.press("enter")
+            assert q_mode.has_focus
+            # Arrow and Space choose; the choice reaches the state as shown.
+            await pilot.press("down", "space")
+            await pilot.pause()
+            assert q_mode.pressed_button.id == "build-inductor-q-mode-stated"
+            assert app.filter_state.build_inductor_q_mode == "stated"
+            await pilot.press("enter")
+            assert app.screen.query_one("#build-capacitor-q", Input).has_focus
+            # Enter moved on without changing the choice.
+            assert q_mode.pressed_button.id == "build-inductor-q-mode-stated"
 
-            app.screen.query_one("#build-capacitor-q", Input).focus()
             await pilot.press("enter")
             assert app.screen.query_one("#build-reference-frequency", Input).has_focus
 

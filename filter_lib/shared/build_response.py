@@ -1,19 +1,25 @@
 """Sweep construction, port selection, and response measurement for build analysis."""
 
 import math
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
-from .build_types import BuildConfig, CircuitMeasurement
+from .build_types import BuildConfig, CircuitMeasurement, MaskMeasurement, raise_if_cancelled
+from .cancellation import CancellationCheck
 from .circuit_model import NamedCircuit
 from .formatting import format_frequency
 from .nodal_solver import make_transducer_gain_evaluator
 from .numeric import is_finite_real, require_positive_finite
 from .physical_input_limits import require_port_resistance
-from .response_refinement import refine_response
+from .response_refinement import GAIN_TOLERANCE_DB, refine_extremum, refine_response
 from .srf_screen import HIGHPASS_CHECK_MULTIPLE
 from .transfer_functions import MAX_FREQUENCY_POINTS
 
 _CATEGORIES = ("lowpass", "highpass", "bandpass")
+# The samples a built case's mask band starts from; a second search doubles them.
+MASK_POINTS = 101
+# Each sampled minimum is refined to this fraction of the band: the gain is flat at a minimum,
+# so its value settles long before its frequency does.
+MASK_FREQUENCY_TOLERANCE = 1e-6
 
 
 def build_frequency_grid(result: dict, category: str, points: int) -> list[float]:
@@ -153,22 +159,10 @@ def _underflow_message(
     )
 
 
-def measure_circuit(
-    circuit: NamedCircuit,
-    result: dict,
-    category: str,
-    freqs: list[float],
-    source_resistance: float,
-    load_resistance: float,
-    passband_top_hz: float | None = None,
-    peak_range_hz: tuple[float, float] | None = None,
-) -> CircuitMeasurement:
-    """Measure evaluated extrema and crossings, checking mesh convergence.
-
-    ``passband_top_hz`` (high-pass only, ``highpass_passband_top``) limits every figure
-    to the sweep up to it, and ``peak_range_hz`` (``highpass_peak_range``) where the peak
-    and the half-power threshold are taken.
-    """
+def circuit_response_db(
+    circuit: NamedCircuit, source_resistance: float, load_resistance: float
+) -> Callable[[float], float]:
+    """The transducer gain (dB) of ``circuit`` between the ports, as a function of frequency."""
     transducer_gain = make_transducer_gain_evaluator(
         circuit.n_nodes,
         circuit.branches(),
@@ -187,6 +181,106 @@ def measure_circuit(
         # would be -inf, which no response landmark can be measured against.
         raise ValueError(_underflow_message(circuit, frequency, source_resistance, load_resistance))
 
+    return response
+
+
+def measure_mask(
+    circuit: NamedCircuit,
+    band_hz: tuple[float, float],
+    source_resistance: float,
+    load_resistance: float,
+    should_cancel: CancellationCheck | None = None,
+) -> MaskMeasurement:
+    """A band preset's sourced band in one built circuit: its edge gains and refined minimum.
+
+    ``should_cancel`` is polled before every evaluation (``BuildAnalysisCancelled``).
+    """
+    response = circuit_response_db(circuit, source_resistance, load_resistance)
+
+    def evaluate(frequency: float) -> float:
+        raise_if_cancelled(should_cancel)
+        return response(frequency)
+
+    low, high = band_hz
+    minimum, where, converged, interior = band_minimum(evaluate, low, high, MASK_POINTS)
+    return MaskMeasurement(
+        (low, high),
+        (evaluate(low), evaluate(high)),
+        minimum,
+        where,
+        converged,
+        *(interior if interior is not None else (None, None)),
+    )
+
+
+def band_minimum(
+    response: Callable[[float], float], low: float, high: float, points: int
+) -> tuple[float, float, bool, tuple[float, float] | None]:
+    """The lowest response over ``[low, high]``, where it is, whether it converged, and the
+    lowest refined interior minimum ``(gain, frequency)`` (``None`` when the band has none).
+
+    The band is sampled at ``points`` evenly spaced frequencies (its ends included), and each
+    sampled local minimum refined by a golden-section search; then again with twice the
+    samples. The two searches agree within ``GAIN_TOLERANCE_DB`` when it converged. Only the
+    minima are refined: the peaks cannot hold the lowest gain.
+    """
+    cache: dict[float, float] = {}
+
+    def evaluate(frequency: float) -> float:
+        if frequency not in cache:
+            cache[frequency] = response(frequency)
+        return cache[frequency]
+
+    tolerance = (high - low) * MASK_FREQUENCY_TOLERANCE
+
+    def search(count: int) -> tuple[tuple[float, float], tuple[float, float] | None]:
+        grid = [low + (high - low) * index / (count - 1) for index in range(count)]
+        grid[-1] = high
+        values = [evaluate(frequency) for frequency in grid]
+        # Each sampled local minimum, and each end that is no higher than its neighbour (a
+        # trough can sit between an end and the next sample), is refined.
+        brackets = [
+            (grid[index - 1], grid[index + 1])
+            for index in range(1, count - 1)
+            if values[index] <= values[index - 1] and values[index] <= values[index + 1]
+        ]
+        if values[0] <= values[1]:
+            brackets.append((grid[0], grid[1]))
+        if values[-1] <= values[-2]:
+            brackets.append((grid[-2], grid[-1]))
+        interior = None
+        for left, right in brackets:
+            where = refine_extremum(evaluate, left, right, -1, tolerance)
+            found = (evaluate(where), where)
+            # Beside an end, a refined point counts as a trough only when it is below that end.
+            end = values[0] if left == low else values[-1] if right == high else None
+            if low < where < high and (end is None or found[0] < end):
+                interior = found if interior is None else min(interior, found)
+        best = min(zip(values, grid))
+        return (best if interior is None else min(best, interior)), interior
+
+    coarse, _coarse_interior = search(points)
+    (value, where), interior = search(2 * points - 1)
+    return value, where, abs(value - coarse[0]) <= GAIN_TOLERANCE_DB, interior
+
+
+def measure_circuit(
+    circuit: NamedCircuit,
+    result: dict,
+    category: str,
+    freqs: list[float],
+    source_resistance: float,
+    load_resistance: float,
+    passband_top_hz: float | None = None,
+    peak_range_hz: tuple[float, float] | None = None,
+) -> CircuitMeasurement:
+    """Measure evaluated extrema and crossings, checking mesh convergence.
+
+    ``passband_top_hz`` (high-pass only, ``highpass_passband_top``) limits every figure
+    to the sweep up to it, and ``peak_range_hz`` (``highpass_peak_range``) where the peak
+    and the half-power threshold are taken.
+    """
+    response = circuit_response_db(circuit, source_resistance, load_resistance)
     reference = result["f0"] if category == "bandpass" else None
     passband = _passband(result, category, freqs, passband_top_hz)
     grid = (

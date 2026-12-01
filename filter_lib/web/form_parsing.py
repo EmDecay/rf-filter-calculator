@@ -320,8 +320,18 @@ def _bandpass_request(form: FormData, filter_type: str) -> DesignRequest:
     )
 
 
-def parse_design_form(category: str, form: FormData) -> DesignForm:
-    """Validate a submission for ``category`` and return what it asks for."""
+# The download that uses the build's part Q, Q frequency, simulation resistances and inductors
+# whether or not the build is ticked, as the CLI's ``--format spice`` does.
+CHOSEN_PARTS_DECK = "spice-nominal"
+
+
+def parse_design_form(category: str, form: FormData, document: str | None = None) -> DesignForm:
+    """Validate a submission for ``category`` and return what it asks for.
+
+    ``document`` is the download being made (``None`` for the result itself). The
+    chosen-parts deck reads the build fields it uses even when the build is not ticked;
+    every other output reads them only while it is.
+    """
     require_category(category)
     filter_type = choice(form, "filter_type", FILTER_TYPES, "butterworth", "Response")
     if category == "bandpass":
@@ -377,9 +387,23 @@ def parse_design_form(category: str, form: FormData) -> DesignForm:
             DEFAULT_BUILD_INDUCTORS,
             BUILD_INDUCTORS_LABEL,
         )
+    elif document == CHOSEN_PARTS_DECK:
+        # The deck uses part Q, the Q frequency, the simulation resistances and "Inductors in
+        # the build" whether or not the build runs (the CLI's --format spice takes them alone).
+        realization = parse_build_config(
+            form,
+            resonator_q_supplied=any(q is not None for q in (request.qu, request.ql, request.qc)),
+            deck_only=True,
+        )
+        build_inductors = choice(
+            form,
+            "build_inductors",
+            BUILD_INDUCTOR_CHOICES,
+            DEFAULT_BUILD_INDUCTORS,
+            BUILD_INDUCTORS_LABEL,
+        )
     else:
-        # Build fields, "Inductors in the build" among them, are ignored unless the build
-        # section is enabled; the deck then uses the CLI's defaults.
+        # Every other output reads the build fields only while the build is ticked.
         realization = BuildConfig()
     return DesignForm(
         request=replace(

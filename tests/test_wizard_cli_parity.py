@@ -700,7 +700,7 @@ def test_a_raw_table_gives_the_cli_raw_verdict(monkeypatch, capsys, build):
     """Without a build a raw table reports the capacitor parts as not checked; with one it
     keeps the build's verdict, as the CLI's --raw does. (With a build the wizard also adds
     its note above the build block, so only the verdict block is compared there.)"""
-    from filter_lib.design.buildability_text import HEADLINES, SELECTION_OFF, SOME_CHECKS_NOT_RUN
+    from filter_lib.design.buildability_text import EVERY_CHECK_PASSED, HEADLINES, SELECTION_OFF
 
     extra = {**_BUILD_STATE, "build_inductors": "auto"} if build else {}
     state = _ladder("lowpass", "chebyshev", "pi", eseries="E24", raw_units=True, **extra)
@@ -711,7 +711,8 @@ def test_a_raw_table_gives_the_cli_raw_verdict(monkeypatch, capsys, build):
     if not build:
         assert _document(wizard) == _document(expected)
     assert _verdict_block(wizard) == _verdict_block(expected)
-    headline = SOME_CHECKS_NOT_RUN if build else SELECTION_OFF
+    # Every case's -3 dB cutoff stays within Z of the calculated design's (PD28).
+    headline = EVERY_CHECK_PASSED if build else SELECTION_OFF
     assert _verdict_line(expected) == f"Verdict: {HEADLINES[headline]}"
 
 

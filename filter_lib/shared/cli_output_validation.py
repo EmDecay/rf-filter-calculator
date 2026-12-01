@@ -25,6 +25,7 @@ from .inductor_suggestion import (
     NON_DEFAULT_TABLE_DETAILS,
     require_build_with_suggestions,
 )
+from .q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE
 
 
 def join_flags(flags: list[str], singular: str, plural: str) -> str:
@@ -264,7 +265,7 @@ def _validate_build_mode(args: Namespace) -> None:
     )
     resonator_q = any(getattr(args, name, None) is not None for name in ("qu", "ql", "qc"))
     if component_q and resonator_q:
-        usage_error(args, "use either --qu/--ql/--qc or --inductor-q/--capacitor-q, not both")
+        usage_error(args, RESONATOR_AND_COMPONENT_Q_MESSAGE)
     has_loss_q = component_q or resonator_q
     if getattr(args, "build_reference_frequency", None) is not None and not has_loss_q:
         q_options = (

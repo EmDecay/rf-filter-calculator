@@ -66,10 +66,16 @@ def z_outcome(
     qualified_range: tuple[float, float] | None,
     case_id: str = "",
 ) -> CaseZ:
-    """The Z outcome of one measured case against the design's reference edges."""
+    """The Z outcome of one measured case against the design's reference edges.
+
+    A split misses when two of its ranges, measured from a qualified reference peak, reach into
+    the qualified frequencies; a split shown only beyond them is not checked.
+    """
     split = len(measurement.threshold_regions) > 1
     if split and (measurement.measurement_converged or measurement.split_held):
-        return CaseZ(case_id, MISSED)
+        return CaseZ(
+            case_id, MISSED if _split_inside(measurement, qualified_range) else NOT_CHECKED
+        )
     if not measurement.measurement_converged or measurement.at_grid_edge:
         return CaseZ(case_id, NOT_CHECKED)
     low, high = measurement.f_low, measurement.f_high
@@ -87,6 +93,20 @@ def z_outcome(
     bw_error = (high - low) - reference_bw
     within = all(abs(value) <= limit for value in (low_shift, high_shift, bw_error))
     return CaseZ(case_id, MET if within else MISSED, low_shift, high_shift, bw_error)
+
+
+def _split_inside(measurement: CircuitMeasurement, qualified_range) -> bool:
+    if qualified_range is None:
+        return True
+    low, high = qualified_range
+    peak = measurement.reference_peak_frequency_hz
+    if peak is None or not low <= peak <= high:
+        return False
+    reaching = [
+        (start is None or start <= high) and (end is None or end >= low)
+        for start, end in measurement.threshold_regions
+    ]
+    return sum(reaching) > 1
 
 
 def _judged(case) -> CircuitMeasurement:

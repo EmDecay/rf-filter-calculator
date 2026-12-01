@@ -12,11 +12,9 @@ from .eseries import MatchPolicy
 from .numeric import is_finite_real, positive_geometric_mean
 from .physical_input_limits import require_component_q
 
-# Shared with the web form, where resonator Q is entered in the band-pass tank fields.
-RESONATOR_AND_COMPONENT_Q_MESSAGE = (
-    "Use either resonator Q or the build simulation's inductor and capacitor Q, not both"
-)
-
+# The one message every surface gives for resonator Q with part Q.
+from .q_labels import BUILD_CAPACITOR_Q_LABEL, BUILD_INDUCTOR_Q_LABEL
+from .q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE as RESONATOR_AND_COMPONENT_Q_MESSAGE
 
 # The CLI refuses ``--seed`` without ``--sample-count`` ("--seed requires a positive
 # --sample-count"); the wizard and web give this, in their labels, for a nonzero seed
@@ -34,6 +32,15 @@ def require_seed_with_samples(seed: int, sample_count: int) -> None:
 
 # The inductor tolerance of a toroid winding or a calculated value when none is entered.
 DEFAULT_INDUCTOR_TOLERANCE_PCT = 10.0
+
+# ``--inductor-q stated``: each built inductor takes its part's stated minimum Q (plan decision
+# PD7: one option, a number or this word).
+STATED_INDUCTOR_Q = "stated"
+INDUCTOR_Q_MODES = (STATED_INDUCTOR_Q,)
+INDUCTOR_Q_MODE_MESSAGE = 'Inductor Q must be a number or "stated"'
+INDUCTOR_Q_MODE_WITH_NUMBER_MESSAGE = (
+    'Inductor Q is either a number or "stated" (each suggested part\'s stated minimum Q), not both'
+)
 
 
 @dataclass(frozen=True)
@@ -58,6 +65,10 @@ class BuildConfig:
     sample_count: int = 0
     seed: int = 0
     grid_points: int = 601
+    # ``stated``: each built inductor's Q is its part's stated minimum (``inductor_q`` stays
+    # None); a part with no usable rating stays lossless, with the reason. Last, so positional
+    # callers keep their fields.
+    inductor_q_mode: str | None = None
 
     def __post_init__(self) -> None:
         # Messages use plain labels, not field names: the wizard and web show them as-is.
@@ -65,15 +76,24 @@ class BuildConfig:
         if value is not None and (not is_finite_real(value) or not 0 <= value < 100):
             raise ValueError("Inductor tolerance must be at least 0% and less than 100%")
         for name, label in (
-            ("inductor_q", "Inductor Q"),
-            ("capacitor_q", "Capacitor Q"),
+            ("inductor_q", BUILD_INDUCTOR_Q_LABEL),
+            ("capacitor_q", BUILD_CAPACITOR_Q_LABEL),
             ("resonator_q", "Resonator Q"),
         ):
             value = getattr(self, name)
             if value is not None:
                 require_component_q(value, label)
+        if self.inductor_q_mode is not None:
+            if not isinstance(self.inductor_q_mode, str) or (
+                self.inductor_q_mode not in INDUCTOR_Q_MODES
+            ):
+                raise ValueError(INDUCTOR_Q_MODE_MESSAGE)
+            if self.inductor_q is not None:
+                raise ValueError(INDUCTOR_Q_MODE_WITH_NUMBER_MESSAGE)
         if self.resonator_q is not None and (
-            self.inductor_q is not None or self.capacitor_q is not None
+            self.inductor_q is not None
+            or self.capacitor_q is not None
+            or self.inductor_q_mode is not None
         ):
             raise ValueError(RESONATOR_AND_COMPONENT_Q_MESSAGE)
         for name, label in (
@@ -248,6 +268,9 @@ class NominalRealization:
     limitations: tuple[str, ...]
     tuning: Any = None
     trimmer_settings: tuple[TrimmerSetting, ...] = ()
+    # With ``--inductor-q stated``: each inductor's stated Q or why it is lossless
+    # (``build_loss_models.InductorQ``); empty otherwise.
+    inductor_qs: tuple[Any, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -371,18 +394,40 @@ _FREQUENCY_SPREAD_METRICS = frozenset({"cutoff_hz", "f_low_hz", "f_high_hz", "f0
 
 
 @dataclass(frozen=True)
+class MaskMeasurement:
+    """A band preset's sourced band in one built case (spec section 13).
+
+    ``edge_gains_db`` are the gains at the band's two edges; ``minimum_db`` the lowest gain
+    over the band (an edge or a refined interior minimum) at ``minimum_hz``; the lowest refined
+    interior minimum is ``interior_minimum_db`` at ``interior_minimum_hz`` (``None`` when the band
+    has none); ``converged`` whether the search converged. Measured on the case as it is judged
+    (after retuning, when it has trimmers); the case's reference peak is its measurement's.
+    """
+
+    band_hz: tuple[float, float]
+    edge_gains_db: tuple[float, float]
+    minimum_db: float
+    minimum_hz: float
+    converged: bool
+    interior_minimum_db: float | None = None
+    interior_minimum_hz: float | None = None
+
+
+@dataclass(frozen=True)
 class ScreeningCase:
     """One stable tolerance-screening case and its simulated result.
 
     ``measurement`` is the case with every trimmer left at its nominal setting (the
     untuned response); ``tuning`` the case after retuning them, or ``None`` when the
-    build has no trimmer.
+    build has no trimmer. ``mask`` is a band preset's sourced band measured on the case as
+    it is judged (``None`` without a preset).
     """
 
     case_id: str
     component_factors: tuple[tuple[str, float], ...]
     measurement: CircuitMeasurement
     tuning: CaseTuning | None = None
+    mask: MaskMeasurement | None = None
 
 
 @dataclass(frozen=True)

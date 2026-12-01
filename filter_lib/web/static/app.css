@@ -257,7 +257,14 @@ code { font-family: var(--font-mono); font-size: 0.95em; }
 .design-form:has(input[name="band_spec"][value="center"]:checked) [data-band="edges"],
 .design-form:has(input[name="band_spec"][value="edges"]:checked) [data-band="center"],
 .design-form:has(select[name="band"] option:checked:not([value="custom"])) [data-custom-band],
-.build:not(:has(input[name="sim_build"]:checked:enabled)) .build__fields { display: none; }
+/* Without the build, only the build's own tolerance-run fields hide: part Q, the Q frequency, the
+   simulation resistances and "Inductors in the build" also apply to the chosen-parts deck. */
+.build:not(:has(input[name="sim_build"]:checked:enabled)) .field:has(:is(
+  input[name="build_inductor_tolerance_pct"],
+  input[name="build_sample_count"],
+  input[name="build_seed"],
+  input[name="build_grid_points"]
+)) { display: none; }
 .build__fields { margin-top: var(--space-4); }
 .build { margin-bottom: 0; border-bottom: 0; }
 

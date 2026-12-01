@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from ..shared import q_labels
 from ..shared.eseries import SUB_PF_OPTION_LABEL
 
 OUTPUT_FORMATS = ("table", "json", "csv", "quiet")
@@ -21,6 +22,8 @@ FORMAT_OPTION_LABEL = "Format"
 ESERIES_OPTION_LABEL = "Standard capacitor values"
 RAW_UNITS_LABEL = "Raw units (F, H)"
 BUILD_OPTION_LABEL = "Simulate the built filter"
+# The build simulation's inductor Q field (``--inductor-q``).
+BUILD_INDUCTOR_Q_LABEL = q_labels.BUILD_INDUCTOR_Q_LABEL
 
 
 def needs_eseries_message(subject: str) -> str:

@@ -2,7 +2,9 @@
 
 The fields, their labels, help, and order are the web form's (``build_options.html``);
 a blank field takes the CLI default (``BuildConfig()``), which is also what a fresh form
-shows. Which output and build options apply is decided by the shared rule
+shows. The "Inductor Q from" choice follows the "Inductor Q" field, as on the web: the
+CLI's one ``--inductor-q`` option (a number or ``stated``) is those two controls. Which
+output and build options apply is decided by the shared rule
 (``filter_lib.design.option_applicability``), never here.
 """
 
@@ -10,21 +12,30 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
+from filter_lib.design.inductor_q_option_inputs import (
+    DEFAULT_INDUCTOR_Q_MODE,
+    INDUCTOR_Q_ENTERED,
+    INDUCTOR_Q_MODE_LABEL,
+)
 from filter_lib.design.q_reference_frequency import (
     Q_FREQUENCY_HELP,
     Q_FREQUENCY_LABEL,
     parse_q_frequency,
 )
+from filter_lib.design.render_options import BUILD_INDUCTOR_Q_LABEL
 from filter_lib.shared.build_simulation import BuildConfig
 from filter_lib.shared.build_types import (
     DEFAULT_INDUCTOR_TOLERANCE_PCT,
+    INDUCTOR_Q_MODE_WITH_NUMBER_MESSAGE,
     RESONATOR_AND_COMPONENT_Q_MESSAGE,
     require_seed_with_samples,
 )
 from filter_lib.shared.parsing import parse_impedance
 from filter_lib.shared.physical_input_limits import require_port_resistance
+from filter_lib.shared.q_labels import BUILD_CAPACITOR_Q_LABEL
 
 from .state import FilterState
+from .state_design_inputs import build_inductor_q_mode
 
 BUILD_OPTION_PREFIX = "Build simulation: "
 BUILD_OPTION_HELP = (
@@ -57,11 +68,13 @@ BUILD_FIELDS = (
     ),
     BuildField(
         "build-inductor-q",
-        "Inductor Q",
+        BUILD_INDUCTOR_Q_LABEL,
         "Q of each inductor; blank = lossless. For band-pass, enter Q here or in the "
         "resonator Q fields, not both.",
     ),
-    BuildField("build-capacitor-q", "Capacitor Q", "Q of each capacitor; blank = lossless."),
+    BuildField(
+        "build-capacitor-q", BUILD_CAPACITOR_Q_LABEL, "Q of each capacitor; blank = lossless."
+    ),
     BuildField("build-reference-frequency", Q_FREQUENCY_LABEL, Q_FREQUENCY_HELP),
     BuildField(
         "build-source-resistance",
@@ -93,6 +106,9 @@ BUILD_FIELDS = (
     ),
 )
 BUILD_INPUT_FLOW = tuple(field.input_id for field in BUILD_FIELDS)
+# The "Inductor Q" field, and the id of the "Inductor Q from" choice shown right after it.
+INDUCTOR_Q_INPUT = "build-inductor-q"
+INDUCTOR_Q_MODE_INPUT = "build-inductor-q-mode"
 
 _PORT_FIELDS = ("source_resistance_ohm", "load_resistance_ohm")
 
@@ -100,9 +116,10 @@ _PORT_FIELDS = ("source_resistance_ohm", "load_resistance_ohm")
 class BuildOptionError(ValueError):
     """A rejected build-simulation setting and the input that produced it.
 
-    ``field_id`` is the Input id to focus, or ``None`` when no single input is at
-    fault. It is recorded while each field is parsed; message text is never searched,
-    because parser messages echo whatever the user typed.
+    ``field_id`` is the id of the control to focus (an Input, or the "Inductor Q from"
+    choice), or ``None`` when no single input is at fault. It is recorded while each
+    field is parsed; message text is never searched, because parser messages echo
+    whatever the user typed.
     """
 
     def __init__(self, message: str, field_id: str | None) -> None:
@@ -116,6 +133,8 @@ class BuildOptionValues:
 
     inductor_tolerance: str = ""
     inductor_q: str = ""
+    # The "Inductor Q from" choice's value (``INDUCTOR_Q_MODE_VALUES``).
+    inductor_q_mode: str = DEFAULT_INDUCTOR_Q_MODE
     capacitor_q: str = ""
     reference_frequency: str = ""
     source_resistance: str = ""
@@ -168,7 +187,8 @@ def parse_build_config(
     ``design_impedance``, an explicit source or load resistance is also checked against
     the ratio that analysis would enforce, so the form can focus that input instead of
     failing later on Results. ``resonator_q_supplied`` (band-pass resonator Q entered)
-    refuses inductor or capacitor Q with the shared message, as the web does.
+    refuses inductor or capacitor Q, or each part's stated Q, with the shared message, as
+    the web does. Stated Q with a number in "Inductor Q" is refused at that field.
     """
 
     def number(value: str, label: str) -> float | None:
@@ -193,6 +213,9 @@ def parse_build_config(
     def frequency(value: str, _label: str) -> float | None:
         return parse_q_frequency(value) if value else None
 
+    def mode(value: str, _label: str) -> str | None:
+        return build_inductor_q_mode(value)
+
     defaults = BuildConfig()
 
     # (BuildConfig field, Input id, parser, raw text, label used in messages), in form order.
@@ -204,8 +227,15 @@ def parse_build_config(
             values.inductor_tolerance,
             "Inductor tolerance",
         ),
-        ("inductor_q", "build-inductor-q", number, values.inductor_q, "Inductor Q"),
-        ("capacitor_q", "build-capacitor-q", number, values.capacitor_q, "Capacitor Q"),
+        ("inductor_q", INDUCTOR_Q_INPUT, number, values.inductor_q, BUILD_INDUCTOR_Q_LABEL),
+        (
+            "inductor_q_mode",
+            INDUCTOR_Q_MODE_INPUT,
+            mode,
+            values.inductor_q_mode,
+            INDUCTOR_Q_MODE_LABEL,
+        ),
+        ("capacitor_q", "build-capacitor-q", number, values.capacitor_q, BUILD_CAPACITOR_Q_LABEL),
         (
             "reference_frequency_hz",
             "build-reference-frequency",
@@ -238,7 +268,13 @@ def parse_build_config(
         ("grid_points", "build-grid-points", whole_number, values.grid_points, "Frequency points"),
     )
     # Optional values stay None when blank; the others then take the CLI default.
-    optional = {"inductor_q", "capacitor_q", "reference_frequency_hz", *_PORT_FIELDS}
+    optional = {
+        "inductor_q",
+        "inductor_q_mode",
+        "capacitor_q",
+        "reference_frequency_hz",
+        *_PORT_FIELDS,
+    }
     parsed: dict[str, object] = {}
     for config_name, field_id, parse, text, label in fields:
         try:
@@ -252,10 +288,18 @@ def parse_build_config(
         except ValueError as error:
             raise BuildOptionError(str(error), field_id) from error
         parsed[config_name] = value
+        if (
+            config_name == "inductor_q_mode"
+            and value is not None
+            and parsed["inductor_q"] is not None
+        ):
+            # Stated Q is each part's own: the number beside the choice must be blank.
+            raise BuildOptionError(INDUCTOR_Q_MODE_WITH_NUMBER_MESSAGE, INDUCTOR_Q_INPUT)
         if config_name == "capacitor_q" and resonator_q_supplied:
-            # The one cross-field rule: resonator Q from the design or part Q, not both.
+            # Resonator Q from the design or part Q (entered or stated), not both.
             for name, input_id in (
-                ("inductor_q", "build-inductor-q"),
+                ("inductor_q", INDUCTOR_Q_INPUT),
+                ("inductor_q_mode", INDUCTOR_Q_MODE_INPUT),
                 ("capacitor_q", "build-capacitor-q"),
             ):
                 if parsed[name] is not None:
@@ -279,6 +323,7 @@ def apply_build_config(state: FilterState, enabled: bool, config: BuildConfig) -
     state.build_analysis_enabled = enabled
     state.build_inductor_tolerance_pct = config.inductor_tolerance_pct
     state.build_inductor_q = config.inductor_q
+    state.build_inductor_q_mode = config.inductor_q_mode or INDUCTOR_Q_ENTERED
     state.build_capacitor_q = config.capacitor_q
     state.build_reference_frequency_hz = config.reference_frequency_hz
     state.build_source_resistance_ohm = config.source_resistance_ohm

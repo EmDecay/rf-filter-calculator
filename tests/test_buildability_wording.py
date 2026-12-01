@@ -19,6 +19,7 @@ from filter_lib.design.coupler_option_inputs import COUPLER_PARTS_LABEL
 from filter_lib.design.end_coupling_option_inputs import END_COUPLING_LABEL
 from filter_lib.design.inductor_option_inputs import BUILD_INDUCTORS_LABEL, INDUCTOR_DETAIL_LABEL
 from filter_lib.design.render_options import (
+    BUILD_INDUCTOR_Q_LABEL,
     BUILD_OPTION_LABEL,
     ESERIES_OPTION_LABEL,
     FORMAT_OPTION_LABEL,
@@ -83,12 +84,35 @@ BUILDERS = {
     ],
     "split_outside_range_line": [(1, 25), (3, 25)],
     "unresolved_cases_line": [(1, 25)],
-    "build_limits_line": [
-        ("lowpass", None),
-        ("highpass", "2m"),
-        ("bandpass", None),
-        ("bandpass", "70cm"),
+    "passband_moved_line": [
+        ("bandpass", 4, 33, 2.4e5, 20.3061, 4.87e5, "coherent:low"),
+        ("lowpass", 1, 21, 45e6, 11.89, -53.5e6, "one:L2:high"),
+        ("highpass", 2, 13, 3e6, 10.04, 3.012e6, "sample:0002"),
+        ("highpass", 1, 13, 3e6, 12.5, 3.75e6, "one:CK1A:low"),
     ],
+    "landmark_not_measured_line": [
+        ("bandpass", 2, 25, text.LANDMARK_NOT_QUALIFIED),
+        ("lowpass", 1, 25, text.LANDMARK_AT_SWEEP_END),
+        ("highpass", 3, 25, f"{text.LANDMARK_NOT_FOUND}, or {text.LANDMARK_NOT_QUALIFIED}"),
+        ("lowpass", 25, 25, text.LANDMARK_NO_REFERENCE),
+    ],
+    "built_mask_missed_line": [
+        ("2m", (144e6, 148e6), 28, 31, 0.1, 0.2249, 144.73e6, "coherent:low"),
+        ("70cm", (420e6, 450e6), 1, 25, 0.5, 0.5004, 449.9e6, "nominal"),
+    ],
+    "built_mask_not_checked_line": [("2m", 1, 31), ("160m", 3, 37)],
+    "loss_limit_line": [
+        ("1812SMS-56NGLC", ("L1", "L2", "L3"), 100, 150e6, 144e6, 5.4465, 1.5, 369.2),
+        ("2508-18NGLC", ("L1",), 110, 250e6, 250e6, 1.5034, 1.5, None),
+    ],
+    "build_loss_limit_line": [(2.31, 1.5, "coherent:low"), (1.5002, 1.5, "nominal")],
+    "loss_not_stated_line": [("T68-2", ("L1", "L2", "L3")), ("T50-2", ("L1",))],
+    "loss_no_part_line": [(("L1",),), (("L1", "L2", "L3"),)],
+    "loss_unavailable_line": [
+        ("LQW15AN10NG80D", ("L1", "L2"), text.LOSS_OUTSIDE_NUMERIC_RANGE),
+        ("LQW15AN10NG80D", ("L1",), text.unusable_rating_reason(1e10)),
+    ],
+    "build_loss_not_checked_line": [(23,)],
     "toroid_line": [(("L1",), 10.0), (("L1", "L2", "L3"), 5.0)],
     "trimmer_series_inductance_line": [
         (("Cp1",), "at most 10.00 nH series inductance (an assumption; the maker states no bound)"),
@@ -116,6 +140,7 @@ LABELS = {
 CONTROLS = (
     FORMAT_OPTION_LABEL,
     BUILD_OPTION_LABEL,
+    BUILD_INDUCTOR_Q_LABEL,
     RAW_UNITS_LABEL,
     ESERIES_OPTION_LABEL,
     SUB_PF_OPTION_LABEL,

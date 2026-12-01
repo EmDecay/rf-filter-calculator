@@ -45,9 +45,16 @@ from ..design.inductor_option_inputs import (
     INDUCTOR_DETAIL_HELP,
     INDUCTOR_DETAIL_LABEL,
 )
+from ..design.inductor_q_option_inputs import (
+    INDUCTOR_Q_MODE_CHOICES,
+    INDUCTOR_Q_MODE_HELP,
+    INDUCTOR_Q_MODE_LABEL,
+)
+from ..design.render_options import BUILD_INDUCTOR_Q_LABEL
 from ..shared.band_presets import BAND_OPTION_HELP, BAND_PRESET_LABEL, band_choices
 from ..shared.cli_bandpass_output_validation import CAPACITOR_Q_LABEL, INDUCTOR_Q_LABEL
 from ..shared.eseries import SUB_PF_OPTION_LABEL
+from ..shared.q_labels import BUILD_CAPACITOR_Q_LABEL
 from . import routes_design, routes_export, routes_pages
 from .build_form_parsing import Q_FREQUENCY_LABEL
 from .execution import CalculationRunner
@@ -114,6 +121,11 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
         "inductor_detail": INDUCTOR_DETAIL_LABEL,
         "inductor_detail_choices": INDUCTOR_DETAIL_CHOICES,
         "inductor_detail_help": INDUCTOR_DETAIL_HELP,
+        "build_inductor_q": BUILD_INDUCTOR_Q_LABEL,
+        "build_capacitor_q": BUILD_CAPACITOR_Q_LABEL,
+        "build_inductor_q_mode": INDUCTOR_Q_MODE_LABEL,
+        "build_inductor_q_mode_choices": INDUCTOR_Q_MODE_CHOICES,
+        "build_inductor_q_mode_help": INDUCTOR_Q_MODE_HELP,
         "build_inductors": BUILD_INDUCTORS_LABEL,
         "build_inductors_choices": BUILD_INDUCTORS_CHOICES,
         "build_inductors_help": BUILD_INDUCTORS_HELP,

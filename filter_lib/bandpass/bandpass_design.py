@@ -188,6 +188,7 @@ def _finish_result(
     resonator_qu: float | None,
     *,
     preset: bool = False,
+    should_cancel: CancellationCheck | None = None,
 ) -> None:
     """Attach validation, Q, and requested-versus-internal metadata."""
     _finalize_validation(validation, calibration_iterations, preset=preset)
@@ -224,7 +225,7 @@ def _finish_result(
             ),
         }
     )
-    result.update(model_diagnostics(result))
+    result.update(model_diagnostics(result, should_cancel))
 
 
 def calculate_bandpass_filter(
@@ -331,6 +332,7 @@ def calculate_bandpass_filter(
             ql,
             qc,
             resonator_qu,
+            should_cancel=should_cancel,
         )
     except TappedEndInfeasible as exc:
         raise ValueError(str(exc)) from exc
@@ -649,6 +651,7 @@ def calculate_bandpass_preset(
             qc,
             resonator_qu,
             preset=True,
+            should_cancel=should_cancel,
         )
     except CalibrationInfeasible as exc:
         raise ValueError(str(exc)) from exc

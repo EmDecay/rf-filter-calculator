@@ -140,10 +140,35 @@ uv run filter-calc lp bw pi 10MHz --sim-build \
 # Export the same chosen parts as a generic SPICE deck.
 uv run filter-calc lp bw pi 10MHz --format spice \
   --spice-realization nominal-build
+
+# A 2 m band-pass whose suggested coils take their maker's stated minimum Q.
+uv run filter-calc bp ch top --band 2m -n 3 -r 0.1 -e E24 --sim-build --inductor-q stated
+
+# A low-pass whose build meets every check the calculator runs.
+uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1 -e E24 --sim-build
 ```
 
+`--inductor-q` takes a number, or `stated` (**Inductor Q from** in the wizard and web UI):
+each chip inductor or air-core coil the build uses then gets its maker's stated minimum Q, here
+the 1812SMS-56NGLC air coil's 100 at 150 MHz, applied at the 146 MHz center. A toroid winding,
+whose maker states no Q, stays lossless.
+
+Every band-pass table also gives the **Resonator Qu needed** for 1, 2 and 3 dB of added loss
+at f₀ (420, 209 and 139 for this design) and the loss with each suggested coil at its stated Q
+(4.14 dB here), and the verdict holds the loss against a 1.5 dB limit. With `stated` the
+build's own loss decides: its verdict reports 4.52 dB in the case with every part at the low end
+of its tolerance, and also that the 2 m band falls more than 0.1 dB below the peak in every
+built case. With the build simulation the verdict judges every tolerance case: how far the
+passband moves (at most 10% of the bandwidth, or of a ladder's calculated −3 dB cutoff), a
+single passband, trimmers within their range and a preset's band. The 30 MHz low-pass meets
+every check, so its verdict reads `Can be built with catalogued parts; every check the
+calculator runs passed`. See
+[Loss and resonator Q](user-guide.md#loss-and-resonator-q) and
+[Build simulation lines](user-guide.md#build-simulation-lines).
+
 The build simulation is a circuit simulation, not a measurement, a guaranteed worst case,
-a yield prediction, or a substitute for a VNA check.
+a yield prediction, or a substitute for a VNA check, and the verdict's limits are advisory,
+not a yield promise.
 
 ## Interactive Wizard
 

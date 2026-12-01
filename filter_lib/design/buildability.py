@@ -20,6 +20,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from ..bandpass.model_diagnostics import (
+    EVALUATED,
+    LOSS_LIMIT_DB,
+    NO_PART,
+    NO_STATED_Q,
+    UNUSABLE_RATING,
+)
+from ..bandpass.model_diagnostics import OUTSIDE_NUMERIC_RANGE as SCENARIO_OUTSIDE_NUMERIC_RANGE
 from ..bandpass.response_check_text import failed_check_text
 from ..bandpass.response_verification import (
     NOT_CONFIRMED,
@@ -30,7 +38,23 @@ from ..bandpass.response_verification import (
 )
 from ..shared.band_presets import CONTAINMENT_STATUSES, MASK_MISSED
 from ..shared.band_presets import NOT_CHECKED as MASK_NOT_CHECKED
-from ..shared.build_types import DEFAULT_INDUCTOR_TOLERANCE_PCT
+from ..shared.build_limits import (
+    AT_SWEEP_END,
+    CASE_LANDMARK_NOT_MEASURED,
+    CASE_MASK_MISSED,
+    CASE_MASK_NOT_CHECKED,
+    CASE_PASSBAND_MOVED,
+    CASE_SPLIT_OUTSIDE,
+    CASE_SPLIT_PASSBAND,
+    CASE_TRIMMER_OUT_OF_RANGE,
+    CASE_UNRESOLVED,
+    NO_EDGES,
+    OUTSIDE_QUALIFIED_RANGE,
+    REFERENCE_NOT_MEASURED,
+    build_limits,
+    judged_measurement,
+)
+from ..shared.build_types import DEFAULT_INDUCTOR_TOLERANCE_PCT, STATED_INDUCTOR_Q
 from ..shared.capacitor_choice import part_pf
 from ..shared.capacitor_grades import grade_floor_pf, is_made
 from ..shared.chip_selection import CATALOG_STATUS
@@ -62,7 +86,8 @@ from . import buildability_text as text
 from .buildability_text import ASSUMES, BECAUSE, LINE_KINDS, MISSED_LIMIT, NOT_CHECKED
 
 if TYPE_CHECKING:
-    from ..shared.build_types import BuildAnalysisResult, CircuitMeasurement
+    from ..bandpass.model_diagnostics import LossFigures
+    from ..shared.build_types import BuildAnalysisResult
     from ..shared.resolved_parts import ResolvedParts
     from ..shared.tank_trimmers import TankParts
     from .design_request import DesignRequest
@@ -84,6 +109,7 @@ SELECTION_OFF_CODES = frozenset(
     {NO_STANDARD_VALUES, RAW_UNITS, NO_INDUCTOR_SUGGESTIONS, CALCULATED_INDUCTORS}
 )
 BUILD_NOT_RUN = "build_not_run"
+LOSS_LIMIT = "loss_limit"
 CSV_NO_BUILD = "csv_no_build"
 # Capacitor match statuses with a chosen part, and without one.
 _CHOSEN_STATUSES = frozenset({"recommended", TOLERANCE_NOT_SOURCED})
@@ -500,86 +526,193 @@ def _design_findings(result: dict) -> tuple[list[Finding], list[Finding]]:
     return missed, not_checked
 
 
-def _judged(case) -> CircuitMeasurement:
-    """A build case's response as the verdict judges it: after retuning, when it has trimmers."""
-    return case.measurement if case.tuning is None else case.tuning.measurement
+def _why_not_measured(cases) -> str:
+    """Where the landmarks of ``cases`` lie, each reason once (``LANDMARK_*``)."""
+    reasons = {reason for case in cases for reason in case.z.reasons}
+    found = [
+        words
+        for reason, words in (
+            (AT_SWEEP_END, text.LANDMARK_AT_SWEEP_END),
+            (NO_EDGES, text.LANDMARK_NOT_FOUND),
+            (OUTSIDE_QUALIFIED_RANGE, text.LANDMARK_NOT_QUALIFIED),
+            (REFERENCE_NOT_MEASURED, text.LANDMARK_NO_REFERENCE),
+        )
+        if reason in reasons
+    ]
+    return ", or ".join(found)
 
 
-def _is_split(measurement: CircuitMeasurement) -> bool:
-    """Separate ranges above the half-power level, seen in the circuit's evaluated points.
-
-    A converged measurement settles it. One that did not converge counts only when its last
-    two refinement passes both found separate ranges, each at its own threshold, so a
-    reference peak still moving cannot have made or erased the split.
-    """
-    if len(measurement.threshold_regions) < 2:
-        return False
-    return measurement.measurement_converged or measurement.split_held
-
-
-def _split_shown_inside(
-    measurement: CircuitMeasurement, qualified: tuple[float, float] | None
-) -> bool:
-    """Whether a split is shown within the qualified frequencies alone.
-
-    The ranges are measured from the case's reference peak, so that peak must be qualified;
-    then two ranges that reach into the qualified frequencies are separate there. An open end
-    continues past the sweep.
-    """
-    if qualified is None:
-        return True
-    low, high = qualified
-    peak = measurement.reference_peak_frequency_hz
-    if peak is None or not low <= peak <= high:
-        return False
-    inside = sum(
-        (start is None or start <= high) and (end is None or end >= low)
-        for start, end in measurement.threshold_regions
-    )
-    return inside > 1
+def _worst_shift(limiting) -> float:
+    """The limiting case's largest shift (hertz), as ``ZOutcome.largest_fraction`` takes it."""
+    z = limiting.z
+    if z.cutoff_shift_hz is not None:
+        return z.cutoff_shift_hz
+    return max((z.low_shift_hz, z.high_shift_hz, z.bandwidth_error_hz), key=abs)
 
 
 def _build_findings(
-    analysis: BuildAnalysisResult, band: str | None
+    analysis: BuildAnalysisResult, result: dict, band: str | None
 ) -> tuple[list[Finding], list[Finding]]:
     """What the build simulation found: (missed limits, not checked).
 
-    Each case is judged after retuning its trimmers (the nominal case at its nominal settings).
-    A split is a miss when the measurement converged, or when the last two refinement passes
-    both found it; any other case that did not converge is not checked, never counted as
-    passing, and so is a split that is shown only with frequencies beyond the qualified range.
+    Every case is judged once against the build limits (``build_limits``): after retuning its
+    trimmers, a failure (a clamped trimmer, a split passband, a landmark beyond Z, the preset's
+    band below its limit) or a check that could not run (an unresolved measurement, a split
+    shown only beyond the qualified range, a landmark or band that could not be measured), or
+    met. A line counts its cases among the simulated ones, and names the limiting case.
     """
-    measurements = [_judged(case) for case in analysis.cases]
-    total = len(measurements)
+    limits = build_limits(analysis, result)
+    total = len(limits.cases)
+    category = analysis.category
     missed: list[Finding] = []
     not_checked: list[Finding] = []
-    splits = [_is_split(measurement) for measurement in measurements]
-    qualified = [
-        split and _split_shown_inside(measurement, analysis.qualified_range_hz)
-        for split, measurement in zip(splits, measurements)
-    ]
-    outside = [split and not shown for split, shown in zip(splits, qualified)]
-    if any(qualified):
-        line = text.split_passband_line(sum(qualified), total, qualified[0])
+    if limits.count(CASE_SPLIT_PASSBAND):
+        nominal = CASE_SPLIT_PASSBAND in limits.cases[0].failures
+        line = text.split_passband_line(limits.count(CASE_SPLIT_PASSBAND), total, nominal)
         missed.append(Finding(MISSED_LIMIT, "split_passband", line))
-    out_of_range = analysis.out_of_range_cases()
-    if out_of_range:
-        line = text.trimmer_out_of_range_line(out_of_range, total)
+    if limits.count(CASE_TRIMMER_OUT_OF_RANGE):
+        line = text.trimmer_out_of_range_line(limits.count(CASE_TRIMMER_OUT_OF_RANGE), total)
         missed.append(Finding(MISSED_LIMIT, "trimmer_out_of_range", line))
-    if any(outside):
-        line = text.split_outside_range_line(sum(outside), total)
+    if limits.count(CASE_PASSBAND_MOVED):
+        worst = limits.z_limiting
+        line = text.passband_moved_line(
+            category,
+            limits.count(CASE_PASSBAND_MOVED),
+            total,
+            worst.z.limit_hz,
+            worst.z.largest_fraction * 100,
+            _worst_shift(worst),
+            worst.case_id,
+        )
+        missed.append(Finding(MISSED_LIMIT, CASE_PASSBAND_MOVED, line))
+    preset = result.get("band_preset")
+    if limits.count(CASE_MASK_MISSED):
+        worst = limits.mask_limiting
+        line = text.built_mask_missed_line(
+            band,
+            tuple(preset["band_hz"]),
+            limits.count(CASE_MASK_MISSED),
+            total,
+            worst.mask.limit_db,
+            worst.mask.limit_db - worst.mask.margin_db,
+            worst.mask.minimum_hz,
+            worst.case_id,
+        )
+        missed.append(Finding(MISSED_LIMIT, CASE_MASK_MISSED, line))
+    if limits.count(CASE_SPLIT_OUTSIDE):
+        line = text.split_outside_range_line(limits.count(CASE_SPLIT_OUTSIDE), total)
         not_checked.append(Finding(NOT_CHECKED, "split_outside_qualified_range", line))
-    # A case that did not converge and has no split that held could still hide one, or show one
-    # that further refinement would erase.
-    unresolved = sum(
-        not measurement.measurement_converged and not split
-        for measurement, split in zip(measurements, splits)
-    )
-    if unresolved:
-        line = text.unresolved_cases_line(unresolved, total)
+    if limits.count(CASE_UNRESOLVED):
+        line = text.unresolved_cases_line(limits.count(CASE_UNRESOLVED), total)
         not_checked.append(Finding(NOT_CHECKED, "unresolved_cases", line))
-    line = text.build_limits_line(analysis.category, band)
-    not_checked.append(Finding(NOT_CHECKED, "build_limits_not_assessed", line))
+    if limits.count(CASE_LANDMARK_NOT_MEASURED):
+        cases = limits.cases_of(CASE_LANDMARK_NOT_MEASURED)
+        line = text.landmark_not_measured_line(
+            category, len(cases), total, _why_not_measured(cases)
+        )
+        not_checked.append(Finding(NOT_CHECKED, CASE_LANDMARK_NOT_MEASURED, line))
+    if limits.count(CASE_MASK_NOT_CHECKED):
+        line = text.built_mask_not_checked_line(band, limits.count(CASE_MASK_NOT_CHECKED), total)
+        not_checked.append(Finding(NOT_CHECKED, CASE_MASK_NOT_CHECKED, line))
+    return missed, not_checked
+
+
+def _every_resonator_has_q(analysis: BuildAnalysisResult, result: dict) -> bool:
+    """Whether the build gave every resonator a Q, so its own loss decides Y (spec 11).
+
+    Stated mode counts coil by coil (a toroid or a calculated value stays lossless); an
+    entered inductor Q or a resonator Q (the build's, or the design's Q model from
+    ``--qu/--ql/--qc``, which defines the complete resonator Q) covers every resonator. A
+    capacitor Q alone leaves the coils lossless, so the scenario rows decide.
+    """
+    config = analysis.config
+    if config.inductor_q_mode == STATED_INDUCTOR_Q:
+        records = analysis.nominal_realization.inductor_qs
+        return bool(records) and all(item.quality_factor is not None for item in records)
+    if config.inductor_q is not None or config.resonator_q is not None:
+        return True
+    if config.capacitor_q is not None:
+        return False
+    q_model = result.get("q_model") or {}
+    return any(
+        q_model.get(key) is not None for key in ("resonator_qu", "inductor_ql", "capacitor_qc")
+    )
+
+
+def _build_loss_findings(analysis: BuildAnalysisResult) -> tuple[list[Finding], list[Finding]]:
+    """Y from the build's own loss: the highest loss at a case's reference peak, over the cases
+    whose measurement converged with that peak where the chosen parts are qualified."""
+    qualified = analysis.qualified_range_hz
+    losses = []
+    for case in analysis.cases:
+        measurement = judged_measurement(case)
+        peak = measurement.reference_peak_frequency_hz
+        if (
+            measurement.measurement_converged
+            and measurement.reference_peak_gain_db is not None
+            and peak is not None
+            and (qualified is None or qualified[0] <= peak <= qualified[1])
+        ):
+            losses.append((-measurement.reference_peak_gain_db, case.case_id))
+    if not losses:
+        line = text.build_loss_not_checked_line(len(analysis.cases))
+        return [], [Finding(NOT_CHECKED, "loss_not_checked", line, source=INDUCTOR)]
+    worst, case_id = max(losses)
+    if worst > LOSS_LIMIT_DB:
+        line = text.build_loss_limit_line(worst, LOSS_LIMIT_DB, case_id)
+        return [Finding(MISSED_LIMIT, LOSS_LIMIT, line, source=INDUCTOR)], []
+    return [], []
+
+
+def _loss_findings(
+    loss: LossFigures | None, analysis: BuildAnalysisResult | None, result: dict | None = None
+) -> tuple[list[Finding], list[Finding]]:
+    """The loss limit Y (spec section 11): (missed limits, not checked).
+
+    The build's loss decides when the build gave every resonator a Q (``_build_loss_findings``;
+    a build that cannot settle it says so, never falling back to the coils). Otherwise the
+    worst scenario row (a coil at its stated minimum Q) decides, and each coil with no stated
+    Q, an unusable rating, or no coil, is not checked; the other rows still count.
+    """
+    if loss is None:
+        return [], []
+    if analysis is not None and _every_resonator_has_q(analysis, result or {}):
+        return _build_loss_findings(analysis)
+    missed: list[Finding] = []
+    not_checked: list[Finding] = []
+    evaluated = [row for row in loss.scenarios if row.status == EVALUATED]
+    if evaluated:
+        worst_row = max(evaluated, key=lambda row: row.added_loss_db)
+        if worst_row.added_loss_db > LOSS_LIMIT_DB:
+            line = text.loss_limit_line(
+                worst_row.part_name,
+                tuple(display_component_name(name) for name in worst_row.inductors),
+                worst_row.stated_q,
+                worst_row.q_test_frequency_hz,
+                worst_row.model_frequency_hz,
+                worst_row.added_loss_db,
+                LOSS_LIMIT_DB,
+                loss.qu_for_limit,
+            )
+            missed.append(Finding(MISSED_LIMIT, LOSS_LIMIT, line, source=INDUCTOR))
+    for row in loss.scenarios:
+        names = tuple(display_component_name(name) for name in row.inductors)
+        if row.status == NO_STATED_Q:
+            line = text.loss_not_stated_line(row.part_name, names)
+            not_checked.append(Finding(NOT_CHECKED, "loss_not_stated", line, source=INDUCTOR))
+        elif row.status == NO_PART:
+            line = text.loss_no_part_line(names)
+            not_checked.append(Finding(NOT_CHECKED, "loss_no_part", line, source=INDUCTOR))
+        elif row.status in (SCENARIO_OUTSIDE_NUMERIC_RANGE, UNUSABLE_RATING):
+            why = (
+                text.LOSS_OUTSIDE_NUMERIC_RANGE
+                if row.status == SCENARIO_OUTSIDE_NUMERIC_RANGE
+                else text.unusable_rating_reason(row.stated_q)
+            )
+            line = text.loss_unavailable_line(row.part_name, names, why)
+            not_checked.append(Finding(NOT_CHECKED, "loss_unavailable", line, source=INDUCTOR))
+        elif row.status != EVALUATED:
+            raise ValueError(f"unclassified loss scenario {row.status!r}")
     return missed, not_checked
 
 
@@ -588,6 +721,7 @@ def collect_findings(
     result: dict,
     parts: ResolvedParts,
     analysis: BuildAnalysisResult | None,
+    loss: LossFigures | None = None,
 ) -> tuple[Finding, ...]:
     """Every finding of one design, in the order the verdict lists them.
 
@@ -607,8 +741,11 @@ def collect_findings(
     missed, not_checked = _design_findings(result)
     if parts.eseries is not None:
         missed = _end_findings(result, parts) + _coupler_findings(parts) + missed
+    loss_missed, loss_not_checked = _loss_findings(loss, analysis, result)
+    missed += loss_missed
+    not_checked += loss_not_checked
     if analysis is not None:
-        build_missed, build_not_checked = _build_findings(analysis, request.band)
+        build_missed, build_not_checked = _build_findings(analysis, result, request.band)
         missed += build_missed
         not_checked += build_not_checked
     else:

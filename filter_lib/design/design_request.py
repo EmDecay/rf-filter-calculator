@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
 from ..shared.band_presets import BAND_EXCLUSIVE_MESSAGE, require_band
-from ..shared.build_types import BuildConfig
+from ..shared.build_types import RESONATOR_AND_COMPONENT_Q_MESSAGE, BuildConfig
 from ..shared.capacitor_grades import DEFAULT_GRADE, require_grade
 from ..shared.cli_aliases import (
     DEFAULT_ESERIES,
@@ -205,6 +205,14 @@ class DesignRequest:
         require_build_with_suggestions(self.inductor_suggestions, self.build_inductors)
         if self.realization is not None and not isinstance(self.realization, BuildConfig):
             raise ValueError("realization must be a BuildConfig or None")
+        if (
+            self.realization is not None
+            and self.realization.inductor_q_mode is not None
+            and any(value is not None for value in (self.qu, self.ql, self.qc))
+        ):
+            # Each part's stated Q replaces the resonator Q model; the CLI refuses the two
+            # together (--inductor-q with --qu/--ql/--qc), and so does the web and wizard.
+            raise ValueError(RESONATOR_AND_COMPONENT_Q_MESSAGE)
         if not isinstance(self.run_build_analysis, bool):
             raise ValueError("run_build_analysis must be on or off")
         if self.run_build_analysis and self.eseries is None:

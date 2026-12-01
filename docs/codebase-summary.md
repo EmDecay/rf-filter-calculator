@@ -56,13 +56,19 @@ filter_lib/
   needs no E-series and applies to every output
 - `design_result.py` — `DesignResult`: the request, the result dict, the resolved `parts`
   (`ResolvedParts`; `match_policy` is a property of it), the optional build analysis, the
-  band-pass `coupling_advice` and the verdict's `findings`; only `design()` builds one
+  band-pass `coupling_advice`, the band-pass `loss` figures with the parts and the verdict's
+  `findings`; only `design()` builds one
 - `buildability.py` — the buildability verdict: `collect_findings` (called by `design()` after
   the build) reads the parts, the calculated design's checks and the build into ordered
   `Finding`s (because, missed limit, not checked, assumes; one line per cause, its parts
   merged); `buildability_verdict(outcome, options)` adds the document's own lines (the CSV
-  hint, a raw table without a build) and picks the headline by precedence. It never selects a
-  part, and an unknown part state raises
+  hint, a raw table without a build) and picks the headline by precedence. The band-pass loss
+  limit (1.5 dB) reads the build's loss when the build gave every resonator a Q (an entered
+  inductor Q, a resonator Q, or each coil's stated Q; a build that cannot settle it is "not
+  checked", never replaced by the rows), else the stated-Q rows of `DesignResult.loss`; the
+  build lines come from each case's single
+  classification in `shared/build_limits.py`. It never selects a part, and an unknown part
+  state raises
 - `buildability_text.py` — every headline, line and hint of the verdict (`HEADLINES`, the
   `*_LINE` constants and `*_line` builders, `control_hint`)
 - `coupling_advice.py` — `advise_coupling`: when a band-pass coupling capacitor has no part of
@@ -104,6 +110,8 @@ filter_lib/
   `RESPONSE_DOCUMENTS`), with the reasons the wizard and web show next to a disabled control
 - `q_reference_frequency.py` — label, help, and parser for the build simulation's
   "Frequency at which the Q values apply", shared by the wizard and web
+- `inductor_q_option_inputs.py` — the label, choices and help of **Inductor Q from**, the
+  wizard and web control beside **Inductor Q** that the CLI spells `--inductor-q stated`
 
 The CLI maps its flags in `cli/design_output_args.py`; the wizard maps `FilterState` in
 `FilterState.to_design_request` and `to_render_options` (`wizard/state_design_inputs.py`).
@@ -152,6 +160,13 @@ Bandpass supports Top-C series coupling only. The engine:
 that observe the circuit directly (one passband, its outer edges) are judged.
 `bandpass/response_check_text.py` words each failed check from its own measurement; the table
 header (`display.response_check_lines`) and the warnings use it.
+
+`bandpass/model_diagnostics.py` owns the loss figures of the calculated circuit under one
+uniform-Qu model (one series resistance per tank inductor at f₀): the Cohn comparison, the Qu
+needed for 1, 2 and 3 dB of added loss (`qu_needed`, a checked bisection), the stated-Q scenario
+rows and the Qu for the loss limit (`loss_figures`, from the parts, stored on
+`DesignResult.loss`). `bandpass/loss_display.py` renders the table lines and JSON
+`stated_q_loss`.
 
 Each end is a series capacitor or a tapped divider (`--end-coupling`;
 `shared/end_coupling.py` holds the choices, the 1 pF `auto` threshold and the one reader of a
@@ -265,7 +280,8 @@ used", with the reason). Optional inputs add:
 
 - separate simulation source and load resistances;
 - capacitor and inductor tolerances;
-- inductor/capacitor Q at the frequency where the Q values apply;
+- inductor/capacitor Q at the frequency where the Q values apply (or each built inductor's
+  stated minimum Q);
 - fixed tolerance cases (all low, all high, each part low and high alone);
 - repeatable extra random tolerance cases;
 - the initial number of frequency points, with bounded automatic measurement refinement.
@@ -288,9 +304,16 @@ susceptance, the port-delivered loading of an end) and knob solves, and
 residual. Each part's extra random draws come from its own generator, seeded with the seed and
 its name, drawn as each case is asked for (`tolerance_screening.iter_case_factors`), and
 `run_screening_cases(…, hold=)` holds named
-parts at nominal. `shared/build_limits.py` measures a band-pass case against Z, how far its
-edges and bandwidth may move (a split passband or a clamped trimmer misses it); the verdict
-does not read it yet.
+parts at nominal. `shared/build_limits.py` judges every case once, after retuning: against Z
+(10% of the reference: a band-pass design's edges and bandwidth, a ladder's calculated design's
+own −3 dB cutoff as the build measures it, `BuildAnalysisResult.calculated`), a split passband,
+a clamped trimmer and, with a band preset, the sourced band against the case's reference peak
+(no allowance); each case is a failure, not checked or met, and the verdict and the build JSON
+(`limits`, `build_limits`) read that classification. `shared/build_response.py` measures, per
+case, the preset band's edge gains, its refined minimum and its lowest interior minimum
+(`measure_mask`, `band_minimum`). With
+`--inductor-q stated`, `build_loss_models.stated_inductor_qs` gives each inductor its build
+pick's stated minimum Q, or the reason it stays lossless.
 
 The AC nodal solver reports transducer power gain and uses scale-normalized log-polar
 admittances. LP/HP output reports a category-appropriate cutoff; BP reports lower and
@@ -403,7 +426,8 @@ calculated design, so every output accepts it; only `--explain` refuses it.
 - `build_loss_models.py`, `tolerance_screening.py`, `build_analysis.py`
 - `tank_tuning.py` — the ordered tuning plan (coupling knobs, end knobs, tanks) and the tank
   trimmer solve
-- `build_limits.py` — a band-pass build case against Z (its edges and bandwidth)
+- `build_limits.py` — every build case against the build limits (Z, the preset band per
+  case), classified once
 - `build_output*.py`, `spice_export.py`
 
 ## Wizard structure
@@ -438,6 +462,9 @@ or after failure. Component format selection and response-data sidecar selection
 - `tests/band_preset_oracle.py` — an independent design and check of preset filters; the preset
   cells of `tests/fixtures/buildable_matrix_expectations.json` take their expected outcomes
   from it
+- `tests/bandpass_loss_oracle.py` — an independent circuit for the band-pass Qu needed and the
+  stated-Q rows; `tests/build_limits_oracle.py` — each build case rebuilt and judged against
+  the build limits with its own landmark searches
 - `filter_lib/wizard/styles.tcss` — packaged wizard stylesheet
 - `filter_lib/web/templates/`, `filter_lib/web/static/` — packaged web templates and assets
 - `tests/wheel_smoke.py` — isolated installed-wheel smoke check

@@ -16,6 +16,7 @@ import sys
 import pytest
 
 from filter_lib import cli
+from filter_lib.shared.q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE
 
 _NON_FINITE = re.compile(r"(?i)(?<![a-z])(?:nan|[+-]?inf(?:inity)?)(?![a-z])")
 _QUIET_LINE = re.compile(r"^(?:C|L|Cp|Cs|Ce_)\w*: -?\d+(?:\.\d+)?(?:e[+-]\d+)? [a-zµ]*[FH]$")
@@ -173,6 +174,13 @@ _BANDPASS_VALID = [
     f"bp bw top -f 10MHz -b 300kHz -n 2 {_FAST_BUILD} --raw -e E96 --inductor-q 80 "
     "--build-inductors calculated",
     f"bp bw top -f 10MHz -b 300kHz -n 2 {_FAST_BUILD} --build-inductors toroid",
+    # Each part's stated minimum Q, with capacitor Q and the Q frequency; the deck too; the
+    # numeric range's ends.
+    f"bp ch top --band 2m -n 3 -e E24 {_FAST_BUILD} --inductor-q stated --capacitor-q 500 "
+    "--loss-reference-frequency 150MHz",
+    "bp ch top --band 2m -n 3 -e E24 --format spice --inductor-q stated",
+    f"bp bw top -f 10MHz -b 300kHz -n 2 {_FAST_BUILD} --inductor-q 0.01",
+    f"bp bw top -f 10MHz -b 300kHz -n 2 {_FAST_BUILD} --inductor-q 1e9",
     f"bp bw top -f 10MHz -b 300kHz -n 2 {_FAST_BUILD} --format json --build-inductors chip",
     "bp bw top -f 1e-3 -b 1e-4 --format csv --inductor-suggestions none",
     "bp bw top -f 1e300 -b 1e299 --format json",
@@ -266,6 +274,29 @@ _INVALID = [
         "lp bw pi 10MHz --sim-build --inductor-q 0",
         1,
         "Error: Inductor Q must be between 0.01 and 1e9",
+    ),
+    # --inductor-q takes a number or exactly the word "stated".
+    *(
+        (
+            f"lp bw pi 10MHz --sim-build --inductor-q {word}",
+            2,
+            "filter-calc lowpass: error: argument --inductor-q: --inductor-q must be a number "
+            '(0.01 to 1e9) or the word "stated"',
+        )
+        for word in ("Stated", "STATED", "statedq", "abc", "''")
+    ),
+    *(
+        (
+            f"lp bw pi 10MHz --sim-build --inductor-q {number}",
+            1,
+            "Error: Inductor Q must be between 0.01 and 1e9",
+        )
+        for number in ("nan", "inf", "0.009", "1.0000001e9")
+    ),
+    (
+        "bp bw top -f 10MHz -b 500kHz --sim-build --inductor-q stated --qu 100",
+        2,
+        f"filter-calc bandpass: error: {RESONATOR_AND_COMPONENT_Q_MESSAGE}",
     ),
     (
         "lp bw pi 10MHz --format spice --capacitor-q nan",

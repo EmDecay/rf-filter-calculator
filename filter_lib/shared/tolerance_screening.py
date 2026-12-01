@@ -6,7 +6,7 @@ from collections.abc import Callable, Collection, Iterator
 from dataclasses import replace
 
 from .build_loss_models import derive_series_resistance
-from .build_response import measure_circuit
+from .build_response import measure_circuit, measure_mask
 from .build_types import (
     BuildConfig,
     CancellationCheck,
@@ -205,8 +205,14 @@ def run_screening_cases(
     ``hold`` names parts held at nominal in every case (an element's name, or its logical
     name, which holds every part of it): the cases stay the same, each held part's factor is
     one. The cell definitions of spec sections 6 and 8 hold the couplers or the ends.
+
+    A band preset's result gets each case's sourced band measured on the case as it is
+    judged (after retuning, when it has trimmers; ``ScreeningCase.mask``), polling
+    ``should_cancel`` before every evaluation.
     """
     cases: list[ScreeningCase] = []
+    preset = result.get("band_preset")
+    band = None if preset is None else tuple(preset["band_hz"])
     held = {
         element.name
         for element in circuit.elements
@@ -225,21 +231,25 @@ def run_screening_cases(
         perturbed = perturb_circuit(circuit, factors)
         measurement = measure(perturbed)
         case_tuning = None
+        judged = perturbed
         if tuning is not None:
             if case_id == "nominal":
                 case_tuning = CaseTuning(nominal_settings, measurement)
             else:
                 raise_if_cancelled(should_cancel)
-                tuned, settings = tune(perturbed, tuning, should_cancel)
-                case_tuning = CaseTuning(settings, measure(tuned))
-        cases.append(ScreeningCase(case_id, factors, measurement, case_tuning))
+                judged, settings = tune(perturbed, tuning, should_cancel)
+                case_tuning = CaseTuning(settings, measure(judged))
+        mask = None
+        if band is not None:
+            mask = measure_mask(judged, band, source, load, should_cancel)
+        cases.append(ScreeningCase(case_id, factors, measurement, case_tuning, mask))
     return tuple(cases)
 
 
 def tuned_cases(cases: tuple[ScreeningCase, ...]) -> tuple[ScreeningCase, ...]:
     """The cases as retuned (each with its tuned measurement); empty without trimmers."""
     return tuple(
-        ScreeningCase(case.case_id, case.component_factors, case.tuning.measurement)
+        ScreeningCase(case.case_id, case.component_factors, case.tuning.measurement, mask=case.mask)
         for case in cases
         if case.tuning is not None
     )

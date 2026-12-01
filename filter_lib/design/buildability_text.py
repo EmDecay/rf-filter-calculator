@@ -9,19 +9,23 @@ every text here.
 
 from __future__ import annotations
 
+import math
+
 from ..bandpass.response_check_text import SHAPE_NOT_CHECKED_TEXT
 from ..shared.band_presets import mask_check_text
+from ..shared.build_limits import Z_FRACTION
 from ..shared.build_output_formatting import PARASITIC_PREDICTION
 from ..shared.capacitor_grades import BELOW_SMALLEST_SOURCED_REASON
-from ..shared.circuit_display_names import format_name_list
+from ..shared.circuit_display_names import display_component_name, format_name_list
 from ..shared.cli_argument_parsers import (
     FORMAT_FLAG,
     NO_MATCH_FLAG,
     RAW_FLAG,
     RESONATOR_IMPEDANCE_FLAGS,
 )
-from ..shared.cli_build_options import SIM_BUILD_FLAG
+from ..shared.cli_build_options import INDUCTOR_Q_FLAG, SIM_BUILD_FLAG
 from ..shared.eseries import SUB_PF_CLI_FLAG, SUB_PF_OPTION_LABEL
+from ..shared.formatting import format_frequency
 from ..shared.inductor_suggestion import (
     AUTO,
     BUILD_INDUCTORS_FLAG,
@@ -29,6 +33,7 @@ from ..shared.inductor_suggestion import (
     INDUCTOR_SUGGESTIONS_FLAG,
     KIND_LABELS,
 )
+from ..shared.physical_input_limits import MAX_COMPONENT_Q, MIN_COMPONENT_Q
 from .coupler_option_inputs import (
     COUPLER_PARTS_FLAG,
     COUPLER_PARTS_LABEL,
@@ -46,6 +51,7 @@ from .inductor_option_inputs import (
     INDUCTOR_DETAIL_LABEL,
 )
 from .render_options import (
+    BUILD_INDUCTOR_Q_LABEL,
     BUILD_OPTION_LABEL,
     ESERIES_OPTION_LABEL,
     FORMAT_OPTION_LABEL,
@@ -139,6 +145,7 @@ ADJUSTABLE_END_OFFER = (
     f"more trimmers, when {ADJUSTABLE_END_SETTING}."
 )
 BUILD_HINT = control_hint(BUILD_OPTION_LABEL, SIM_BUILD_FLAG)
+INDUCTOR_Q_HINT = control_hint(BUILD_INDUCTOR_Q_LABEL, INDUCTOR_Q_FLAG)
 # The tank impedance control (its wizard and web label is the coupling advice's too).
 RESONATOR_IMPEDANCE_LABEL = "Resonator impedance"
 RESONATOR_IMPEDANCE_HINT = control_hint(RESONATOR_IMPEDANCE_LABEL, RESONATOR_IMPEDANCE_FLAGS[0])
@@ -289,6 +296,33 @@ def over_limit_pct(pct, limit_pct: float) -> str:
     return f"{float(exact):.15f}%"
 
 
+def over_limit_db(value_db: float, limit_db: float) -> str:
+    """``1.503 dB``: a figure above its limit, with as many decimals as it takes to show it
+    above (``1.50 dB`` against a 1.5 dB limit would read as a pass)."""
+    for digits in range(2, 16):
+        if round(value_db, digits) > limit_db:
+            return f"{value_db:.{digits}f} dB"
+    return f"{value_db!r} dB"
+
+
+def case_text(case_id: str) -> str:
+    """A tolerance case in words: ``with every part at the low end of its tolerance``."""
+    kind, _, rest = case_id.partition(":")
+    if case_id == "nominal":
+        return "with every part at its nominal value"
+    if kind == "coherent" and rest in ("low", "high"):
+        return f"with every part at the {rest} end of its tolerance"
+    if kind == "one":
+        name, _, direction = rest.rpartition(":")
+        if name and direction in ("low", "high"):
+            return (
+                f"with {display_component_name(name)} alone at the {direction} end of its tolerance"
+            )
+    if kind == "sample" and rest.isdigit():
+        return f"in random tolerance case {int(rest)}"
+    raise ValueError(f"unknown tolerance case {case_id!r}")
+
+
 def coupler_error_line(
     parts: tuple[str, ...], worst_case: str, limit_pct: float, offer: str = ""
 ) -> str:
@@ -409,26 +443,194 @@ def split_outside_range_line(count: int, total: int) -> str:
 
 
 def unresolved_cases_line(count: int, total: int) -> str:
-    """Build cases whose measurement did not converge."""
+    """Build cases whose measurement did not converge (judged against no build limit)."""
     return _line(
         NOT_CHECKED,
-        f"a single passband in {_of_cases(count, total)}. Their measurement did not converge, "
-        "so it does not settle whether the passband is single.",
+        f"{_of_cases(count, total)}. Their measurement did not converge, so it settles neither "
+        "whether the passband is single nor how far it moves.",
     )
 
 
-def build_limits_line(category: str, band: str | None) -> str:
-    """The build limits a build simulation does not assess yet (spec section 13)."""
-    limits = [f"whether part tolerances move {_landmark(category)} by more than a limit"]
-    if band is not None:
-        limits.append(f"whether every tolerance case keeps the {band} band inside the passband")
+# Z, as a percentage of the reference bandwidth or cutoff.
+Z_PERCENT = Z_FRACTION * 100
+
+
+def _moving_landmark(category: str) -> tuple[str, str]:
+    """What moves (a band-pass edge or bandwidth, a ladder's cutoff) and what Z is of."""
     if category == "bandpass":
-        limits.append("the loss with the chosen parts")
-    listed = limits[0] if len(limits) == 1 else ", ".join(limits[:-1]) + f" and {limits[-1]}"
-    these = "this limit" if len(limits) == 1 else "these limits"
+        return "a -3 dB edge or the -3 dB bandwidth", "the bandwidth"
+    return "the -3 dB cutoff", "the calculated design's -3 dB cutoff"
+
+
+def passband_moved_line(
+    category: str,
+    count: int,
+    total: int,
+    limit_hz: float,
+    worst_pct: float,
+    worst_shift_hz: float,
+    worst_case: str,
+) -> str:
+    """Build cases whose passband landmark moves by more than Z (spec section 13)."""
+    moves, of = _moving_landmark(category)
+    return _line(
+        MISSED_LIMIT,
+        f"how far the passband moves in the build simulation: in {_of_cases(count, total)} "
+        f"{moves} moves by more than {Z_PERCENT:g}% of {of} ({format_frequency(limit_hz)}); "
+        f"the most, {over_limit_pct(worst_pct, Z_PERCENT)} "
+        f"({format_frequency(abs(worst_shift_hz))}), {case_text(worst_case)}.",
+    )
+
+
+# Why a landmark could not be measured, as ``landmark_not_measured_line`` says it.
+LANDMARK_AT_SWEEP_END = "lies at the end of the simulated frequencies"
+LANDMARK_NOT_FOUND = "was not found in the simulated frequencies"
+LANDMARK_NOT_QUALIFIED = f"lies where the chosen parts are {PARASITIC_PREDICTION}"
+LANDMARK_NO_REFERENCE = (
+    "cannot be compared: the calculated design's own -3 dB cutoff was not measured"
+)
+
+
+def landmark_not_measured_line(category: str, count: int, total: int, why: str) -> str:
+    """Build cases whose landmark could not be measured against Z; ``why`` says where it lies
+    (``LANDMARK_*``, joined with "or")."""
+    moves, _of = _moving_landmark(category)
     return _line(
         NOT_CHECKED,
-        f"{listed}. The build simulation does not assess {these} yet.",
+        f"how far the passband moves in {_of_cases(count, total)}. In them {moves} {why}.",
+    )
+
+
+def _band_text(band: str, band_hz: tuple[float, float]) -> str:
+    return f"the {band} band ({format_frequency(band_hz[0])} to {format_frequency(band_hz[1])})"
+
+
+def built_mask_missed_line(
+    band: str,
+    band_hz: tuple[float, float],
+    count: int,
+    total: int,
+    limit_db: float,
+    worst_drop_db: float,
+    worst_hz: float,
+    worst_case: str,
+) -> str:
+    """Build cases in which the response over a preset's sourced band falls below the case's
+    reference peak by more than the passband limit (spec section 13)."""
+    return _line(
+        MISSED_LIMIT,
+        f"{_band_text(band, band_hz)} inside the passband in the build simulation: in "
+        f"{_of_cases(count, total)} the response somewhere in the band falls more than "
+        f"{limit_db:g} dB below the case's own reference peak; the most, "
+        f"{over_limit_db(worst_drop_db, limit_db)} at {format_frequency(worst_hz)}, "
+        f"{case_text(worst_case)}.",
+    )
+
+
+def built_mask_not_checked_line(band: str, count: int, total: int) -> str:
+    """Build cases whose response over a preset's sourced band could not be judged."""
+    return _line(
+        NOT_CHECKED,
+        f"whether the {band} band stays inside the passband in {_of_cases(count, total)}. Their "
+        f"reference peak or the band lies where the chosen parts are {PARASITIC_PREDICTION}, "
+        "or the search for the band's lowest gain did not converge.",
+    )
+
+
+# Beside a missed loss limit: what lies beyond the calculator (spec section 13).
+DISTRIBUTED_RESONATORS = (
+    "Distributed resonators (helical, cavity) are a possibility outside this calculator."
+)
+
+
+def loss_limit_line(
+    part: str,
+    inductors: tuple[str, ...],
+    stated_q: float,
+    test_hz: float,
+    model_hz: float,
+    loss_db: float,
+    limit_db: float,
+    qu_for_limit: float | None,
+) -> str:
+    """The loss with a coil at its stated minimum Q above the loss limit: the scenario row
+    that decides it when the build did not give every resonator a Q (spec section 11)."""
+    if test_hz == model_hz:
+        where = f"Its maker states that Q at {format_frequency(test_hz)}."
+    else:
+        where = (
+            f"Its maker states that Q at {format_frequency(test_hz)}; its Q at "
+            f"{format_frequency(model_hz)} is not stated."
+        )
+    needed = (
+        ""
+        if qu_for_limit is None
+        else f" The model needs a resonator Q of {math.ceil(qu_for_limit)} to stay within the "
+        "limit."
+    )
+    return _line(
+        MISSED_LIMIT,
+        f"the loss with the chosen coils: with {part} ({_names(inductors)}) at its stated "
+        f"minimum Q of {stated_q:g}, the added loss at f₀ is {over_limit_db(loss_db, limit_db)} "
+        f"(limit {limit_db:g} dB). {where}{needed} {DISTRIBUTED_RESONATORS}",
+    )
+
+
+def build_loss_limit_line(loss_db: float, limit_db: float, worst_case: str) -> str:
+    """The build's loss above the loss limit, when the build gave every resonator a Q."""
+    return _line(
+        MISSED_LIMIT,
+        f"the loss in the build simulation: {case_text(worst_case)}, the loss at the "
+        f"passband's reference peak is {over_limit_db(loss_db, limit_db)} (limit "
+        f"{limit_db:g} dB), with the Q the build simulation gives each resonator. "
+        f"{DISTRIBUTED_RESONATORS}",
+    )
+
+
+def loss_not_stated_line(part: str, inductors: tuple[str, ...]) -> str:
+    """A coil whose maker states no Q, so its loss is not known (the other rows still count)."""
+    return _line(
+        NOT_CHECKED,
+        f"the loss with {part} ({_names(inductors)}). Its maker states no Q; give "
+        f"{INDUCTOR_Q_HINT} with {BUILD_HINT} to check the loss with a Q you choose.",
+    )
+
+
+def loss_no_part_line(inductors: tuple[str, ...]) -> str:
+    """Inductors with no chosen part, so no stated Q gives their loss."""
+    return _line(
+        NOT_CHECKED,
+        f"the loss with the coils of {_names(inductors)}. No part is chosen for "
+        f"{_plural(inductors, 'it', 'them')}, so no stated Q gives the loss.",
+    )
+
+
+# Why a coil's stated Q gives no loss figure (``loss_unavailable_line``).
+LOSS_OUTSIDE_NUMERIC_RANGE = (
+    "At its stated Q the gain at f₀ is outside the numeric range the calculator can evaluate"
+)
+
+
+def unusable_rating_reason(stated_q: float) -> str:
+    """A stated Q outside the range every Q input must lie in."""
+    return (
+        f"Its stated Q ({stated_q:g}) is outside the {MIN_COMPONENT_Q:g} to "
+        f"{MAX_COMPONENT_Q:g} the calculator accepts"
+    )
+
+
+def loss_unavailable_line(part: str, inductors: tuple[str, ...], why: str) -> str:
+    """A coil whose stated Q gives no loss figure; ``why`` says why (a sentence, no stop)."""
+    return _line(NOT_CHECKED, f"the loss with {part} ({_names(inductors)}). {why}.")
+
+
+def build_loss_not_checked_line(count: int) -> str:
+    """A build with Q for every resonator whose cases give no usable loss figure."""
+    return _line(
+        NOT_CHECKED,
+        f"the loss in the build simulation. None of the {count} simulated cases has a "
+        "converged reference peak where the chosen parts are qualified, so the loss with the "
+        "Q the build gives each resonator is not settled.",
     )
 
 

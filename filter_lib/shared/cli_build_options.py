@@ -1,6 +1,6 @@
 """CLI definitions and conversion for the build simulation (--sim-build) and SPICE."""
 
-from argparse import Action, ArgumentParser, Namespace
+from argparse import Action, ArgumentParser, ArgumentTypeError, Namespace
 from typing import Any
 
 from .cli_aliases import SPICE_REALIZATION_CHOICES, resolve_spice_realization
@@ -8,6 +8,25 @@ from .inductor_suggestion import BUILD_INDUCTOR_CHOICES, BUILD_INDUCTORS_FLAG, B
 
 # The build simulation's flag, as other texts name it.
 SIM_BUILD_FLAG = "--sim-build"
+INDUCTOR_Q_FLAG = "--inductor-q"
+
+
+# The word ``--inductor-q`` takes for each built part's stated minimum Q (plan decision PD7).
+INDUCTOR_Q_STATED_WORD = "stated"
+INDUCTOR_Q_PARSE_MESSAGE = (
+    f'--inductor-q must be a number (0.01 to 1e9) or the word "{INDUCTOR_Q_STATED_WORD}"'
+)
+
+
+def parse_inductor_q(text: str) -> float | str:
+    """``--inductor-q``: exactly the word ``stated``, or a number (its range is checked by
+    ``BuildConfig`` with every other Q, as for the wizard and the web)."""
+    if text == INDUCTOR_Q_STATED_WORD:
+        return INDUCTOR_Q_STATED_WORD
+    try:
+        return float(text)
+    except ValueError:
+        raise ArgumentTypeError(INDUCTOR_Q_PARSE_MESSAGE) from None
 
 
 class _StoreSpiceRealization(Action):
@@ -47,13 +66,16 @@ def add_build_analysis_args(parser: ArgumentParser) -> None:
         "and 10 for toroid windings and calculated values)",
     )
     parser.add_argument(
-        "--inductor-q",
+        INDUCTOR_Q_FLAG,
         dest="build_inductor_q",
-        type=float,
+        type=parse_inductor_q,
         default=None,
         metavar="Q",
         help="Inductor Q for --sim-build and nominal-build SPICE, 0.01 to 1e9, at "
-        "--loss-reference-frequency. Omit for lossless inductors",
+        f"--loss-reference-frequency; or '{INDUCTOR_Q_STATED_WORD}': each suggested chip "
+        "inductor or air-core coil the build uses gets its maker's stated minimum Q (a "
+        "toroid winding or a calculated value stays lossless, with the reason). Not with "
+        "--qu/--ql/--qc. Omit for lossless inductors",
     )
     parser.add_argument(
         "--capacitor-q",
@@ -145,14 +167,18 @@ def _port_help(port: str) -> str:
 def make_build_config(args: Namespace):
     """Translate parsed CLI controls into a validated ``BuildConfig``."""
     from .build_simulation import BuildConfig
+    from .build_types import STATED_INDUCTOR_Q
     from .parsing import parse_frequency, parse_impedance
 
     source_arg = getattr(args, "build_source_resistance", None)
     load_arg = getattr(args, "build_load_resistance", None)
     reference_arg = getattr(args, "build_reference_frequency", None)
+    inductor_q = getattr(args, "build_inductor_q", None)
+    stated = inductor_q == INDUCTOR_Q_STATED_WORD
     return BuildConfig(
         inductor_tolerance_pct=getattr(args, "build_inductor_tolerance_pct", None),
-        inductor_q=getattr(args, "build_inductor_q", None),
+        inductor_q=None if stated else inductor_q,
+        inductor_q_mode=STATED_INDUCTOR_Q if stated else None,
         capacitor_q=getattr(args, "build_capacitor_q", None),
         source_resistance_ohm=(
             parse_impedance(str(source_arg), label="Simulation source resistance")

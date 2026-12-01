@@ -246,3 +246,71 @@ def test_a_cancel_inside_the_adjustable_search_stops_the_design_quickly(
         design(request, should_cancel=should_cancel)
     assert state["set_at"] is not None
     assert time.perf_counter() - state["set_at"] < 0.25 * _machine_speed_factor()
+
+
+# Phase 10's loops (plan rule 10): the Qu needed is solved once per synthesis, and a band
+# preset's build measures each case's sourced band. A nine-resonator 2 m preset build (95
+# cases, each band refined) fits the web's time limit, and a cancel inside either loop stops
+# the design within a fraction of a second.
+NINE_2M_BUILD = DesignRequest(
+    "bandpass",
+    "chebyshev",
+    "top",
+    None,
+    50.0,
+    9,
+    0.1,
+    band="2m",
+    eseries="E24",
+    run_build_analysis=True,
+)
+
+
+@pytest.mark.runtime_budget
+def test_a_nine_resonator_preset_build_with_its_band_measured_fits_the_web_timeout():
+    speed = _machine_speed_factor()
+    started = time.perf_counter()
+    outcome = design(NINE_2M_BUILD)
+    elapsed = time.perf_counter() - started
+
+    cases = outcome.build_analysis.cases
+    assert len(cases) == 95
+    assert all(case.mask is not None and case.mask.converged for case in cases)
+    limit = WEB_TIMEOUT_S * speed
+    assert elapsed < limit, f"{elapsed:.1f} s, over the {limit:.1f} s this machine is allowed"
+
+
+def _cancel_on_entry(monkeypatch, module, name: str):
+    """A cancellation flag set when ``module.name`` is first called; the time it was set."""
+    state = {"set_at": None}
+    inner = getattr(module, name)
+
+    def entering(*args, **kwargs):
+        if state["set_at"] is None:
+            state["set_at"] = time.perf_counter()
+        return inner(*args, **kwargs)
+
+    monkeypatch.setattr(module, name, entering)
+    return state, lambda: state["set_at"] is not None
+
+
+@pytest.mark.runtime_budget
+def test_a_cancel_inside_the_band_measurement_stops_the_build_quickly(monkeypatch):
+    from filter_lib.shared import tolerance_screening
+
+    state, should_cancel = _cancel_on_entry(monkeypatch, tolerance_screening, "measure_mask")
+    with pytest.raises(DesignCancelled):
+        design(NINE_2M_BUILD, should_cancel=should_cancel)
+    assert state["set_at"] is not None
+    assert time.perf_counter() - state["set_at"] < 0.25 * _machine_speed_factor()
+
+
+@pytest.mark.runtime_budget
+def test_a_cancel_inside_the_qu_solve_stops_the_design_quickly(monkeypatch):
+    from filter_lib.bandpass import model_diagnostics
+
+    state, should_cancel = _cancel_on_entry(monkeypatch, model_diagnostics, "qu_needed")
+    with pytest.raises(DesignCancelled):
+        design(NINE_2M_BUILD, should_cancel=should_cancel)
+    assert state["set_at"] is not None
+    assert time.perf_counter() - state["set_at"] < 0.25 * _machine_speed_factor()

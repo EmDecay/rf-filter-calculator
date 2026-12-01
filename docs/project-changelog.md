@@ -199,8 +199,9 @@ only labels changed.
   has none; `compact` the best on one line; `none` leaves them out of every output. `full`
   and `compact` need table output; JSON always lists up to three per kind and CSV the best.
 - **Added `--build-inductors {auto,toroid,air-coil,chip,calculated}`** (default `auto`; wizard
-  and web **Inductors in the build**, which the web reads only while **Simulate the built
-  filter** is ticked): what `--sim-build` and the chosen-parts deck use for each inductor. It
+  and web **Inductors in the build**, which the web page reads only while **Simulate the built
+  filter** is ticked and the SPICE – chosen parts download always reads): what `--sim-build`
+  and the chosen-parts deck use for each inductor. It
   needs `--sim-build` or `--format spice` and is refused with an exact deck (the web's
   SPICE – calculated values and response-data downloads leave it out). A forced kind
   without a part simulates the calculated value and says why; a forced kind with
@@ -889,6 +890,92 @@ only labels changed.
 - **Docs.** [Aligning adjustable couplers and ends](tips-and-best-practices.md#aligning-adjustable-couplers-and-ends),
   sourced from the alignment guide on the evidence page ([DISHAL-1951, HAGENSEN-MWJ](component-data-sources-band-edges.md#design-citations)).
 
+### Band-pass loss and the build-level verdict
+
+- **Added: the band-pass loss block.** After the insertion-loss comparison every band-pass
+  table prints `Resonator Qu needed for added loss at f₀: 556 for 1 dB, 277 for 2 dB, 184 for
+  3 dB` (the 144 MHz, 5 MHz design): the uniform resonator Qu, as one series resistance per tank
+  inductor at f₀, that gives that added loss in the calculated circuit, solved by bisection in
+  log Qu over 1 to 1e9 once the loss is seen to fall at every step of a 10-per-decade grid,
+  to within 0.001 dB, and rounded up; otherwise `unavailable` with the reason. Then `With each
+  suggested coil at its stated minimum Q (capacitors lossless):` and one row per distinct
+  suggested coil, naming the part, its inductors, its stated minimum Q, the maker's test
+  frequency and the model frequency (`…; the part's Q at f₀ is not stated` when they differ); a
+  toroid winding's row says its maker states no Q. JSON adds `qu_needed` and `stated_q_loss`.
+  The chip and air-coil caveat now reads `Not checked: Q in part selection (the maker's minimum
+  Q is shown; it does not affect which part is chosen), …`.
+- **Added: the 1.5 dB loss limit** in the band-pass verdict (ladder loss is not judged). The
+  build's own loss decides when the build gave every resonator a Q (an entered `--inductor-q`,
+  a build resonator Q, the design's resonator Q model from `--qu`/`--ql`/`--qc`, or
+  `--inductor-q stated` with every coil rated): the highest loss at a case's reference peak,
+  over the cases whose measurement converged with that peak where the chosen parts are
+  qualified; with none, "Not checked: the loss in the build simulation. …", never the coils
+  instead. Otherwise (also with `--capacitor-q` alone, which leaves the coils lossless) the
+  worst stated-Q row decides. The missed line names the part, its stated Q and where it is
+  stated, the Qu the model needs to stay within the limit, and that distributed resonators
+  (helical, cavity) are a possibility outside the calculator; a coil with no stated Q, no part,
+  or a stated Q outside 0.01 to 1e9 gives its own "Not checked" line. Default
+  outputs can now miss this limit: the 2 m preset gives 4.14 dB with the 1812SMS-56NGLC air
+  coil at its stated Q of 100.
+- **Added `--inductor-q stated`** (wizard and web: **Inductor Q from**, "Each part's stated
+  minimum Q", beside **Inductor Q**; web field `build_inductor_q_mode`, `entered` or `stated`).
+  Each chip inductor or air-core coil the build uses gets its maker's stated minimum Q as the
+  series resistance of its inductance at the frequency where the Q values apply; a toroid
+  winding, a calculated value or a stated Q outside 0.01 to 1e9 stays lossless, with the
+  reason. It applies where a numeric inductor Q does (`--sim-build`, the chosen-parts SPICE
+  deck), is refused with a number or with `--qu`/`--ql`/`--qc`, and combines with
+  `--capacitor-q` and `--loss-reference-frequency`; tank sizing never changes with it. Build
+  JSON adds `build_model.inductor_q_mode` and `inductor_q_by_part` (each inductor's Q, its
+  source and any lossless reason); `effective_loss_model.source` is `stated_minimum_q`.
+- **Changed: the web's SPICE – chosen parts download reads the build fields it uses** (part Q,
+  **Inductor Q from**, the Q frequency, the simulation resistances and **Inductors in the
+  build**) whether or not **Simulate the built filter** is ticked, as `--format spice` takes those
+  flags; those fields stay shown when the build is unticked, and the build's own tolerance-run
+  fields (inductor tolerance, extra random cases, seed, frequency points) show only with it.
+  The page itself still reads the build fields only while the build is ticked.
+- **Changed: the CLI refuses resonator Q with part Q in the shared words** the wizard, web and
+  `DesignRequest` use, naming both the controls and the flags.
+- **Changed: the build-level verdict judges every tolerance case** (every filter type). The
+  "build simulation does not assess these limits yet" line is removed, so a build can reach
+  the last headline (`lp ch pi 30MHz -n 5 -r 0.1 -e E24 --sim-build`). Each case, after
+  retuning its trimmers, is classified exactly once: a failure (a clamped trimmer, a split
+  passband within the qualified frequencies, the passband moved by more than Z, a preset's band
+  below the case's reference peak less the passband limit), else not checked (measurement not
+  converged, a split shown only beyond the qualified frequencies, a landmark at the sweep's end,
+  not found or outside the qualified range, a band that could not be judged or was not
+  measured), else met. Z is 10% of the reference: band-pass, either −3 dB edge or the bandwidth
+  against the design's own edges; ladders of every type, presets and entered cutoffs alike, the
+  case's −3 dB cutoff against the calculated design's own −3 dB cutoff as the build measures it
+  (JSON `simulated.measurement.cutoff_hz`; owner decision PD28: a Chebyshev ripple edge is no
+  stable landmark once tolerances and coil losses act). A preset's band is judged over the
+  sourced band in each built case, with no allowance (the exact design's mask check keeps its
+  0.001 dB). The lines count cases and name the limiting
+  case ("with every part at the low end of its tolerance"); the unresolved-cases line now says
+  the measurement settles neither the split nor the movement. Build JSON adds each case's
+  `limits` (status, failures, not-checked codes, `z`, the `mask` record with the band's lowest
+  gain and its lowest interior minimum, `interior_minimum_gain_db`) and
+  `tolerance_analysis.build_limits` (counts and limiting cases). HP 450 MHz n = 9 T now also
+  misses Z in one case besides its 18 split cases.
+- **Python API.** New modules `bandpass/loss_display.py` (the loss block and
+  `stated_q_loss`) and `design/inductor_q_option_inputs.py` (the "Inductor Q from" label,
+  choices and help); `model_diagnostics.py` gains `qu_needed`, `loss_figures`,
+  `stated_q_scenarios`, `LossFigures`, `LossScenario` and `LOSS_LIMIT_DB`;
+  `DesignResult.loss`; `BuildConfig.inductor_q_mode` with `STATED_INDUCTOR_Q`; `LossModel`
+  gains `inductor_q_mode`, `inductor_qs` and `inductor_q_for`, and `loss_model` takes `parts=`;
+  `build_limits.py` gains the ladder Z, `case_mask`, `case_limits` and `build_limits`;
+  `MaskMeasurement` and `ScreeningCase.mask`. The verdict texts `loss_limit_line`,
+  `build_loss_limit_line`, `build_loss_not_checked_line`, `loss_not_stated_line`,
+  `loss_no_part_line`, `loss_unavailable_line`, `passband_moved_line`,
+  `landmark_not_measured_line`, `built_mask_missed_line` and `built_mask_not_checked_line`
+  replace `build_limits_line`.
+- **Tests.** `tests/test_bandpass_loss_requirements.py` (the Qu solve, scenario rows and
+  which figure decides, against the independent circuit of `tests/bandpass_loss_oracle.py`),
+  `tests/build_limits_oracle.py` (each build case rebuilt and judged with its own landmark
+  searches) with `tests/test_build_limits.py` (Z for ladders and band-pass, the per-case mask,
+  the classification), `tests/test_web_stated_inductor_q.py` and
+  `tests/test_wizard_stated_inductor_q.py`; the buildable acceptance matrix fixes each cell's
+  build-level counts.
+
 ### Changed
 
 Wording now follows the terms used in the ARRL Handbook (102nd edition, chapter 10) and common
@@ -913,9 +1000,10 @@ RF practice. Flags, choice values, JSON keys, and CSV columns are unchanged.
   "response type". "Filter type" now means only low-pass, high-pass, or band-pass.
 - Band-pass coupling is **top-coupled** instead of "Top-C" in the table (`Coupling:
   Top-coupled (series capacitors)`), the rejection note, the wizard and web, and the help.
-- The build simulation's conflict message says "Use either resonator Q or the build
-  simulation's inductor and capacitor Q, not both", so it is not confused with the resonator
-  inductor and capacitor Q.
+- Giving resonator Q with part Q is refused on every surface (CLI, wizard, web and
+  `DesignRequest`) with one message that names both the controls and the flags: "Use either
+  resonator Q ("Qu", "Resonator inductor Q", "Resonator capacitor Q"; --qu, --ql, --qc) or part
+  Q ("Inductor Q", "Capacitor Q"; --inductor-q, --capacitor-q), not both".
 - Filter theory lists the ARRL Handbook names for each ladder: low-pass Pi is capacitor-input
   and T is inductor-input; high-pass T is capacitor-input and Pi is inductor-input.
 

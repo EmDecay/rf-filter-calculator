@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from filter_lib.design.inductor_q_option_inputs import INDUCTOR_Q_ENTERED
 from filter_lib.design.option_applicability import (
     ALLOW_SUB_PF,
     BUILD,
@@ -54,6 +55,15 @@ CSV_WITH_BUILD_MESSAGE = "CSV cannot include the build simulation. Save as Text 
 JSON_DOCUMENT = "json"
 CSV_DOCUMENT = "csv"
 # The response data file (``--plot-data``) is one of the shared ``RESPONSE_DOCUMENTS``.
+
+
+def build_inductor_q_mode(choice: str) -> str | None:
+    """``BuildConfig.inductor_q_mode`` for an "Inductor Q from" choice.
+
+    The entered value (the default) is no mode, as without ``--inductor-q stated``; any
+    other choice is passed on, so ``BuildConfig`` refuses one it does not know.
+    """
+    return None if choice == INDUCTOR_Q_ENTERED else choice
 
 
 class DesignInputsMixin:
@@ -183,6 +193,7 @@ class DesignInputsMixin:
         return BuildConfig(
             inductor_tolerance_pct=self.build_inductor_tolerance_pct,
             inductor_q=self.build_inductor_q,
+            inductor_q_mode=build_inductor_q_mode(self.build_inductor_q_mode),
             capacitor_q=self.build_capacitor_q,
             source_resistance_ohm=self.build_source_resistance_ohm,
             load_resistance_ohm=self.build_load_resistance_ohm,

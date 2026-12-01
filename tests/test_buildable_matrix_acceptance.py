@@ -27,7 +27,7 @@ from tests.cli_parity_helpers import cli_stdout
 # oracle's within this relative tolerance (both calibrations converge far tighter).
 CALIBRATED_REL = 1e-6
 
-IMPLEMENTED_THROUGH_PHASE = 9
+IMPLEMENTED_THROUGH_PHASE = 10
 LAST_PHASE = 11
 FIXTURE = Path(__file__).parent / "fixtures" / "buildable_matrix_expectations.json"
 INDUCTOR_KINDS = ("toroid", "air-coil", "chip")
@@ -157,7 +157,8 @@ EVIDENCE_VALUES = {
     ("hf-stress-forced", "capacitors"): 7,
     ("hf-stress-forced", "couplers"): 7,
     ("hf-stress-forced", "end_coupling"): 8,
-    ("hf-stress-forced", "verdict"): 6,
+    # Phase 10 adds its loss line (its toroid's maker states no Q).
+    ("hf-stress-forced", "verdict"): 10,
     ("hf-stress-forced", "loss"): 10,
     **{
         (cell, "loss"): 10
@@ -503,54 +504,230 @@ def _cell_json(monkeypatch, capsys, argv: list[str]) -> dict:
     return _FULL_RUNS[key]
 
 
+# Z (spec section 13); a built case's band must reach its level with no allowance.
+Z_FRACTION = 0.1
+CATEGORIES = {"lp": "lowpass", "hp": "highpass", "bp": "bandpass"}
+
+
+def _qualified(value, qualified) -> bool:
+    return value is not None and (qualified is None or qualified[0] <= value <= qualified[1])
+
+
+def _case_outcome(case: dict, data: dict, category: str, qualified) -> dict:
+    """One case of the build JSON judged against the build limits from its own figures.
+
+    The case is judged after retuning (its tuning's measurement) when it has trimmers. A
+    failure: a trimmer clamped, a split within the qualified frequencies, a landmark beyond Z
+    (band-pass edges or bandwidth; a ladder's -3 dB cutoff against the calculated circuit's), the
+    preset's band below the case's reference peak less the limit. Otherwise not checked: unresolved, a split
+    shown only beyond the qualified frequencies, a landmark not measured, a band not judged.
+    """
+    judged = (case["tuning"] or case)["measurement"]
+    failures, not_checked = [], []
+    if case["tuning"] is not None and not case["tuning"]["all_trimmers_in_range"]:
+        failures.append("trimmer_out_of_range")
+    settled = judged["measurement_converged"] or judged["separate_ranges_held"]
+    fraction = None
+    if judged["connected_region_count"] > 1 and settled:
+        if _shown_inside(judged, qualified):
+            failures.append("split_passband")
+        else:
+            not_checked.append("split_outside_qualified_range")
+    elif not judged["measurement_converged"]:
+        not_checked.append("unresolved_cases")
+    elif judged["edge_at_simulation_grid_boundary"] or not _qualified(
+        judged["reference_peak_frequency_hz"], qualified
+    ):
+        not_checked.append("landmark_not_measured")
+    else:
+        if category == "bandpass":
+            low, high = judged["f_low_hz"], judged["f_high_hz"]
+            if _qualified(low, qualified) and _qualified(high, qualified):
+                reference = data["bandwidth_hz"]
+                shifts = (
+                    low - data["f_low_hz"],
+                    high - data["f_high_hz"],
+                    (high - low) - reference,
+                )
+                fraction = max(abs(shift) for shift in shifts) / reference
+        else:
+            # PD28: the case's -3 dB cutoff against the calculated circuit's own.
+            exact = data["simulated"]["measurement"]
+            landmark = judged["cutoff_hz"]
+            reference = exact["cutoff_hz"]
+            usable = (
+                exact["measurement_converged"] and not exact["edge_at_simulation_grid_boundary"]
+            )
+            if usable and reference is not None and _qualified(landmark, qualified):
+                fraction = abs(landmark - reference) / reference
+        if fraction is None:
+            not_checked.append("landmark_not_measured")
+        elif fraction > Z_FRACTION:
+            failures.append("passband_moved")
+    margin = None
+    mask = case["limits"]["mask"]
+    if data.get("band_preset") is not None:
+        # A case whose band was not measured has no figures, and is never judged as passing.
+        band = mask.get("band_hz") or (None, None)
+        judgeable = (
+            "band_hz" in mask
+            and judged["measurement_converged"]
+            and _qualified(judged["reference_peak_frequency_hz"], qualified)
+            and _qualified(band[0], qualified)
+            and _qualified(band[1], qualified)
+            and mask["minimum_converged"]
+        )
+        if judgeable:
+            limit = data["band_preset"]["passband_limit_db"]
+            margin = mask["minimum_gain_db"] - (judged["reference_peak_gain_db"] - limit)
+            if margin < 0:
+                failures.append("built_mask_missed")
+        elif "unresolved_cases" not in not_checked:
+            not_checked.append("built_mask_not_checked")
+    status = "missed" if failures else "not_checked" if not_checked else "met"
+    return {
+        "id": case["case_id"],
+        "status": status,
+        "failures": failures,
+        "not_checked": not_checked,
+        "fraction": fraction,
+        "margin": margin,
+    }
+
+
+def _shown_inside(measurement: dict, qualified) -> bool:
+    """Whether a split's reference peak and two of its ranges lie within the qualified range."""
+    if qualified is None:
+        return True
+    low, high = qualified
+    peak = measurement["reference_peak_frequency_hz"]
+    if peak is None or not low <= peak <= high:
+        return False
+    inside = [
+        (item["f_low_hz"] is None or item["f_low_hz"] <= high)
+        and (item["f_high_hz"] is None or item["f_high_hz"] >= low)
+        for item in measurement["half_power_regions"]
+    ]
+    return sum(inside) > 1
+
+
 def _check_build(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
     """The build's facts the verdict reads, from its own per-case records.
 
-    Each case is judged by its response after retuning its trimmers when it has any, else by
-    its response. A split passband counts when the measurement converged or its last two
-    refinement passes both found it, and when its reference peak and two of its ranges lie
-    within the qualified frequencies (else it is counted apart); any other case that did not
-    converge is unresolved.
+    Each case is judged from its JSON figures against Z and the preset's mask and classified
+    once (``_case_outcome``); the record counts each reason within its class and names the
+    limiting case of Z (largest shift, percent) and of the mask (margin, dB).
     """
     data = _cell_json(monkeypatch, capsys, argv)
-    cases = data["tolerance_analysis"]["cases"]
-    judged = [(case["tuning"] or case)["measurement"] for case in cases]
-    tunings = [case["tuning"] for case in cases if case["tuning"] is not None]
     qualified = data["nominal_build"]["qualified_range_hz"]
+    cases = data["tolerance_analysis"]["cases"]
+    outcomes = [_case_outcome(case, data, CATEGORIES[argv[0]], qualified) for case in cases]
+    # The classification each case publishes is the one its own figures give.
+    for case, outcome in zip(cases, outcomes):
+        published = case["limits"]
+        assert published["status"] == outcome["status"], case["case_id"]
+        assert published["failures"] == outcome["failures"], case["case_id"]
+        assert published["not_checked"] == outcome["not_checked"], case["case_id"]
 
-    def split(measurement: dict) -> bool:
-        settled = measurement["measurement_converged"] or measurement["separate_ranges_held"]
-        return measurement["connected_region_count"] > 1 and settled
+    def count(reason: str) -> int:
+        failure = reason in ("trimmer_out_of_range", "split_passband", "passband_moved")
+        failure = failure or reason == "built_mask_missed"
+        status, key = ("missed", "failures") if failure else ("not_checked", "not_checked")
+        return sum(item["status"] == status and reason in item[key] for item in outcomes)
 
-    def shown_inside(measurement: dict) -> bool:
-        if qualified is None:
-            return True
-        low, high = qualified
-        peak = measurement["reference_peak_frequency_hz"]
-        if peak is None or not low <= peak <= high:
-            return False
-        ranges = measurement["half_power_regions"]
-        inside = [
-            (item["f_low_hz"] is None or item["f_low_hz"] <= high)
-            and (item["f_high_hz"] is None or item["f_high_hz"] >= low)
-            for item in ranges
-        ]
-        return sum(inside) > 1
+    got = {
+        "cases": len(outcomes),
+        "split_passband_cases": count("split_passband"),
+        "nominal_split": "split_passband" in outcomes[0]["failures"],
+        "split_outside_qualified_range_cases": count("split_outside_qualified_range"),
+        "trimmer_out_of_range_cases": count("trimmer_out_of_range"),
+        "unresolved_cases": count("unresolved_cases"),
+        "passband_moved_cases": count("passband_moved"),
+        "landmark_not_measured_cases": count("landmark_not_measured"),
+        "mask_missed_cases": count("built_mask_missed"),
+        "mask_not_checked_cases": count("built_mask_not_checked"),
+    }
+    # The published summary, whole: every count, and both limiting cases with their figures.
+    summary = data["tolerance_analysis"]["build_limits"]
+    failures = ("split_passband", "trimmer_out_of_range", "passband_moved", "built_mask_missed")
+    unchecked = (
+        "split_outside_qualified_range",
+        "unresolved_cases",
+        "landmark_not_measured",
+        "built_mask_not_checked",
+    )
+    assert summary["failure_cases"] == {code: count(code) for code in failures}
+    assert summary["not_checked_cases"] == {code: count(code) for code in unchecked}
+    assert summary["met_cases"] == sum(item["status"] == "met" for item in outcomes)
+    measured_cases = [item for item in outcomes if item["fraction"] is not None]
+    widest = max(measured_cases, key=lambda item: item["fraction"], default=None)
+    if widest is None:
+        assert summary["z_limiting_case"] is None
+    else:
+        assert summary["z_limiting_case"]["case_id"] == widest["id"]
+        assert summary["z_limiting_case"]["largest_shift_fraction"] == pytest.approx(
+            widest["fraction"], rel=1e-9
+        )
+    margins = [item for item in outcomes if item["margin"] is not None]
+    closest = min(margins, key=lambda item: item["margin"], default=None)
+    if closest is None:
+        assert summary["mask_limiting_case"] is None
+    else:
+        assert summary["mask_limiting_case"]["case_id"] == closest["id"]
+        assert summary["mask_limiting_case"]["margin_db"] == pytest.approx(
+            closest["margin"], abs=1e-12
+        )
+    if data.get("band_preset") is None:
+        del got["mask_missed_cases"], got["mask_not_checked_cases"]
+    want = {key: value for key, value in expected.items() if not key.endswith("_limiting_case")}
+    assert got == want
+    measured = [item for item in outcomes if item["fraction"] is not None]
+    worst = max(measured, key=lambda item: item["fraction"], default=None)
+    if expected["z_limiting_case"] is None:
+        assert worst is None
+    else:
+        assert worst["id"] == expected["z_limiting_case"]["case"]
+        assert worst["fraction"] * 100 == pytest.approx(
+            expected["z_limiting_case"]["largest_shift_pct"], abs=1e-3
+        )
+    if "mask_limiting_case" in expected:
+        judged = [item for item in outcomes if item["margin"] is not None]
+        lowest = min(judged, key=lambda item: item["margin"], default=None)
+        if expected["mask_limiting_case"] is None:
+            assert lowest is None
+        else:
+            assert lowest["id"] == expected["mask_limiting_case"]["case"]
+            assert lowest["margin"] == pytest.approx(
+                expected["mask_limiting_case"]["margin_db"], abs=1e-3
+            )
 
-    assert {
-        "cases": len(cases),
-        "split_passband_cases": sum(split(item) and shown_inside(item) for item in judged),
-        "nominal_split": split(judged[0]) and shown_inside(judged[0]),
-        "split_outside_qualified_range_cases": sum(
-            split(item) and not shown_inside(item) for item in judged
-        ),
-        "trimmer_out_of_range_cases": sum(
-            not tuning["all_trimmers_in_range"] for tuning in tunings
-        ),
-        "unresolved_cases": sum(
-            not item["measurement_converged"] and not split(item) for item in judged
-        ),
-    } == expected
+
+def _check_loss(monkeypatch, capsys, argv: list[str], expected: dict) -> None:
+    """The Qu needed for 1, 2 and 3 dB and the stated-Q scenario row, from the design JSON
+    (within 0.01 in Q and 0.01 dB of the oracle's rounded figures)."""
+    data = _part_level_json(monkeypatch, capsys, argv)
+    solved = {
+        f"{item['added_loss_db']:g}": item["resonator_qu"]
+        for item in data["qu_needed"]["added_center_loss"]
+    }
+    for loss_db, qu in expected["qu_for_added_loss_db"].items():
+        if qu is None:
+            assert solved[loss_db] is None, loss_db
+        else:
+            assert solved[loss_db] == pytest.approx(qu, abs=0.01), loss_db
+    [row] = data["stated_q_loss"]
+    scenario = expected["scenario"]
+    assert row["part_name"] == scenario["part"]
+    if "not_checked" in scenario:
+        assert row["status"] == ("no_part" if scenario["part"] is None else "no_stated_q")
+        assert row["added_center_loss_db"] is None
+        return
+    assert row["status"] == "evaluated"
+    assert row["stated_q_min"] == scenario["stated_q_min"]
+    assert row["q_test_frequency_hz"] == pytest.approx(scenario["q_test_frequency_mhz"] * 1e6)
+    assert row["added_center_loss_db"] == pytest.approx(scenario["added_loss_db"], abs=0.01)
+    assert row["q_stated_at_model_frequency"] is scenario["q_at_f0_stated"]
+    assert (row["added_center_loss_db"] <= 1.5) is scenario["meets_loss_limit_1_5_db"]
 
 
 # Each verdict line's kind and the key of the fixture's verdict value it is listed under.
@@ -576,6 +753,10 @@ CASE_COUNTS = {
     "split_outside_qualified_range": "split_outside_qualified_range_cases",
     "trimmer_out_of_range": "trimmer_out_of_range_cases",
     "unresolved_cases": "unresolved_cases",
+    "passband_moved": "passband_moved_cases",
+    "landmark_not_measured": "landmark_not_measured_cases",
+    "built_mask_missed": "mask_missed_cases",
+    "built_mask_not_checked": "mask_not_checked_cases",
 }
 
 
@@ -706,6 +887,7 @@ def _check_end_coupling(monkeypatch, capsys, argv: list[str], expected: dict) ->
 
 
 CHECKERS = {
+    "loss": _check_loss,
     "end_coupling": _check_end_coupling,
     "inductors": _check_inductors,
     "capacitors": _check_capacitors,
@@ -770,16 +952,31 @@ def _mask_met_shape_not_confirmed(item: dict) -> None:
 
 
 def _split_passband_reported(item: dict) -> None:
-    """The named cell's build splits its passband, the nominal build among its cases, and its
-    verdict reports that as a missed limit (headline 3); phase 10 judges it against Z."""
+    """The named cell's build splits its passband, the nominal case among them: each split case
+    is a failure of the build limits, counted once (no case is both failed and not checked),
+    and the verdict reports it as a missed limit (headline 3)."""
     cell = next(cell for cell in _cells() if cell["id"] == item["cell"])
     build = cell["expected"]["build"]
     verdict = cell["expected"]["verdict"]
     assert build["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
     assert verdict["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
     assert build["value"]["split_passband_cases"] > 0 and build["value"]["nominal_split"]
+    assert build["value"]["unresolved_cases"] == 0
     assert verdict["value"]["headline"] == "H3"
     assert "split_passband" in verdict["value"]["missed"]
+
+
+def _loss_reported(item: dict) -> None:
+    """The named band-pass's coil, at its stated minimum Q, gives more added loss than the
+    loss limit, and its verdict misses the loss limit (headline 3)."""
+    cell = next(cell for cell in _cells() if cell["id"] == item["cell"])
+    loss = cell["expected"]["loss"]
+    verdict = cell["expected"]["verdict"]
+    assert loss["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
+    assert verdict["holds_from_phase"] <= IMPLEMENTED_THROUGH_PHASE
+    assert loss["value"]["scenario"]["meets_loss_limit_1_5_db"] is False
+    assert verdict["value"]["headline"] == "H3"
+    assert "loss_limit" in verdict["value"]["missed"]
 
 
 def _tee_on_preset(item: dict) -> None:
@@ -851,6 +1048,7 @@ NAMED_CHECKERS = {
     "S4": _adjustable_end_success,
     "S1": _tee_on_preset,
     "S2": _tapped_ends_build,
+    "F1": _loss_reported,
     "F2": _every_inductor_has_a_part,
     "F3": _sub_pf_series_capacitors,
     "F4": _split_passband_reported,

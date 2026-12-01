@@ -125,6 +125,8 @@ def test_headline_1_comes_before_a_missed_limit():
         "no_trimmer_fit",
         "passband_shape",
         "ripple",
+        # Its toroid's maker states no Q, so its loss is not checked.
+        "loss_not_stated",
         BUILD_NOT_RUN,
     ]
 
@@ -266,10 +268,11 @@ def test_headline_3_reports_a_failed_response_check_once_per_check():
     verdict = _verdict(outcome)
 
     assert verdict.headline == text.MISSES_A_LIMIT
-    [missed] = [line for line in verdict.lines if line.kind == text.MISSED_LIMIT]
-    assert missed.code == "ripple"
-    assert missed.text.startswith("Missed limit: passband ripple not confirmed: ripple ")
-    assert "(limit 0.70 dB" in missed.text
+    missed = [line for line in verdict.lines if line.kind == text.MISSED_LIMIT]
+    # The ripple once, then the loss with its coil at its stated minimum Q (1.94 dB).
+    assert [line.code for line in missed] == ["ripple", "loss_limit"]
+    assert missed[0].text.startswith("Missed limit: passband ripple not confirmed: ripple ")
+    assert "(limit 0.70 dB" in missed[0].text
 
 
 def test_headline_4_without_a_build(ladder):
@@ -284,10 +287,12 @@ def test_headline_4_without_a_build(ladder):
 
 
 def test_headline_5_needs_every_check_to_run_and_pass():
-    """No design reaches it before the build limits are assessed: one line of either blocks it."""
+    """Assumptions never block it; a built ladder whose every case meets Z reaches it."""
     assumption = Finding(text.ASSUMES, "toroid_winding", "Assumes: L1.", ("L1",))
     assert headline((assumption,)) == text.EVERY_CHECK_PASSED
     assert headline(()) == text.EVERY_CHECK_PASSED
+    built = design(_lp(eseries="E24", run_build_analysis=True, realization=FAST_BUILD))
+    assert _headline(built) == text.EVERY_CHECK_PASSED
     skipped = Finding(text.NOT_CHECKED, BUILD_NOT_RUN, "Not checked: x. Y.")
     assert headline((assumption, skipped)) == text.SOME_CHECKS_NOT_RUN
 
@@ -473,19 +478,10 @@ def test_a_result_with_a_build_keeps_its_verdict_as_a_raw_table():
     outcome = design(_lp(run_build_analysis=True, realization=FAST_BUILD))
     table = _verdict(outcome, TABLE)
 
-    assert table.headline == text.SOME_CHECKS_NOT_RUN
+    # Every case meets Z, so the build adds no line: headline 5 as a table and as a raw table.
+    assert table.headline == text.EVERY_CHECK_PASSED
     assert _verdict(outcome, RAW) == table
-    assert [line.code for line in table.lines] == ["build_limits_not_assessed", "toroid_winding"]
-    assert table.lines[0].text == text.build_limits_line("lowpass", None)
-
-
-def test_the_build_limits_line_names_the_preset_band_and_band_pass_loss():
-    line = text.build_limits_line("bandpass", "2m")
-
-    assert "the band edges" in line
-    assert "keeps the 2m band inside the passband" in line
-    assert "the loss with the chosen parts" in line
-    assert "loss" not in text.build_limits_line("lowpass", None)
+    assert [line.code for line in table.lines] == ["toroid_winding"]
 
 
 def _measurement(

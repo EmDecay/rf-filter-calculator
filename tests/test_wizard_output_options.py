@@ -7,6 +7,7 @@ ids, real disabling, focus) lives in ``test_wizard_output_option_journeys.py`` a
 
 from __future__ import annotations
 
+import re
 from itertools import product
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -35,6 +36,7 @@ from filter_lib.design.render_options import (
     SUB_PF_NEEDS_ESERIES_MESSAGE,
 )
 from filter_lib.shared.build_types import (
+    INDUCTOR_Q_MODE_WITH_NUMBER_MESSAGE,
     RESONATOR_AND_COMPONENT_Q_MESSAGE,
     SEED_NEEDS_SAMPLES_MESSAGE,
     BuildConfig,
@@ -48,6 +50,8 @@ from filter_lib.wizard.build_options import (
     parse_build_config,
 )
 from filter_lib.wizard.screens.output_options import (
+    BUILD_CHOICES,
+    BUILD_CONTROL_FLOW,
     OPTION_WIDGETS,
     OutputOptionsScreen,
     reason_id,
@@ -94,6 +98,7 @@ def _screen(
     raw: bool = False,
     build_enabled: bool = False,
     build_inductors: str = "auto",
+    inductor_q_mode: str = "entered",
     allow_sub_pf: bool = False,
     capacitor_grade: str = "standard",
     capacitor_tolerance: str = "",
@@ -121,6 +126,9 @@ def _screen(
         "#plot": _checkbox("plot", plot, focus),
         "#raw": _checkbox("raw", raw, focus),
         "#build-analysis-enabled": _checkbox("build-analysis-enabled", build_enabled, focus),
+        "#build-inductor-q-mode": _radio_set(
+            f"build-inductor-q-mode-{inductor_q_mode}", focus == "build-inductor-q-mode"
+        ),
         "#build-inductors": _radio_set(
             f"build-inductors-{build_inductors}", focus == "build-inductors"
         ),
@@ -231,16 +239,27 @@ class TestEnterNavigation:
 
         form.w[f"#{BUILD_INPUT_FLOW[0]}"].focus.assert_called_once_with()
 
-    def test_build_fields_advance_in_form_order_then_reach_the_build_inductors(self, monkeypatch):
+    def test_build_controls_advance_in_form_order_then_reach_the_build_inductors(self, monkeypatch):
+        """Enter walks the text fields, the "Inductor Q from" choice right after "Inductor
+        Q", then "Inductors in the build", as the web form orders them."""
         form = _screen(monkeypatch, build_enabled=True)
         form.screen._refresh_options()
 
-        for current, following in zip(BUILD_INPUT_FLOW, BUILD_INPUT_FLOW[1:]):
-            form.screen._on_build_input_submitted(Mock(input=Mock(id=current)))
-            form.w[f"#{following}"].focus.assert_called_once_with()
-        form.screen._on_build_input_submitted(Mock(input=Mock(id=BUILD_INPUT_FLOW[-1])))
-
-        form.w["#build-inductors"].focus.assert_called_once_with()
+        assert BUILD_CONTROL_FLOW == (
+            *(f"#{input_id}" for input_id in BUILD_INPUT_FLOW[:2]),
+            "#build-inductor-q-mode",
+            *(f"#{input_id}" for input_id in BUILD_INPUT_FLOW[2:]),
+            "#build-inductors",
+        )
+        assert BUILD_INPUT_FLOW[1] == "build-inductor-q"
+        for current, following in zip(BUILD_CONTROL_FLOW, BUILD_CONTROL_FLOW[1:]):
+            if current in BUILD_CHOICES:
+                form.w[current].has_focus = True
+                form.screen.on_key(Mock(key="enter"))
+                form.w[current].has_focus = False
+            else:
+                form.screen._on_build_input_submitted(Mock(input=Mock(id=current[1:])))
+            form.w[following].focus.assert_called_once_with()
 
     def test_other_keys_are_left_alone(self, monkeypatch):
         form = _screen(monkeypatch, focus="eseries")
@@ -524,6 +543,7 @@ class TestShowResultsStateMapping:
         state.build_sample_count = 9
         state.build_grid_points = 101
         state.build_inductors = "calculated"
+        state.build_inductor_q_mode = "stated"
         revision = state.begin_calculation()
         state.publish_success(revision, "old", {"old": True}, {"analysis": True})
 
@@ -542,6 +562,7 @@ class TestShowResultsStateMapping:
         assert (state.capacitor_grade, state.capacitor_tolerance_pct) == ("standard", None)
         assert state.stray_capacitance_f == DEFAULT_STRAY_CAPACITANCE_F
         assert state.build_inductors == "auto"
+        assert state.build_inductor_q_mode == "entered"
         assert state.calculation_revision == revision + 1
         assert (state.result, state.build_analysis) == ({}, None)
 
@@ -840,6 +861,119 @@ class TestCouplerPartsOption:
         assert COUPLER_PARTS not in form.state.set_options()
         assert form.state.to_design_request().coupler_parts == "auto"
         assert form.state.document_request(JSON_DOCUMENT).coupler_parts == "auto"
+
+
+class TestInductorQFrom:
+    """ "Inductor Q from" (CLI --inductor-q stated), right after the "Inductor Q" field."""
+
+    def test_stated_reaches_the_state_and_the_build_request(self, monkeypatch):
+        form = _screen(monkeypatch, build_enabled=True, inductor_q_mode="stated")
+
+        form.screen._show_results()
+
+        form.screen.notify.assert_not_called()
+        assert form.pushed
+        assert (form.state.build_inductor_q_mode, form.state.build_inductor_q) == (
+            "stated",
+            None,
+        )
+        assert form.state.make_build_config() == BuildConfig(inductor_q_mode="stated")
+        assert form.state.to_design_request().realization == BuildConfig(inductor_q_mode="stated")
+
+    def test_the_entered_choice_is_no_mode(self, monkeypatch):
+        form = _screen(
+            monkeypatch,
+            build_enabled=True,
+            inductor_q_mode="entered",
+            build_inputs={"#build-inductor-q": "120"},
+        )
+
+        form.screen._show_results()
+
+        assert form.pushed
+        assert form.state.build_inductor_q_mode == "entered"
+        assert form.state.to_design_request().realization == BuildConfig(inductor_q=120.0)
+
+    def test_the_choice_is_kept_live_as_shown(self, monkeypatch):
+        form = _screen(monkeypatch, inductor_q_mode="stated")
+
+        form.screen._refresh_options()
+
+        assert form.state.build_inductor_q_mode == "stated"
+
+    def test_stated_with_a_number_is_refused_at_the_number(self, monkeypatch):
+        form = _screen(
+            monkeypatch,
+            build_enabled=True,
+            inductor_q_mode="stated",
+            build_inputs={"#build-inductor-q": "120"},
+        )
+
+        form.screen._show_results()
+
+        _rejected_with(form, INDUCTOR_Q_MODE_WITH_NUMBER_MESSAGE, "#build-inductor-q")
+        form.w["#build-inductor-q-mode"].focus.assert_not_called()
+
+    def test_stated_with_resonator_q_is_refused_at_the_choice(self, monkeypatch):
+        state = FilterState(category="bandpass", qu=200.0)
+        form = _screen(monkeypatch, build_enabled=True, inductor_q_mode="stated", state=state)
+
+        form.screen._show_results()
+
+        _rejected_with(form, RESONATOR_AND_COMPONENT_Q_MESSAGE, "#build-inductor-q-mode")
+        assert form.screen.notify.call_args.args[0] == (
+            f"Build simulation: {RESONATOR_AND_COMPONENT_Q_MESSAGE}"
+        )
+
+    def test_an_unticked_build_keeps_the_choice_and_the_number_unchecked(self, monkeypatch):
+        """As for every build field: the result opens; a saved JSON that uses the build
+        reports the problem."""
+        form = _screen(
+            monkeypatch,
+            build_enabled=False,
+            inductor_q_mode="stated",
+            build_inputs={"#build-inductor-q": "120"},
+        )
+
+        form.screen._show_results()
+
+        assert len(form.pushed) == 1
+        form.screen.notify.assert_not_called()
+        assert form.state.build_inductor_q_mode == "stated"
+        assert build_field_values(form.state)["build-inductor-q"] == "120"
+        assert form.state.build_input_error == (
+            f"Build simulation: {INDUCTOR_Q_MODE_WITH_NUMBER_MESSAGE}"
+        )
+        assert form.state.to_design_request().realization is None
+
+    @pytest.mark.parametrize(
+        "typed, message",
+        [
+            ("stated", "Inductor Q must be a number"),
+            ("abc", "Inductor Q must be a number"),
+            ("nan", "Inductor Q must be between 0.01 and 1e9"),
+            ("inf", "Inductor Q must be between 0.01 and 1e9"),
+            ("1e10", "Inductor Q must be between 0.01 and 1e9"),
+            ("0.009", "Inductor Q must be between 0.01 and 1e9"),
+        ],
+    )
+    def test_a_malformed_number_is_refused_as_before(self, monkeypatch, typed, message):
+        """The word belongs to the choice: typed into "Inductor Q" it is not a number."""
+        form = _screen(monkeypatch, build_enabled=True, build_inputs={"#build-inductor-q": typed})
+
+        form.screen._show_results()
+
+        _rejected_with(form, message, "#build-inductor-q")
+        assert form.screen.notify.call_args.args[0] == f"Build simulation: {message}"
+
+    @pytest.mark.parametrize("typed, value", [("0.01", 0.01), ("1e9", 1e9)])
+    def test_the_range_ends_are_accepted(self, monkeypatch, typed, value):
+        form = _screen(monkeypatch, build_enabled=True, build_inputs={"#build-inductor-q": typed})
+
+        form.screen._show_results()
+
+        form.screen.notify.assert_not_called()
+        assert form.state.to_design_request().realization == BuildConfig(inductor_q=value)
 
 
 class TestShowResultsRejections:
@@ -1222,7 +1356,9 @@ class TestParseBuildConfig:
     def test_resonator_q_refuses_part_q_on_the_first_part_q_given(self):
         values = BuildOptionValues(inductor_q="100", capacitor_q="300")
 
-        with pytest.raises(BuildOptionError, match=RESONATOR_AND_COMPONENT_Q_MESSAGE) as caught:
+        with pytest.raises(
+            BuildOptionError, match=re.escape(RESONATOR_AND_COMPONENT_Q_MESSAGE)
+        ) as caught:
             parse_build_config(values, resonator_q_supplied=True)
 
         assert caught.value.field_id == "build-inductor-q"
