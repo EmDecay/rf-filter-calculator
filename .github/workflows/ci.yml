@@ -44,17 +44,48 @@ jobs:
   # supported range and the rule for moving it are in docs/code-standards.md
   # ("Supported Python versions"); tests/test_packaging.py keeps these versions, the
   # classifiers, and requires-python in agreement.
-  # The suite runs on every core of the runner (pytest-xdist, -n auto): about 25 minutes on
-  # one core took 8 or less on the runner's four. The runtime-budget tests time the
-  # application against the wall clock, so they run alone first, never beside other workers.
-  # The limit leaves room for the suite to grow, or to fall back to one core.
-  test:
-    name: Python ${{ matrix.python-version }} (${{ matrix.role }})
+  # The runtime-budget tests time the application against the wall clock, so each version
+  # runs them in a job of its own, alone on its runner, beside the suite.
+  budgets:
+    name: Python ${{ matrix.python-version }} runtime budgets
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
+        python-version: ["3.11", "3.14"]
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          enable-cache: true
+          cache-suffix: py${{ matrix.python-version }}
+
+      - name: Install dependencies (with the web extra)
+        run: uv sync --locked --group dev --extra web
+
+      - name: Check runtimes alone, without coverage overhead
+        run: uv run --locked pytest tests/ -m runtime_budget --durations=15
+
+  # Each version's suite is split into two shards (tests/conftest.py, --shard K/N: every
+  # test is placed by a stable hash of its id), each on every core of its runner
+  # (pytest-xdist, -n auto). The newest version's shards record coverage; the coverage job
+  # combines them and applies the 90% gate.
+  test:
+    name: Python ${{ matrix.python-version }} (${{ matrix.role }}), shard ${{ matrix.shard }} of 2
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.14"]
+        shard: [1, 2]
         include:
           - python-version: "3.11"
             role: oldest supported
@@ -78,23 +109,68 @@ jobs:
       - name: Install dependencies (with the web extra)
         run: uv sync --locked --group dev --extra web
 
-      - name: Check runtimes alone, without coverage overhead
-        run: uv run --locked pytest tests/ -m runtime_budget
-
-      - name: Run the correctness suite on every core
+      - name: Run this shard of the correctness suite on every core
         if: ${{ !matrix.coverage }}
-        run: uv run --locked pytest tests/ -n auto -m "not runtime_budget"
-
-      - name: Run the correctness suite on every core, with coverage
-        if: ${{ matrix.coverage }}
         run: >-
           uv run --locked pytest tests/
           -n auto
           -m "not runtime_budget"
+          --shard ${{ matrix.shard }}/2
+          --durations=25
+
+      - name: Run this shard of the correctness suite on every core, recording coverage
+        if: ${{ matrix.coverage }}
+        env:
+          COVERAGE_FILE: coverage-shard-${{ matrix.shard }}.data
+        run: >-
+          uv run --locked pytest tests/
+          -n auto
+          -m "not runtime_budget"
+          --shard ${{ matrix.shard }}/2
+          --durations=25
           --cov=filter_lib
-          --cov-report=term-missing
-          --cov-report=xml
-          --cov-fail-under=90
+          --cov-report=
+
+      - name: Keep this shard's coverage data
+        if: ${{ matrix.coverage }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage-shard-${{ matrix.shard }}
+          path: coverage-shard-${{ matrix.shard }}.data
+          if-no-files-found: error
+          retention-days: 1
+
+  coverage:
+    name: Coverage (Python 3.14, both shards)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [test]
+
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
+        with:
+          python-version: "3.14"
+
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          enable-cache: true
+          cache-suffix: py3.14
+
+      - name: Install dependencies
+        run: uv sync --locked --group dev
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: coverage-shard-*
+          merge-multiple: true
+
+      - name: Combine the shards and apply the 90% gate
+        run: |
+          uv run --locked coverage combine coverage-shard-1.data coverage-shard-2.data
+          uv run --locked coverage report --show-missing --fail-under=90
+          uv run --locked coverage xml
 
   # The wheel smoke test installs the wheel without the web extra, so it also covers the
   # core install: the CLI and wizard work, and `filter-calc web` prints the install hint.
@@ -102,7 +178,7 @@ jobs:
     name: Build and smoke distributions
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: [quality, test]
+    needs: [quality, budgets, test, coverage]
 
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0

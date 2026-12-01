@@ -596,6 +596,11 @@ RF practice. Flags, choice values, JSON keys, and CSV columns are unchanged.
 
 ### Python support and CI
 
+- **CI runs the runtime budgets and two halves of each version's suite in parallel.** The
+  runtime-budget tests run in a job of their own per Python version, and each version's
+  suite is split into two shards (`--shard K/N`, every test placed by a CRC-32 of its id); a
+  job combines the 3.14 shards' coverage and applies the 90% gate. Each test job had grown to
+  45–48 of its 60 minutes.
 - **Python 3.10 is no longer supported.** It reached end of life in October 2026. The
   package now requires Python 3.11 or later (`requires-python = ">=3.11"`). The documented
   `uv sync` install is unaffected on a system whose Python is 3.10, because uv downloads a

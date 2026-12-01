@@ -437,21 +437,25 @@ the installed command and package data rather than importing the source checkout
 
 ## CI workflow
 
-`.github/workflows/ci.yml` contains four jobs:
+`.github/workflows/ci.yml` contains these jobs, all but the last in parallel:
 
 1. **Ruff quality** — lint and format check on the newest supported Python.
-2. **Oldest supported Python (3.11)** — the full suite with the `web` extra, without
-   coverage: tests marked `runtime_budget` on one core, then the rest on every core
-   (`-n auto`).
-3. **Newest supported Python (3.14), with coverage** — tests marked `runtime_budget`
-   (build-analysis, calibration, and extreme-input runtime checks) run first, alone and
-   without coverage instrumentation, so their wall-clock limits measure application runtime;
-   the remaining suite (`-n auto -m "not runtime_budget"`) runs on every core and enforces
-   the 90% coverage gate.
+2. **Runtime budgets** (3.11 and 3.14, one job each) — the tests marked `runtime_budget`
+   (build-analysis, calibration, and extreme-input runtime checks), alone on their runner and
+   without coverage instrumentation, so their wall-clock limits measure application runtime.
+3. **Test shards** (3.11 and 3.14, two shards each) — the rest of the suite with the `web`
+   extra, `-n auto -m "not runtime_budget" --shard K/2`. `--shard K/N` (`tests/conftest.py`)
+   keeps the tests whose id's CRC-32 falls in shard K, so every machine agrees, every test
+   runs in exactly one shard (`tests/test_suite_shards.py`), and the shards are about the same
+   size. The 3.14 shards record coverage (`COVERAGE_FILE=coverage-shard-K.data`) and upload it.
+4. **Coverage** — combines the two 3.14 shards' data (`coverage combine`) and enforces the 90%
+   gate.
 
-The runner has four cores; on one core the test jobs took 23 to 33 minutes (November 2026),
-which is why they run in parallel. Each test job has a 60-minute limit.
-4. **Build and smoke distributions** — build, inspect, install, smoke, and upload
+A runner has four cores, each about four times slower than a recent laptop's, and its speed
+varies about twofold between runs. Before the split, each test job ran the budget step (7 to
+17 minutes) and then the whole suite (up to 30 minutes) and took up to 48 of its 60 minutes
+(December 2026); a shard has a 45-minute limit and a budget job 30.
+5. **Build and smoke distributions** — build, inspect, install, smoke, and upload
    artifacts after the other jobs pass. The smoke test installs the wheel without the `web`
    extra, so it also proves the core install: the CLI and wizard work, and `filter-calc web`
    prints the install hint and exits with status 1.
@@ -462,6 +466,8 @@ earlier matrix ran the coverage suite on 3.10 through 3.13 plus a separate core-
 about 23 minutes per run, and every failure it caught was on the oldest version, the
 newest, or all of them. The full policy is in
 [Supported Python Versions](code-standards.md#supported-python-versions).
+
+Locally the whole suite runs in one pass (`-n auto`); `--shard` is for CI.
 
 Why coverage runs once, on the newest version: line coverage measures the code, not the
 interpreter, so measuring it on every version repeats the same result. On Python 3.12 and
