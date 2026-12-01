@@ -92,3 +92,48 @@ def bandpass_result():
         "ripple_db": None,
         "warnings": [],
     }
+
+
+# CI splits each Python version's suite into shards (``--shard K/N``), one runner each.
+def pytest_addoption(parser):
+    parser.addoption(
+        "--shard",
+        default=None,
+        metavar="K/N",
+        help="run only shard K of N (1-based); each test is placed by a stable hash of its id",
+    )
+
+
+def parse_shard(text: str) -> tuple[int, int]:
+    """``"K/N"`` as (K, N), 1 <= K <= N; anything else raises ``ValueError``."""
+    index, _slash, count = text.partition("/")
+    try:
+        index_number, count_number = int(index), int(count)
+    except ValueError:
+        raise ValueError(f"--shard must be K/N, such as 1/2, not {text!r}") from None
+    if not 1 <= index_number <= count_number:
+        raise ValueError(f"--shard must be K/N with 1 <= K <= N, not {text!r}")
+    return index_number, count_number
+
+
+def shard_of(nodeid: str, count: int) -> int:
+    """The shard (1-based) of a test id: a stable hash, the same on every machine and run."""
+    import zlib
+
+    return zlib.crc32(nodeid.encode("utf-8")) % count + 1
+
+
+def pytest_collection_modifyitems(config, items):
+    """Keep only this shard's tests when ``--shard K/N`` is given."""
+    shard = config.getoption("--shard")
+    if shard is None:
+        return
+    try:
+        index, count = parse_shard(shard)
+    except ValueError as error:
+        raise pytest.UsageError(str(error)) from None
+    kept = [item for item in items if shard_of(item.nodeid, count) == index]
+    deselected = [item for item in items if shard_of(item.nodeid, count) != index]
+    if deselected:
+        config.hook.pytest_deselected(items=deselected)
+    items[:] = kept
