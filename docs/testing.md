@@ -257,6 +257,21 @@ measured field of `synthesis_validation`.
 SPICE tests verify the generated generic deck structurally and numerically against the
 internal named circuit. An external simulator is not a test-suite dependency.
 
+While the concise default output is being built, a temporary differential check keeps
+today's table text available unchanged as the full report and every other document
+unchanged ([test_full_report_differential.py](../tests/test_full_report_differential.py)).
+Each command of a reviewed manifest
+([full_report_differential.py](../tests/full_report_differential.py)) runs twice, once with
+`filter_lib` from the pre-feature release (`git archive` of the pinned revision) and once with
+the working tree, each in its own process on the same interpreter and with a new bytecode
+cache; standard output, standard error and exit status must be equal, so no output snapshot is
+stored. Each command also checks, on the release's output, the line that shows the state it is
+there for. The test fails, never
+skips, when the revision is missing (a shallow clone; it prints the `git fetch` command), so
+CI's test jobs check out the whole history. `uv run python -m tests.full_report_differential`
+prints a unified diff for every command that differs. The check and the CI fetch are removed
+once the concise output is the default and documented.
+
 ### Buildable acceptance matrix
 
 - [test_buildable_matrix_acceptance.py](../tests/test_buildable_matrix_acceptance.py) runs the
