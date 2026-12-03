@@ -115,9 +115,12 @@ def test_realized_build_worker_completes_in_running_app() -> None:
             state = app.filter_state
             assert state.calculation_status == "success"
             assert state.build_analysis is not None
-            assert "Ideal values:" in state.output_text
-            assert "Chosen parts:" in state.output_text
-            assert "Tolerance cases:" in state.output_text
+            for text in (state.output_text, state.full_output_text):
+                assert "Ideal values:" in text
+                assert "Chosen parts:" in text
+            # The full report lists the tolerance cases; the summary gives their spread.
+            assert "Tolerance cases:" in state.full_output_text
+            assert "Tolerance cases (13): -3 dB cutoff " in state.output_text
             assert app.screen.query_one("#export-btn", Button).disabled is False
 
     asyncio.run(exercise())

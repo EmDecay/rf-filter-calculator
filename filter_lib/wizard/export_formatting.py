@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 from datetime import datetime
 
-from .state import CSV_DOCUMENT, JSON_DOCUMENT, FilterState
+from .state import CSV_DOCUMENT, INTERNAL_NO_RESULT_MESSAGE, JSON_DOCUMENT, FilterState
 
 EXPORT_FOLDER_MISSING_MESSAGE = (
     "The folder the wizard was started from no longer exists. "
@@ -78,14 +78,18 @@ def prepare_export_payloads(
     state: FilterState,
     format_id: str,
     *,
+    shown_text: str | None = None,
     include_component: bool = True,
     include_response: bool = True,
 ) -> list[tuple[str, str]]:
     """Format all requested files before the results screen writes any of them.
 
-    ``include_component=False`` leaves out the results file itself (the screen does so
-    when the file it asked for could not be designed) and keeps the response file;
-    ``include_response=False`` leaves out the response file the same way.
+    "Text (as shown)" saves ``shown_text``: the text that was on screen when Save was
+    pressed (the summary or the full report), which the screen captures then, so a save
+    that waits for another design still writes what was shown. ``include_component=False``
+    leaves out the results file itself (the screen does so when the file it asked for could
+    not be designed) and keeps the response file; ``include_response=False`` leaves out
+    the response file the same way.
     """
     folder = export_folder()
     timestamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -94,9 +98,11 @@ def prepare_export_payloads(
     files = []
     if include_component:
         if format_id == "export-txt":
+            if shown_text is None:
+                raise ValueError(INTERNAL_NO_RESULT_MESSAGE)
             extension = "txt"
             # Like every saved file (and the CLI's output), it ends with one line feed.
-            content = state.output_text + "\n"
+            content = shown_text + "\n"
         elif format_id == "export-json":
             extension = "json"
             content = format_component_json(state)

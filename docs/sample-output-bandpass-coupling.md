@@ -12,7 +12,7 @@ values give its parts, its coupling and its worst case, and the verdict holds th
 against the 10% coupler limit (excerpt):
 
 ```bash
-uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5
+uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --detail full
 ```
 
 ```text
@@ -138,7 +138,7 @@ advises a tank inductance, and each tank beside a coupler without a part has a c
 (excerpt):
 
 ```bash
-uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --coupler-parts direct
+uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --coupler-parts direct --detail full
 ```
 
 ```text
@@ -177,7 +177,7 @@ tank's need rests on sourced tolerances, and the build tunes each trimmer (excer
 with `--coupler-parts direct`, because the rerun's couplers are not below 1 pF):
 
 ```bash
-uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --tank-inductance 21nH --sim-build
+uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --tank-inductance 21nH --sim-build --detail full
 ```
 
 ```text
@@ -219,7 +219,7 @@ A 430–440 MHz band-pass would need 934.13 fF series end capacitors. By default
 [tapped](user-guide-bandpass.md#end-coupling) instead, which changes the calculated design (excerpt):
 
 ```bash
-uv run filter-calc bp ch top --fl 430MHz --fh 440MHz -n 3 -r 0.1
+uv run filter-calc bp ch top --fl 430MHz --fh 440MHz -n 3 -r 0.1 --detail full
 ```
 
 ```text
@@ -385,7 +385,7 @@ The loss with the suggested coils at their stated minimum Q still misses the 1.5
 (see [Band-Pass Loss](sample-output-presets-loss-and-verdict.md#band-pass-loss)), with either coupler (excerpt):
 
 ```bash
-uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24 --coupler-parts adjustable-tee
+uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24 --coupler-parts adjustable-tee --detail full
 ```
 
 ```text

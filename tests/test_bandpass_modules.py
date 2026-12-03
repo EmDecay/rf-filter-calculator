@@ -515,7 +515,7 @@ class TestEndCapOutputs:
             order=result["n_resonators"],
             show_plot=False,
         )
-        table = calculate_and_format(state).output_text
+        table = calculate_and_format(state).full_output_text
         assert "Ce_in" in table
         assert "(set by Ce_out)" in table
         assert "Ce_in calculated " in table

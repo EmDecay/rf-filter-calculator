@@ -18,8 +18,6 @@ from filter_lib.design.inductor_q_option_inputs import (
     DEFAULT_INDUCTOR_Q_MODE,
     INDUCTOR_Q_MODE_VALUES,
 )
-from filter_lib.design.render import BUILD_TARGET_NOTE
-from filter_lib.shared.build_output_formatting import BUILD_SIMULATION_HEADING
 from filter_lib.shared.build_types import (
     INDUCTOR_Q_MODE_MESSAGE,
     INDUCTOR_Q_MODE_WITH_NUMBER_MESSAGE,
@@ -36,7 +34,7 @@ from filter_lib.wizard.build_options import (
 from filter_lib.wizard.calculation_handler import calculate_and_format
 from filter_lib.wizard.state import FilterState
 from filter_lib.wizard.state_design_inputs import build_inductor_q_mode
-from tests.cli_parity_helpers import cli_stdout
+from tests.cli_parity_helpers import cli_stdout, wizard_screen_text
 
 STATED_FLAGS = ("--sim-build", "--inductor-q", "stated")
 # A 100 MHz low-pass whose build uses a Q 95 air coil for L1 and L3 and a Q 32 chip for L2.
@@ -85,12 +83,8 @@ def _wizard_output(state: FilterState) -> str:
 
 
 def _screen_text(cli_table: str) -> str:
-    """The CLI's table with a build as the wizard shows it: without the one line feed
-    ``print`` adds, and with ``BUILD_TARGET_NOTE`` between the ideal design and the build."""
-    text = cli_table.removesuffix("\n")
-    cli_gap = f"\n\n{BUILD_SIMULATION_HEADING}\n"
-    assert text.count(cli_gap) == 1
-    return text.replace(cli_gap, f"\n\n{BUILD_TARGET_NOTE}\n\n{BUILD_SIMULATION_HEADING}\n")
+    """The CLI's table with a build as the wizard shows it."""
+    return wizard_screen_text(cli_table, build=True)
 
 
 # Parsing --------------------------------------------------------------------------------

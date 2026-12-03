@@ -25,7 +25,7 @@ from filter_lib.wizard.filter_type_calculators import (
     calculate_lowpass,
 )
 from filter_lib.wizard.radio_button_helpers import get_selected_radio
-from filter_lib.wizard.state import JSON_DOCUMENT, FilterState
+from filter_lib.wizard.state import JSON_DOCUMENT, CalculationOutcome, FilterState
 from tests.parts_helpers import parts_for
 
 LP_HP = {"lowpass": calculate_lowpass, "highpass": calculate_highpass}
@@ -52,6 +52,13 @@ def _state(category: str, **overrides) -> FilterState:
 def _render(category: str, **overrides) -> tuple[FilterState, str]:
     state = _state(category, **overrides)
     return state, "\n".join(CALCULATORS[category](state))
+
+
+def _full_report(category: str, **overrides) -> tuple[CalculationOutcome, str]:
+    """The results worker's outcome and its full report (the "Full report" view)."""
+    outcome = calculate_and_format(_state(category, **overrides))
+    assert outcome.succeeded and outcome.full_output_text
+    return outcome, outcome.full_output_text
 
 
 # ---------------------------------------------------------------------------
@@ -122,7 +129,7 @@ class TestLowpassHighpassCalculators:
     def test_table_lists_the_first_ladder_element_first(
         self, category, topology, title, first_column
     ):
-        _, output = _render(category, topology=topology)
+        _, output = _full_report(category, topology=topology)
 
         lines = output.splitlines()
         assert title in lines
@@ -133,7 +140,7 @@ class TestLowpassHighpassCalculators:
         )
 
     def test_raw_units_table_prints_si_values(self):
-        _, output = _render("lowpass", raw_units=True)
+        _, output = _full_report("lowpass", raw_units=True)
 
         assert "│ C1: 3.183099e-10 F" in output
         assert "│ L1: 1.591549e-06 H" in output
@@ -141,8 +148,8 @@ class TestLowpassHighpassCalculators:
 
     @pytest.mark.parametrize("category", ["lowpass", "highpass"])
     def test_eseries_selection_covers_capacitors_and_inductors_are_wound(self, category):
-        _, matched = _render(category, eseries="E12")
-        _, unmatched = _render(category, eseries="none")
+        _, matched = _full_report(category, eseries="E12")
+        _, unmatched = _full_report(category, eseries="none")
 
         assert "E12 Standard Capacitor Values" in matched
         assert "Standard Inductor Values" not in matched
@@ -160,8 +167,8 @@ class TestLowpassHighpassCalculators:
 
     @pytest.mark.parametrize("category", ["lowpass", "highpass"])
     def test_chebyshev_table_states_its_ripple(self, category):
-        _, chebyshev = _render(category, filter_type="chebyshev", ripple_db=0.5)
-        _, butterworth = _render(category)
+        _, chebyshev = _full_report(category, filter_type="chebyshev", ripple_db=0.5)
+        _, butterworth = _full_report(category)
 
         assert "Ripple:              0.5 dB" in chebyshev.splitlines()
         assert "Ripple:" not in butterworth
@@ -186,14 +193,14 @@ def test_machine_output_is_the_same_document_the_export_saves(category, output_f
 
 class TestBandpassCalculator:
     def test_table_reports_validation_and_capacitor_selection(self):
-        state, output = _render("bandpass", eseries="E24")
+        outcome, output = _full_report("bandpass", eseries="E24")
 
-        assert (state.result["f0"], state.result["bw"], state.result["z0"]) == (
+        assert (outcome.result["f0"], outcome.result["bw"], outcome.result["z0"]) == (
             14.175e6,
             350e3,
             50.0,
         )
-        assert state.result["n_resonators"] == 3
+        assert outcome.result["n_resonators"] == 3
         lines = output.splitlines()
         assert "Butterworth Coupled-Resonator Band-Pass Filter" in lines
         assert (
@@ -205,15 +212,15 @@ class TestBandpassCalculator:
             assert any(line.startswith(f"{label} calculated ") for line in lines)
 
     def test_raw_units_hide_preferred_value_selection(self):
-        _, output = _render("bandpass", eseries="E24", raw_units=True)
+        _, output = _full_report("bandpass", eseries="E24", raw_units=True)
 
         assert "Standard Capacitor Values" not in output
         assert "│ Cp1: " in output and " F " in output
 
     def test_chebyshev_table_states_its_ripple(self):
-        state, output = _render("bandpass", filter_type="chebyshev", ripple_db=0.5)
+        outcome, output = _full_report("bandpass", filter_type="chebyshev", ripple_db=0.5)
 
-        assert state.result["ripple_db"] == 0.5
+        assert outcome.result["ripple_db"] == 0.5
         assert "Ripple:              0.5 dB" in output.splitlines()
 
     def test_quiet_output_lists_every_named_component(self):
@@ -355,9 +362,9 @@ class TestFormatBandpassTable:
         )
         state.end_coupling = "series"
 
-        default = calculate_and_format(state).output_text
+        default = calculate_and_format(state).full_output_text
         state.allow_sub_pf = True
-        allowed = calculate_and_format(state).output_text
+        allowed = calculate_and_format(state).full_output_text
 
         assert "Below 1 pF no part is chosen automatically" in default
         assert "Below 1 pF no part is chosen automatically" not in allowed
@@ -433,6 +440,12 @@ class TestCalculateAndFormat:
             "Ideal values:",
             "Chosen parts:",
             "Tolerance cases:",
+            "Build Simulation (chosen parts; simulated, not measured)",
+        ):
+            assert heading in outcome.full_output_text
+        # The summary keeps the build and the wizard's line before it.
+        for heading in (
+            "Above: the ideal design. Below: a simulation of building it with the chosen parts.",
             "Build Simulation (chosen parts; simulated, not measured)",
         ):
             assert heading in outcome.output_text

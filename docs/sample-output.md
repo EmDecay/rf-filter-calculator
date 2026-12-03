@@ -1,6 +1,8 @@
 # Sample Output
 
-These examples reflect version 3.0.0 (see the [changelog](project-changelog.md)). Long
+These examples reflect version 3.0.0 (see the [changelog](project-changelog.md)), whose table
+printed the full report; each table command here carries `--detail full`, added after 3.0.0,
+because the table now prints a summary unless asked for the full report. Long
 machine-readable payloads are shown as selected valid fragments; run the command to obtain the
 complete schema.
 
@@ -19,7 +21,7 @@ The examples are on four pages:
 ## Low-Pass Table
 
 ```bash
-uv run filter-calc lp bw pi 10MHz --inductor-suggestions none
+uv run filter-calc lp bw pi 10MHz --inductor-suggestions none --detail full
 ```
 
 ```text
@@ -93,7 +95,7 @@ Without `--inductor-suggestions none`, the table ends with the
 ## High-Pass Table
 
 ```bash
-uv run filter-calc hp bw t 10MHz --inductor-suggestions none
+uv run filter-calc hp bw t 10MHz --inductor-suggestions none --detail full
 ```
 
 ```text
@@ -152,7 +154,7 @@ C2 calculated 318.31 pF
 ## Band-Pass Table
 
 ```bash
-uv run filter-calc bp bw top -f 14.175MHz -b 350kHz --inductor-suggestions none --no-match
+uv run filter-calc bp bw top -f 14.175MHz -b 350kHz --inductor-suggestions none --no-match --detail full
 ```
 
 ```text

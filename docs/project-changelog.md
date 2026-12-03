@@ -15,14 +15,28 @@ Changes made after the newest release go under an unnumbered `## Unreleased` hea
 
 ## Unreleased
 
+### Changed
+
+- **The table shows a summary by default**, on the command line, in the wizard and on the web
+  page: the design, its verdict with every cause and missed limit in full (the checks not run
+  and the assumptions counted), the topology, one row per part with the part to use, the
+  band-pass loss and rejection, a short build simulation, and a pointer to the full report.
+  `--detail full` prints the full report, the table output of 3.0.0, which adds every check,
+  assumption, rule and part detail; a script or a saved file that needs it, such as
+  `filter-calc ... > design.txt`, adds `--detail full`. JSON, CSV, values only, SPICE and
+  response data are unchanged, and so are the web page's downloads; the wizard's **Text (as
+  shown)** file saves the level on screen.
+
 ### Added
 
-- **Summary table:** `--detail summary` prints a short table: the design, its verdict with every
-  cause and missed limit in full (the checks not run and the assumptions counted), the
-  topology, one row per part with the part to use, the band-pass loss and rejection, a short
-  build simulation, and a pointer to the full report. `--detail full`, the default, prints the
-  full report as before. The option applies to table output only and is refused with
-  `--format json|csv|spice`, `--quiet`, `--plot-data` and `--explain`.
+- **`--detail summary|full`** chooses how much the table shows (default `summary`). It applies
+  to table output only: `--detail full` is refused with `--format json|csv|spice`, `--quiet`,
+  `--plot-data` and `--explain`, and `--detail summary`, the default, is never refused.
+- **Full report on the web page:** a closed **Full report** section under the result (and its
+  response graph) shows exactly what `--detail full` prints, with its own **Copy** button.
+- **Full report in the wizard:** on the results screen, `F` or the **Full report** button shows
+  the full report, and `F` or **Summary** goes back. A new result opens on the summary. Saving
+  as **Text (as shown)** writes the level on screen.
 
 ## 3.0.0 — 2026-12-01 — Buildable Designs from HF to UHF
 

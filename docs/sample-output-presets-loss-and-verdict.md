@@ -10,7 +10,7 @@ the header. A Butterworth ladder puts its −3 dB cutoff beyond the mask edge, w
 loses exactly 0.5 dB (excerpt):
 
 ```bash
-uv run filter-calc lp bw pi --band 70cm -n 5 --inductor-suggestions none --no-match
+uv run filter-calc lp bw pi --band 70cm -n 5 --inductor-suggestions none --no-match --detail full
 ```
 
 ```text
@@ -43,7 +43,7 @@ range, so its own checks decide: the mask is met, but the passband shape and the
 limits, each named on its own line (excerpt):
 
 ```bash
-uv run filter-calc bp ch top --band 80m -n 3 -r 0.1 --inductor-suggestions none --no-match
+uv run filter-calc bp ch top --band 80m -n 3 -r 0.1 --inductor-suggestions none --no-match --detail full
 ```
 
 ```text
@@ -98,12 +98,12 @@ The −3 dB edges, center and bandwidth are the calculated design's half-power p
 
 ## Band-Pass Loss
 
-Every band-pass table follows the insertion-loss comparison with the uniform resonator Qu the
+Every band-pass full report follows the insertion-loss comparison with the uniform resonator Qu the
 calculated design needs for 1, 2 and 3 dB of added loss at f₀, then one row per suggested coil
 with the loss at its maker's stated minimum Q (excerpt; JSON `qu_needed` and `stated_q_loss`):
 
 ```bash
-uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24
+uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24 --detail full
 ```
 
 ```text
@@ -122,7 +122,7 @@ The row's 5.45 dB is above the 1.5 dB loss limit, so the verdict says so (the ex
 loss then decides the loss limit. The 2 m preset with its default capacitor-T couplers (excerpt):
 
 ```bash
-uv run filter-calc bp ch top --band 2m -n 3 -r 0.1 -e E24 --sim-build --inductor-q stated
+uv run filter-calc bp ch top --band 2m -n 3 -r 0.1 -e E24 --sim-build --inductor-q stated --detail full
 ```
 
 ```text
@@ -195,7 +195,7 @@ suggested coils against the 1.5 dB loss limit ([Band-Pass Loss](#band-pass-loss)
 A coupling capacitor below 1 pF, built as its direct part (headline 1):
 
 ```bash
-uv run filter-calc bp ch top --band 2m -n 3 -r 0.1 --coupler-parts direct
+uv run filter-calc bp ch top --band 2m -n 3 -r 0.1 --coupler-parts direct --detail full
 ```
 
 ```text
@@ -222,7 +222,7 @@ With the default `--coupler-parts auto` the same couplers are capacitor Ts, whos
 misses the coupler limit (headline 3):
 
 ```bash
-uv run filter-calc bp ch top --band 2m -n 3 -r 0.1
+uv run filter-calc bp ch top --band 2m -n 3 -r 0.1 --detail full
 ```
 
 ```text
@@ -248,7 +248,7 @@ Verdict: Can be built with catalogued parts, but misses a limit
 Part selection turned off (headline 2):
 
 ```bash
-uv run filter-calc lp ch pi --band 40m -n 5 -r 0.1 --no-match
+uv run filter-calc lp ch pi --band 40m -n 5 -r 0.1 --no-match --detail full
 ```
 
 ```text
@@ -266,7 +266,7 @@ Verdict: Buildability was not checked: part selection is turned off
 A failed response check (headline 3):
 
 ```bash
-uv run filter-calc bp ch top --band 6m -n 3 -r 0.5
+uv run filter-calc bp ch top --band 6m -n 3 -r 0.5 --detail full
 ```
 
 ```text
@@ -310,7 +310,7 @@ Verdict: Can be built with catalogued parts, but misses a limit
 Every part catalogued, the build not run (headline 4):
 
 ```bash
-uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1
+uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1 --detail full
 ```
 
 ```text
@@ -325,7 +325,7 @@ The same filter with the build simulation: every tolerance case meets every buil
 only the toroid assumption is listed (headline 5):
 
 ```bash
-uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1 -e E24 --sim-build
+uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1 -e E24 --sim-build --detail full
 ```
 
 ```text

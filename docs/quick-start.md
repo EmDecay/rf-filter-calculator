@@ -98,8 +98,8 @@ uv run filter-calc bp ch top --fl 430MHz --fh 440MHz -n 3 -r 0.1 --end-coupling 
 
 With series ends this filter needs 934.13 fF end capacitors, which get no part, so its verdict
 is "Cannot be built with catalogued parts". By default (`--end-coupling auto`, **End coupling**
-Auto in the wizard and web UI) each end is tapped instead: a header line, `End Coupling:`, says
-`Tapped capacitors at both ends`, and each port connects to a tap between Ce_in1
+Auto in the wizard and web UI) each end is tapped instead: the full report's header line
+`End Coupling:` says `Tapped capacitors at both ends`, and each port connects to a tap between Ce_in1
 (4.17 pF, to the end resonator) and Ce_in2 (27.99 pF, to ground). The chosen pair, 3.30 pF and 22.00 pF, sets the
 external Q to within 27.0%, which the verdict reports against the 20% end limit. Tapping changes
 the calculated design, so every output shows it, values only and the calculated-values SPICE
@@ -121,7 +121,8 @@ adjustable T. With `--coupler-parts adjustable-tee` (**Coupler parts**: Adjustab
 each coupler is two 2.00 pF arms and a trimmer to ground that alignment sets, at the cost of one
 more trimmer per coupler. `--end-coupling adjustable-tapped` (**End coupling**: Adjustable
 tapped capacitors) uses the tapped design and puts a trimmer in each end's part to ground, two
-more trimmers. The table's **Adjustable Coupling** section lists each trimmer; see
+more trimmers. The full report's (`--detail full`) **Adjustable Coupling** section lists each
+trimmer; see
 [Adjustable coupling](user-guide-bandpass.md#adjustable-coupling) and
 [aligning adjustable couplers and ends](tips-and-best-practices.md#aligning-adjustable-couplers-and-ends).
 
@@ -153,9 +154,10 @@ each chip inductor or air-core coil the build uses then gets its maker's stated 
 the 1812SMS-56NGLC air coil's 100 at 150 MHz, applied at the 146 MHz center. A toroid winding,
 whose maker states no Q, stays lossless.
 
-Every band-pass table also gives the **Resonator Qu needed** for 1, 2 and 3 dB of added loss
-at f₀ (420, 209 and 139 for this design) and the loss with each suggested coil at its stated Q
-(4.14 dB here), and the verdict holds the loss against a 1.5 dB limit. With `stated` the
+Every band-pass full report (`--detail full`) also gives the **Resonator Qu needed** for 1, 2
+and 3 dB of added loss at f₀ (420, 209 and 139 for this design) and the loss with each
+suggested coil at its stated Q (4.14 dB here), and the verdict holds the loss against a 1.5 dB
+limit. With `stated` the
 build's own loss decides: its verdict reports 4.52 dB in the case with every part at the low end
 of its tolerance, and also that the 2 m band falls more than 0.1 dB below the peak in every
 built case. With the build simulation the verdict judges every tolerance case: how far the
@@ -203,6 +205,7 @@ response graph and download buttons; downloads use the inputs of the result show
 | `-r` | Chebyshev ripple in dB |
 | `--plot` | Add a text plot of the frequency response to the table |
 | `--format json` | Output as JSON |
+| `--detail full` | The table's full report instead of its summary: every check, assumption, rule and part detail |
 | `-e E96` | Choose capacitors from the E96 standard values (96 per decade) |
 | `--no-match` | Show only calculated capacitor values; do not choose standard values |
 | `--allow-sub-pf` | Also choose capacitors below 1 pF, from the sourced 0.5–0.9 pF fine steps (none below 0.5 pF) |

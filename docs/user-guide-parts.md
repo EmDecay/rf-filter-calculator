@@ -107,7 +107,7 @@ are chosen for capacitors only; inductors keep their calculated values, with
 
 ### Example Output
 
-From `uv run filter-calc lp bw pi 5GHz -n 3`, where the target is below 1 pF:
+From `uv run filter-calc lp bw pi 5GHz -n 3 --detail full`, where the target is below 1 pF:
 
 ```text
 C1 calculated 636.62 fF
@@ -126,9 +126,9 @@ C1 calculated 636.62 fF
     the E-series).
 ```
 
-From `uv run filter-calc lp bw pi 146MHz -n 5`, a 2 m low-pass: the worst case of 13 pF
-(±0.65 pF) is 1.12 pF from the target, and of 4.3 pF ∥ 9.1 pF (±0.25 and ±0.5 pF, plus the
-0.2 pF stray) 0.88 pF, so the pair is chosen:
+From `uv run filter-calc lp bw pi 146MHz -n 5 --detail full`, a 2 m low-pass: the worst case
+of 13 pF (±0.65 pF) is 1.12 pF from the target, and of 4.3 pF ∥ 9.1 pF (±0.25 and ±0.5 pF,
+plus the 0.2 pF stray) 0.88 pF, so the pair is chosen:
 
 ```text
 C1 calculated 13.47 pF
@@ -185,7 +185,7 @@ change of inductance from self-resonance, not checked for toroid windings. The t
 to the part's true worst case. A chip inductor or catalog air coil, whose SRF is checked, adds a
 line with the worst case they total and the ±10% allowance it meets. An inductor with no
 suggestion lists one reason per kind, as from `uv run filter-calc hp ch t 450MHz -n 9 -r 3 -z
-200`, whose 91.15 nH from 450 to 900 MHz no catalog part reaches:
+200 --detail full`, whose 91.15 nH from 450 to 900 MHz no catalog part reaches:
 
 ```text
   L1 target: 91.15 nH at 450 MHz
@@ -238,8 +238,8 @@ A kind (`toroid`, `air-coil`, `chip`) needs `--sim-build` or `--format spice`
 deck, which uses no parts. `auto`, and `calculated` where nothing builds the parts, are what
 leaving the option out gives, so they are never refused, as in the wizard and web UI. An inductor with no
 suggestion of the chosen kind is simulated at its calculated value and the build warnings say
-why; with `uv run filter-calc lp bw pi 10MHz --sim-build --build-inductors air-coil`, whose
-1.59 µH is above the air-core coil catalog: `L1: No catalog air-core coil qualifies: every part
+why; with `uv run filter-calc lp bw pi 10MHz --sim-build --build-inductors air-coil --detail
+full`, whose 1.59 µH is above the air-core coil catalog: `L1: No catalog air-core coil qualifies: every part
 in the built-in air-core coil catalog (1.65 nH to 538.00 nH) misses this inductance by more than
 ±10% once its tolerance and SRF drift are counted (checked from DC to 10 MHz). The simulation
 uses the calculated value.` A kind cannot be forced without
@@ -252,7 +252,7 @@ calculated inductances`. `auto` and `calculated` are accepted with `none`.
 A toroid core is suggested only when its records have primary-sourced core, frequency, and
 winding-capacity data, which limits automatic suggestions to T25-6, T50-2, and T68-2. The core
 must be rated for the design frequency, reach the inductance within its A_L tolerance using
-whole turns, and fit the winding. From `uv run filter-calc lp bw pi 10MHz`:
+whole turns, and fit the winding. From `uv run filter-calc lp bw pi 10MHz --detail full`:
 
 ```text
 Inductor Suggestions
@@ -286,7 +286,7 @@ L range: the same turns across the core's ±5% A_L tolerance.
 
 When the build simulation uses a winding, its `Parts used:` line names the inductance, turns,
 wire gauge, core, and wire length (bandpass lines use the table names Cp1, L1, Cs12, Ce_in,
-Ce_out). For `uv run filter-calc bp bw top -f 10MHz -b 500kHz -n 3 --sim-build`:
+Ce_out). For `uv run filter-calc bp bw top -f 10MHz -b 500kHz -n 3 --sim-build --detail full`:
 
 ```text
   L1:     820.80 nH, 12 turns of AWG 14 on T68-2 (277 mm wire)
@@ -342,7 +342,7 @@ is entered for the build. Qualifying parts rank by the smallest worst case, then
 number; the minimum Q is shown and never used for ranking. The figures depend on this
 parallel-LC model and on the maker's fixture measurements: on a board the SRF changes.
 
-From `uv run filter-calc lp ch pi 146MHz -n 5 -r 0.1`:
+From `uv run filter-calc lp ch pi 146MHz -n 5 -r 0.1 --detail full`:
 
 ```text
 Chip inductors (wirewound; the maker's guaranteed tolerance and minimum SRF):
@@ -412,7 +412,7 @@ upper edge, so it ends at the top of the qualified range (never below twice the 
 its peak and half-power threshold are taken only inside that range: `Passband = from the
 requested cutoff up to 900 MHz, including both; a high-pass build takes its peak and half-power
 threshold only where its chip inductors and air-core coils are qualified.` (`uv run filter-calc
-hp bw pi 125MHz -n 3 -z 19.8 --sim-build --build-inductors chip`; with `auto` the 2508-27NGLC
+hp bw pi 125MHz -n 3 -z 19.8 --sim-build --build-inductors chip --detail full`; with `auto` the 2508-27NGLC
 air coil is built instead, qualified to 313.9 MHz). A cutoff crossing below the range is still reported, labelled. A build
 whose inductors are toroid windings or calculated values has no qualified range, and its figures
 use the whole sweep as before.

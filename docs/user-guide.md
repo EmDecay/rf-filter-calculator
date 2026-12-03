@@ -72,7 +72,7 @@ uv run filter-calc lp <FILTER_TYPE> -T pi|t -f <FREQUENCY> [options]
 | `--raw` | - | Unrounded values in farads and henries (scientific notation), without standard-value matching |
 | `-q, --quiet` | - | Print only the component values, one per line |
 | `--format` | table | Output format: `table`, `json`, `csv`, `spice` |
-| `--detail` | full | How much the table shows: `summary` (the design, its verdict, the topology and every part to use) or `full` (the whole report); table output only |
+| `--detail` | summary | How much the table shows: `summary` (the design, its verdict, the topology and every part to use) or `full` (the whole report: every check, assumption, rule and part detail); table output only |
 | `--plot` | - | Add a text plot of the frequency response to the table |
 | `--plot-data` | - | Print only the frequency response, as `json` or `csv` |
 | `--explain` | - | Print a short description of the response type and exit |
@@ -94,8 +94,8 @@ uv run filter-calc lp bw pi 10MHz --plot
 # JSON output for scripting
 uv run filter-calc lp bw pi 10MHz --format json
 
-# A short summary: the verdict, the topology and the part to use for each component
-uv run filter-calc lp bw pi 7.1MHz -n 5 --detail summary
+# The full report: every check, assumption, rule and part detail behind the summary
+uv run filter-calc lp bw pi 7.1MHz -n 5 --detail full
 
 # Finer E96 standard capacitor values
 uv run filter-calc lp bw pi 10MHz -e E96
@@ -139,7 +139,7 @@ extra random cases took 83 s in one process and 7 s with 14 workers).
 ### Stated inductor Q
 
 ```bash
-uv run filter-calc lp ch pi 146MHz -n 5 -r 0.1 --sim-build --inductor-q stated
+uv run filter-calc lp ch pi 146MHz -n 5 -r 0.1 --sim-build --inductor-q stated --detail full
 ```
 
 `--inductor-q` takes a number or exactly the word `stated` (any other word is refused). With
@@ -302,7 +302,7 @@ SPICE-only output. No simulator is bundled.
 
 ## ASCII Frequency Response Plots
 
-Add `--plot` to draw the frequency response in the terminal. The table then ends with two
+Add `--plot` to draw the frequency response in the terminal. The table then includes two
 vertically stacked plots and a table of the frequencies at −3, −10, and −20 dB:
 
 1. **Ideal Frequency Response (dB)**: the complete response on a logarithmic frequency axis,

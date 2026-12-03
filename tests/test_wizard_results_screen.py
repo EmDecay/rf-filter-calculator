@@ -40,6 +40,8 @@ def _results_screen(monkeypatch, state: FilterState, **widgets) -> SimpleNamespa
     pushed: list = []
     app.push_screen = pushed.append
     monkeypatch.setattr(ResultsScreen, "app", property(lambda _self: app))
+    # The detail button and key hint follow every published result; stubbed unless given.
+    widgets = {"detail_btn": Mock(spec=Button), "nav_hint": Mock(spec=Static), **widgets}
     by_selector = {"#" + name.replace("_", "-"): widget for name, widget in widgets.items()}
 
     def query_one(selector, *_args):
@@ -49,6 +51,8 @@ def _results_screen(monkeypatch, state: FilterState, **widgets) -> SimpleNamespa
 
     screen.query_one = query_one  # type: ignore[assignment]
     screen.notify = Mock()  # type: ignore[assignment]
+    # The screen shows this state's results; a test that shows one sets its revision.
+    screen._result_state = state
     return SimpleNamespace(screen=screen, app=app, pushed=pushed, w=by_selector)
 
 
@@ -93,7 +97,7 @@ def _export_widgets(format_id: str | None) -> dict:
 def _saving_screen(monkeypatch, tmp_path, state: FilterState, format_id: str | None):
     monkeypatch.chdir(tmp_path)
     view = _results_screen(monkeypatch, state, **_export_widgets(format_id))
-    view.screen._result_text = state.output_text
+    view.screen._result_revision = state.calculation_revision
     return view
 
 
@@ -112,7 +116,7 @@ class TestWorkerPublication:
             "table",
             {"ok": 1},
         )
-        assert view.screen._result_text == "table"
+        assert view.screen._result_revision == state.calculation_revision
         assert state.is_exportable
 
     def test_build_success_publishes_the_same_worker_analysis(self, monkeypatch):
@@ -221,7 +225,7 @@ class TestWorkerPublication:
         assert state.calculation_status == status
         assert (state.result, state.output_text, state.build_analysis) == ({}, "", None)
         view.w["#results-text"].update.assert_not_called()
-        assert view.screen._result_text == ""
+        assert view.screen._result_revision is None
 
     def test_unmounting_before_a_calculation_started_changes_nothing(self, monkeypatch):
         state = FilterState(category="lowpass")
@@ -308,7 +312,7 @@ class TestNavigationAndExportSection:
         state = _lowpass_success()
         view = _results_screen(monkeypatch, state, **_export_widgets("export-txt"))
         view.w["#export-section"].display = False
-        view.screen._result_text = state.output_text
+        view.screen._result_revision = state.calculation_revision
 
         view.screen.on_button_pressed(Mock(button=Mock(id="export-btn")))
 
@@ -322,7 +326,8 @@ class TestNavigationAndExportSection:
         state = _lowpass_success()
         view = _results_screen(monkeypatch, state, **_export_widgets("export-txt"))
         view.w["#export-section"].display = False
-        view.screen._result_text = "text from an earlier calculation"
+        # The screen shows the result of an earlier calculation.
+        view.screen._result_revision = state.calculation_revision - 1
 
         view.screen.on_button_pressed(Mock(button=Mock(id="export-btn")))
 
@@ -421,7 +426,7 @@ class TestSaving:
         else:
             state.result = {}
         view = _saving_screen(monkeypatch, tmp_path, state, "export-txt")
-        view.screen._result_text = "text from the earlier success"
+        view.screen._result_revision = state.calculation_revision - 1  # the earlier success
 
         view.screen._save_export()
 

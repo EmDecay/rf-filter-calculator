@@ -9,7 +9,7 @@ every document of one design shows the same parts; so is the inductor suggestion
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ..shared import q_labels
 from ..shared.eseries import SUB_PF_OPTION_LABEL
@@ -22,6 +22,7 @@ from ..shared.report_detail import (  # noqa: F401  (re-exported)
     FULL,
     FULL_REPORT_LABEL,
     SUMMARY,
+    SUMMARY_LABEL,
 )
 
 OUTPUT_FORMATS = ("table", "json", "csv", "quiet")
@@ -77,6 +78,13 @@ class RenderOptions:
             raise ValueError(f"Unknown output format: {self.output_format}")
         if self.detail not in DETAILS:
             raise ValueError(f"Unknown detail: {self.detail}")
+
+    def full_report(self) -> RenderOptions | None:
+        """These options at the full report's detail, or ``None`` when the output has one
+        level (every format but the table). The wizard and web show both levels of a table."""
+        if self.output_format != "table":
+            return None
+        return replace(self, detail=FULL)
 
     @property
     def shows_design_warnings(self) -> bool:

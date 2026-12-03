@@ -94,7 +94,7 @@ JSON) reports the lossless circuit there, without an acceptance limit.
 ### Loss and resonator Q
 
 ```bash
-uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24
+uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24 --detail full
 ```
 
 ```text
@@ -168,7 +168,7 @@ with the Q the build simulation gives each resonator.` (the 2 m preset with
 whose maker states no Q leaves the loss unchecked until you give a Q:
 
 ```bash
-uv run filter-calc bp ch top --band 40m -n 3 -r 0.1
+uv run filter-calc bp ch top --band 40m -n 3 -r 0.1 --detail full
 ```
 
 ```text
@@ -199,7 +199,7 @@ below its parts ([filter theory](filter-theory.md#capacitor-t-couplers-bandpass)
 calculated design does not change, only the chosen parts:
 
 ```bash
-uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1
+uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 --detail full
 ```
 
 ```text
@@ -289,7 +289,7 @@ divider rule, [filter theory](filter-theory.md#tapped-capacitor-end-coupling-ban
 leaves the rest to the resonator's own capacitor:
 
 ```bash
-uv run filter-calc bp ch top --fl 430MHz --fh 440MHz -n 3 -r 0.1
+uv run filter-calc bp ch top --fl 430MHz --fh 440MHz -n 3 -r 0.1 --detail full
 ```
 
 ```text
@@ -406,7 +406,7 @@ With Auto the 2 m design below builds its 0.386 pF couplers as capacitor Ts and 
 advice; with direct parts it gets one:
 
 ```bash
-uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --coupler-parts direct
+uv run filter-calc bp ch top -f 146MHz -b 4MHz -n 3 -r 0.5 --coupler-parts direct --detail full
 ```
 
 ```text
@@ -516,9 +516,9 @@ SPICE deck as `LTRIM_CT<i>` in series). The build at nominal values sets each tr
 susceptance, with every built branch, its Q and the ports, equals the calculated design's at the
 tank frequency; the deck holds those settings. Every tolerance case is simulated twice: with each
 trimmer at its nominal setting (the untuned response) and after retuning each trimmer for that
-case within its range (the tuned response). The table prints both spreads; JSON gives each case's
-`tuning` (the settings, `in_range` for each, and the tuned measurement) beside its untuned
-`measurement`, and `trimmer_out_of_range_cases`. A trimmer that cannot reach its setting stays at
+case within its range (the tuned response). The full report prints both spreads, the summary the
+retuned one; JSON gives each case's `tuning` (the settings, `in_range` for each, and the tuned
+measurement) beside its untuned `measurement`, and `trimmer_out_of_range_cases`. A trimmer that cannot reach its setting stays at
 the end of its range and is flagged. Retuning restores each tank's resonance, not the coupling
 between tanks or the external Q, so the tuned response is not the design's response (unless the
 couplers and ends are [adjustable](#adjustable-coupling): their trimmers are set first).
@@ -547,7 +547,7 @@ set the coupling or the loading instead; the trimmers are chosen with the standa
   trimmers.
 
 ```bash
-uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24 --coupler-parts adjustable-tee
+uv run filter-calc bp ch top -f 144MHz -b 5MHz -n 3 -r 0.1 -e E24 --coupler-parts adjustable-tee --detail full
 ```
 
 ```text

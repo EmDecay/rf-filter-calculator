@@ -20,10 +20,12 @@ INDUCTOR_DETAIL_CHOICES = (
 )
 INDUCTOR_DETAIL_HELP = (
     "Best shows the part the build uses, else the first in the order toroid winding, "
-    "air-core coil, chip inductor; up to 3 per kind also says why a kind has none. JSON "
-    "lists up to three per kind and CSV the best, whatever is chosen here. None leaves "
-    "the suggestions out of JSON, CSV, the build simulation, and the SPICE – chosen parts "
-    "download."
+    "air-core coil, chip inductor, in detail in the full report and as one row of the "
+    "summary's parts list (which names the calculated value instead when the build uses "
+    "it). Up to 3 per kind also says why a kind has none; it and Best, one line add their "
+    "Inductor Suggestions section to the summary. Unless None is chosen, JSON lists up to "
+    "three per kind and CSV the best. None leaves the suggestions out of the table, JSON, "
+    "CSV, the build simulation, and the SPICE – chosen parts download."
 )
 BUILD_INDUCTORS_LABEL = "Inductors in the build"
 BUILD_INDUCTORS_CHOICES = (
