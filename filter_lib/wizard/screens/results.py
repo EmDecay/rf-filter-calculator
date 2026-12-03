@@ -8,6 +8,7 @@ from textual.screen import Screen
 from textual.widgets import Button, Footer, RadioButton, RadioSet, Static
 from textual.worker import Worker, get_current_worker
 
+from ...shared.report_detail import FULL, FULL_REPORT_LABEL, SUMMARY, SUMMARY_LABEL
 from ..calculation_handler import calculate_and_format
 from ..export_formatting import export_folder, prepare_export_payloads
 from ..radio_button_helpers import EnabledRadioSet
@@ -29,6 +30,14 @@ EXPORT_FOLDER_FALLBACK = "Files are saved in the current folder."
 # these are the notices around that.
 PREPARING_FILES_MESSAGE = "Preparing the files…"
 _FORMAT_DOCUMENTS = {"export-json": JSON_DOCUMENT, "export-csv": CSV_DOCUMENT}
+# The label of each level, for the key and the button that lead to it.
+_LEVEL_LABELS = {FULL: FULL_REPORT_LABEL, SUMMARY: SUMMARY_LABEL}
+
+
+def nav_hint(other_level: str | None = None) -> str:
+    """The key hints; with a full report, the F key and the level it leads to."""
+    detail = "" if other_level is None else f"F: {_LEVEL_LABELS[other_level].lower()} · "
+    return f"Enter: select · ↑/↓: choose · {detail}Esc: back · Q: quit"
 
 
 def not_saved_prefix(document: str) -> str:
@@ -60,11 +69,21 @@ class ResultsScreen(Screen):
     BINDINGS = [
         ("escape", "back", "Back"),
         ("q", "quit", "Quit"),
+        # One key between the summary and the full report; ``check_action`` enables (and
+        # shows) only the binding that leads to the other level.
+        ("f", f"show_detail('{FULL}')", FULL_REPORT_LABEL),
+        ("f", f"show_detail('{SUMMARY}')", SUMMARY_LABEL),
     ]
 
     def __init__(self) -> None:
         super().__init__()
-        self._result_text = ""
+        # The state and calculation revision of the result on screen, and which level it
+        # shows. Both, not the text, decide whether the result is current: two results can
+        # share a summary and differ in their full reports, and a replaced state counts its
+        # revisions from zero again.
+        self._result_state: FilterState | None = None
+        self._result_revision: int | None = None
+        self._detail = SUMMARY
         self._active_worker: Worker | None = None
         self._calculation_revision: int | None = None
         self._accept_worker_events = False
@@ -72,10 +91,12 @@ class ResultsScreen(Screen):
         self._files_worker: Worker | None = None
         self._files_revision: int | None = None
         self._files_format: str | None = None
+        # The text on screen when that Save was pressed: "Text (as shown)" writes it.
+        self._files_text: str | None = None
 
     def compose(self) -> ComposeResult:
         yield Static("Results", classes="header")
-        yield Static("Enter: select · ↑/↓: choose · Esc: back · Q: quit", classes="nav-hint")
+        yield Static(nav_hint(), id="nav-hint", classes="nav-hint")
         with Container(classes="content"):
             with VerticalScroll(classes="results-container"):
                 yield Static("Calculating...", id="results-text", classes="results-text")
@@ -97,6 +118,7 @@ class ResultsScreen(Screen):
             with Horizontal(classes="button-row"):
                 yield Button("Design another", id="another-btn", variant="primary")
                 yield Button("Export", id="export-btn", disabled=True)
+                yield Button(FULL_REPORT_LABEL, id="detail-btn")
                 yield Button("Quit", id="quit-btn")
 
         yield Footer()
@@ -111,9 +133,12 @@ class ResultsScreen(Screen):
         # earlier success from remaining exportable during a recalculation.
         self._calculation_revision = state.begin_calculation()
         snapshot = state.calculation_copy()
-        self._result_text = ""
+        self._result_state = None
+        self._result_revision = None
+        self._detail = SUMMARY
         self._accept_worker_events = True
         self.query_one("#export-btn", Button).disabled = True
+        self._refresh_detail_controls()
         # thread=True keeps the event loop free (bandpass runs a netlist
         # sweep, which is not instant); exclusive=True guards against a
         # remount stacking a second calculation. exit_on_error=False keeps an
@@ -189,11 +214,13 @@ class ResultsScreen(Screen):
         state: FilterState = self.app.filter_state
         if not state.publish_error(self._calculation_revision, message):
             return
-        self._result_text = ""
+        self._result_state = None
+        self._result_revision = None
         self.query_one("#export-btn", Button).disabled = True
         self.query_one("#results-text", Static).update(
             f"Calculation failed: {message}\n\nPress Esc to go back."
         )
+        self._refresh_detail_controls()
 
     def on_worker_state_changed(self, event: Worker.StateChanged) -> None:
         """Handle worker state changes."""
@@ -222,14 +249,59 @@ class ResultsScreen(Screen):
                 outcome.result,
                 outcome.build_analysis,
                 outcome.design,
+                outcome.full_output_text,
             ):
                 return
-            self._result_text = state.output_text
-            self.query_one("#results-text", Static).update(self._result_text)
+            # A new result always opens on the summary.
+            self._result_state = state
+            self._result_revision = self._calculation_revision
+            self._detail = SUMMARY
+            self.query_one("#results-text", Static).update(self._shown_text())
             self.query_one("#export-btn", Button).disabled = False
+            self._refresh_detail_controls()
         elif event.state.name == "ERROR":
             error = event.worker.error
             self._show_calculation_error(str(error).strip() or type(error).__name__)
+
+    # -- The summary and the full report ----------------------------------------------
+
+    def _shown_text(self) -> str:
+        """The text of the level on screen."""
+        state: FilterState = self.app.filter_state
+        return state.full_output_text if self._detail == FULL else state.output_text
+
+    def _other_level(self) -> str | None:
+        """The level the F key and the detail button lead to; ``None`` while there is no
+        current result with a full report (pending, failed, cancelled, JSON, CSV, values
+        only)."""
+        state: FilterState = self.app.filter_state
+        if not (self._has_current_result(state) and state.full_output_text):
+            return None
+        return SUMMARY if self._detail == FULL else FULL
+
+    def _refresh_detail_controls(self) -> None:
+        """Show the detail button, its label, the key hint and the footer for this result."""
+        other = self._other_level()
+        button = self.query_one("#detail-btn", Button)
+        button.display = other is not None
+        if other is not None:
+            button.label = _LEVEL_LABELS[other]
+        self.query_one("#nav-hint", Static).update(nav_hint(other))
+        self.refresh_bindings()
+
+    def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
+        """Enable only the F binding that leads to the other level (hidden otherwise)."""
+        if action == "show_detail":
+            return parameters[0] == self._other_level()
+        return True
+
+    def action_show_detail(self, detail: str) -> None:
+        """Show the summary or the full report of the result on screen."""
+        if detail != self._other_level():
+            return
+        self._detail = detail
+        self.query_one("#results-text", Static).update(self._shown_text())
+        self._refresh_detail_controls()
 
     def action_back(self) -> None:
         """Go back to output options."""
@@ -258,6 +330,10 @@ class ResultsScreen(Screen):
             self._design_another()
         elif event.button.id == "export-btn":
             self._show_export_options()
+        elif event.button.id == "detail-btn":
+            other = self._other_level()
+            if other is not None:
+                self.action_show_detail(other)
         elif event.button.id == "save-btn":
             self._save_export()
         elif event.button.id == "cancel-export-btn":
@@ -293,15 +369,18 @@ class ResultsScreen(Screen):
 
         radio_set = self.query_one("#export-format", RadioSet)
         format_id = radio_set.pressed_button.id if radio_set.pressed_button else "export-txt"
+        # "Text (as shown)" saves the text on screen now, also when the files wait for a
+        # design and the view is switched meanwhile.
+        shown_text = self._shown_text()
         try:
             pending = self._documents_to_design(state, format_id)
         except ValueError as error:
             self._file_not_saved(state, _FORMAT_DOCUMENTS.get(format_id), str(error))
             return
         if pending:
-            self._prepare_designs_then_save(state, format_id, pending)
+            self._prepare_designs_then_save(state, format_id, pending, shown_text)
             return
-        self._write_export(state, format_id)
+        self._write_export(state, format_id, shown_text=shown_text)
 
     @staticmethod
     def _documents_to_design(state: FilterState, format_id: str) -> list[str]:
@@ -319,6 +398,7 @@ class ResultsScreen(Screen):
         state: FilterState,
         format_id: str,
         *,
+        shown_text: str | None = None,
         include_component: bool = True,
         include_response: bool = True,
     ) -> None:
@@ -329,6 +409,7 @@ class ResultsScreen(Screen):
             files = prepare_export_payloads(
                 state,
                 format_id,
+                shown_text=shown_text,
                 include_component=include_component,
                 include_response=include_response,
             )
@@ -354,7 +435,7 @@ class ResultsScreen(Screen):
     # -- Saved files with their own design ---------------------------------------------
 
     def _prepare_designs_then_save(
-        self, state: FilterState, format_id: str, documents: list[str]
+        self, state: FilterState, format_id: str, documents: list[str], shown_text: str
     ) -> None:
         """Design each listed document in a worker, then save the files."""
         if self._files_worker is not None and self._files_worker.is_running:
@@ -366,6 +447,7 @@ class ResultsScreen(Screen):
         self.notify(PREPARING_FILES_MESSAGE)
         self._files_revision = state.calculation_revision
         self._files_format = format_id
+        self._files_text = shown_text
         # Its own group, so it never cancels (or is cancelled by) the result's worker.
         self._files_worker = self.run_worker(
             partial(self._calculate_document_designs, requests),
@@ -425,6 +507,7 @@ class ResultsScreen(Screen):
         self._write_export(
             state,
             format_id,
+            shown_text=self._files_text,
             include_response=not any(document.startswith("response-") for document in failed),
         )
 
@@ -446,9 +529,15 @@ class ResultsScreen(Screen):
             self._write_export(state, "export-json", include_component=False)
 
     def _has_current_result(self, state: FilterState | None = None) -> bool:
-        """Return whether the rendered text and state are the same success."""
+        """Return whether the result on screen is the state's current success: the same
+        state and calculation revision, not merely the same text."""
         current = state or self.app.filter_state
-        return current.is_exportable and self._result_text == current.output_text
+        return (
+            current.is_exportable
+            and current is self._result_state
+            and self._result_revision is not None
+            and self._result_revision == current.calculation_revision
+        )
 
     def _guard_current_result(self, state: FilterState | None = None) -> bool:
         """Notify and reject missing, failed, pending, or stale output."""

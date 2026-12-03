@@ -74,10 +74,13 @@ INDUCTOR_SUGGESTIONS_FLAG = "--inductor-suggestions"
 BUILD_INDUCTORS_FLAG = "--build-inductors"
 INDUCTOR_SUGGESTIONS_HELP = (
     "Inductor suggestions in table output: best (default) shows the part the build uses, "
-    "else the first in the order toroid, air coil, chip; full shows up to three of each "
-    "kind and why a kind has none; compact shows the best on one line; none leaves the "
-    "suggestions out of every output, and --sim-build and SPICE then use the calculated "
-    "inductances. JSON always lists up to three per kind and CSV the best"
+    "else the first in the order toroid, air coil, chip, in detail in the full report and "
+    "as one row of the summary's parts list (which names the calculated value instead when "
+    "the build uses it); full shows up to three of each kind and why a kind has none; "
+    "compact shows the best on one line (both add their Inductor Suggestions section to the "
+    "summary); none leaves the suggestions out of every output, and --sim-build and SPICE "
+    "then use the calculated inductances. Unless none, JSON lists up to three per kind and "
+    "CSV the best"
 )
 BUILD_INDUCTORS_HELP = (
     "What --sim-build and the nominal-build SPICE deck use for each inductor: auto "

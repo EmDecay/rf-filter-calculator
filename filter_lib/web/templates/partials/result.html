@@ -23,6 +23,19 @@
     <figcaption class="plot__caption">Magnitude response; the dashed line marks −3 dB.</figcaption>
   </figure>
   {% endif %}
+  {% if full_report %}
+  {#- Closed with every new result; the summary above is the default output. #}
+  <details class="report">
+    <summary class="report__summary">{{ labels.full_report }}</summary>
+    <div class="report__head">
+      <span class="frame__meta">Exactly what filter-calc --detail full prints</span>
+      <button class="btn btn--ghost btn--sm" type="button" data-copy="full-report-text">Copy</button>
+    </div>
+    {#- As above: supply the newline HTML drops after <pre>. #}
+    <pre class="output" id="full-report-text" tabindex="0" aria-label="{{ labels.full_report }}">
+{{ full_report }}</pre>
+  </details>
+  {% endif %}
   <footer class="downloads" aria-labelledby="downloads-title">
     <h3 class="downloads__title" id="downloads-title">Download</h3>
     {#- The inputs this result was calculated from: the downloads post these, not the

@@ -10,6 +10,8 @@ from __future__ import annotations
 import pytest
 
 from filter_lib import cli
+from filter_lib.design.render import BUILD_TARGET_NOTE
+from filter_lib.shared.build_output_formatting import BUILD_SIMULATION_HEADING
 
 
 def cli_stdout(monkeypatch, capsys, *argv: str) -> str:
@@ -24,6 +26,21 @@ def cli_full_report(monkeypatch, capsys, *argv: str) -> str:
     """Run ``filter-calc *argv --detail full`` (the table's full report) and return its
     standard output."""
     return cli_stdout(monkeypatch, capsys, *argv, "--detail", "full")
+
+
+def wizard_screen_text(cli_table: str, build: bool) -> str:
+    """The CLI's table (either level) as the wizard shows it.
+
+    The wizard shows the document without the one line feed ``print`` adds; with the build
+    it puts ``BUILD_TARGET_NOTE`` and a blank line between the table and the build
+    simulation, which the CLI separates with one blank line.
+    """
+    text = cli_table.removesuffix("\n")
+    if not build:
+        return text
+    cli_gap = f"\n\n{BUILD_SIMULATION_HEADING}\n"
+    assert text.count(cli_gap) == 1
+    return text.replace(cli_gap, f"\n\n{BUILD_TARGET_NOTE}\n\n{BUILD_SIMULATION_HEADING}\n")
 
 
 def cli_stderr(monkeypatch, capsys, *argv: str) -> str:

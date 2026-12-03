@@ -238,7 +238,7 @@ class TestPrepareExportPayloads:
         monkeypatch.chdir(tmp_path)
         state = replace(calculated["highpass"], export_format="csv")
 
-        files = prepare_export_payloads(state, "export-txt")
+        files = prepare_export_payloads(state, "export-txt", shown_text=state.output_text)
 
         (component_path, component), (response_path, response) = files
         assert os.path.dirname(component_path) == str(tmp_path)

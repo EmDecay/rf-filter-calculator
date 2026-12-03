@@ -28,7 +28,7 @@ from .inductor_suggestion import (
     require_build_with_suggestions,
 )
 from .q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE
-from .report_detail import DETAIL_FLAG
+from .report_detail import DEFAULT_DETAIL, DETAIL_FLAG
 
 
 def join_flags(flags: list[str], singular: str, plural: str) -> str:
@@ -45,7 +45,8 @@ def table_detail_flag(args: Namespace) -> str | None:
 
 
 def report_detail_flag(args: Namespace) -> str | None:
-    """``--detail summary`` or ``--detail full`` when given: it changes only the table."""
+    """``--detail`` with its choice when given: it changes only the table. Given as its
+    default, it is cleared first (``treat_defaults_as_left_out``)."""
     detail = getattr(args, "detail", None)
     return None if detail is None else f"{DETAIL_FLAG} {detail}"
 
@@ -301,6 +302,7 @@ DEFAULT_CHOICES = {
     "build_inductors": DEFAULT_BUILD_INDUCTORS,
     "capacitor_grade": DEFAULT_GRADE,
     "inductor_suggestions": DEFAULT_INDUCTOR_DETAIL,
+    "detail": DEFAULT_DETAIL,
 }
 
 

@@ -29,7 +29,7 @@ qualifies (`--inductor-suggestions full` says why), so the part comes from the c
 (Coilcraft 0603CS and 1008CS, Murata LQW18AN_00, LQW18AN_80 and LQW15AN_80, 1.3 nH to 8.2 µH):
 
 ```bash
-uv run filter-calc lp ch pi 146MHz -n 5 -r 0.1 --sim-build
+uv run filter-calc lp ch pi 146MHz -n 5 -r 0.1 --sim-build --detail full
 ```
 
 The suggestion section (L2's block is the same) is:
@@ -127,7 +127,7 @@ error budget, and a chip inductor's with its worst case; see the
 ## Build Simulation
 
 ```bash
-uv run filter-calc lp bw pi 10MHz -n 5 --sim-build
+uv run filter-calc lp bw pi 10MHz -n 5 --sim-build --detail full
 ```
 
 The build-simulation block that follows the table and the inductor suggestions is:

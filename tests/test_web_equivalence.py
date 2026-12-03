@@ -14,7 +14,7 @@ import pytest
 pytest.importorskip("fastapi")
 
 from tests.cli_parity_helpers import cli_stdout  # noqa: E402
-from tests.web_helpers import HTMX, output_text, web_client  # noqa: E402
+from tests.web_helpers import HTMX, full_report_text, output_text, web_client  # noqa: E402
 
 INDUCTOR_FLAG = {
     "best": (),
@@ -298,12 +298,6 @@ def test_realized_build_output_is_the_cli_output(
         form = design.form(output_format=output_format, **build_fields)
     mode = "json" if output_format == "json" else "table"
     expected = cli_stdout(monkeypatch, capsys, *design.cli_argv(mode, *build_flags))
-    if output_format == "raw":
-        # A result with a build keeps its build verdict as a raw table.
-        # A result with a build keeps its build verdict as a raw table, capacitor causes and all
-        # (E96's 392 pF is not in the sourced data).
-        assert "Not checked: the capacitor parts" not in expected
-        assert "Because: the part chosen for C1, C2" in expected
 
     if output_format == "json":
         response = client.post(f"/api/design/{design.category}", data=form)
@@ -311,6 +305,15 @@ def test_realized_build_output_is_the_cli_output(
     else:
         response = client.post(f"/design/{design.category}", data=form, headers=HTMX)
         body = output_text(response.text) + "\n"
+        full = cli_stdout(
+            monkeypatch, capsys, *design.cli_argv(mode, *build_flags, "--detail", "full")
+        )
+        assert full_report_text(response.text) + "\n" == full
+        if output_format == "raw":
+            # A result with a build keeps its build verdict as a raw table, capacitor causes
+            # and all (E96's 392 pF is not in the sourced data).
+            assert "Not checked: the capacitor parts" not in full
+            assert "Because: the part chosen for C1, C2" in full
 
     assert response.status_code == 200
     assert body == expected

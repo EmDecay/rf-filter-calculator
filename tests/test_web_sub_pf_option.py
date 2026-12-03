@@ -15,7 +15,7 @@ from filter_lib.design.render_options import SUB_PF_NEEDS_ESERIES_MESSAGE  # noq
 from filter_lib.shared.eseries import SUB_PF_OPTION_LABEL  # noqa: E402
 from filter_lib.web.form_parsing import parse_design_form  # noqa: E402
 from tests.cli_parity_helpers import cli_stdout  # noqa: E402
-from tests.web_helpers import HTMX, output_text, web_client  # noqa: E402
+from tests.web_helpers import HTMX, full_report_text, output_text, web_client  # noqa: E402
 
 # Designs whose capacitors fall below 1 pF (LP: 636.62 fF; BP: coupling and end caps, with
 # series ends, which "auto" would tap).
@@ -88,8 +88,9 @@ def test_the_form_offers_the_option_unticked_next_to_the_standard_values(client)
 
 
 def test_the_result_shows_a_sub_pf_part_chosen(client):
-    off = output_text(client.post("/design/lowpass", data=LP, headers=HTMX).text)
-    on = output_text(client.post("/design/lowpass", data={**LP, **ON}, headers=HTMX).text)
+    """The full report's capacitor rows (the page's collapsed section)."""
+    off = full_report_text(client.post("/design/lowpass", data=LP, headers=HTMX).text)
+    on = full_report_text(client.post("/design/lowpass", data={**LP, **ON}, headers=HTMX).text)
 
     assert "Use:            none (below 1 pF; see warning)" in off
     assert "Use:            600.00 fF (-5.8%)" in on

@@ -67,7 +67,7 @@ wizard and web UI) to have them chosen from the sourced 0.5–0.9 pF fine steps.
 0.5 pF is sourced, so such a value never gets a part. Inductors are not E-series matched; an inductor
 suggestion is an option, not a suitability claim.
 
-Example: Need 196.73 pF (`uv run filter-calc lp bw pi 10MHz -n 5`)
+Example: Need 196.73 pF (`uv run filter-calc lp bw pi 10MHz -n 5 --detail full`)
 - `Use:` 47 pF || 150 pF (+0.1% error)
 - `Nearest single:` 200 pF (+1.7% error)
 
@@ -257,7 +257,7 @@ loss, or nonlinear power behavior unless you add suitable models.
 
 ```bash
 # Save complete design
-uv run filter-calc bp bw top -f 14.175MHz -b 350kHz -n 5 > design.txt
+uv run filter-calc bp bw top -f 14.175MHz -b 350kHz -n 5 --detail full > design.txt
 
 # Save response data for external plotting
 uv run filter-calc bp bw top -f 14.175MHz -b 350kHz --plot-data json > response.json

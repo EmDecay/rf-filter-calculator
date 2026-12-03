@@ -73,6 +73,9 @@ class CalculationOutcome:
     build_analysis: BuildAnalysisResult | None = None
     # The shared design result shown (request, part policy, result, build).
     design: DesignResult | None = None
+    # The full report of a table whose output text is the summary; empty for every other
+    # format and for an outcome without a design result.
+    full_output_text: str = ""
 
     @property
     def succeeded(self) -> bool:
@@ -184,6 +187,10 @@ class FilterState(DesignInputsMixin):
     # hasn't run or failed — exports must check before using it.
     result: dict = field(default_factory=dict)
     output_text: str = ""
+    # The table's full report (``--detail full``) beside its summary in ``output_text``;
+    # published and cleared with it under the same calculation revision. Empty when the
+    # result has one level (JSON, CSV, values only).
+    full_output_text: str = ""
     calculation_status: CalculationStatus = "idle"
     calculation_error: str | None = None
     build_analysis: BuildAnalysisResult | None = None
@@ -211,6 +218,7 @@ class FilterState(DesignInputsMixin):
     def _clear_calculation(self, status: CalculationStatus) -> None:
         self.result = {}
         self.output_text = ""
+        self.full_output_text = ""
         self.calculation_status = status
         self.calculation_error = None
         self.build_analysis = None
@@ -239,14 +247,17 @@ class FilterState(DesignInputsMixin):
         result: dict,
         build_analysis: BuildAnalysisResult | None = None,
         design: DesignResult | None = None,
+        full_output_text: str = "",
     ) -> bool:
-        """Publish a successful outcome if its revision is still current."""
+        """Publish a successful outcome (both texts of a table) if its revision is still
+        current."""
         if revision != self.calculation_revision or self.calculation_status != "pending":
             return False
         if not output_text.strip() or not result:
             self.publish_error(revision, INTERNAL_NO_RESULT_MESSAGE)
             return False
         self.output_text = output_text
+        self.full_output_text = full_output_text
         if design is None:
             self.result = deepcopy(result)
             self.build_analysis = deepcopy(build_analysis)
@@ -267,6 +278,7 @@ class FilterState(DesignInputsMixin):
             return False
         self.result = {}
         self.output_text = ""
+        self.full_output_text = ""
         self.build_analysis = None
         self.design_outcome = None
         self.document_designs = {}

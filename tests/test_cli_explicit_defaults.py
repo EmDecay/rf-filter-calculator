@@ -1,8 +1,9 @@
 """An option given as its default on the command line is the option left out, as in the
 wizard and web.
 
-Each option's default choice (every ``auto``, ``--capacitor-grade standard`` and
-``--inductor-suggestions best``) is what leaving the option out means, and so is
+Each option's default choice (every ``auto``, ``--capacitor-grade standard``,
+``--inductor-suggestions best`` and ``--detail summary``, whose cases are in
+``tests/test_cli_detail_option.py``) is what leaving the option out means, and so is
 ``--build-inductors calculated`` where no build or chosen-parts deck runs. The wizard and web
 never refuse such a choice (it is the unset one); the CLI now does the same, so
 ``--capacitor-grade standard`` beside ``--no-match`` prints exactly what the command prints

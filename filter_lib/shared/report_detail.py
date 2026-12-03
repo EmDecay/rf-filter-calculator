@@ -9,12 +9,14 @@ SUMMARY = "summary"
 FULL = "full"
 DETAILS = (SUMMARY, FULL)
 # The one default every surface reads, so one change moves all of them.
-DEFAULT_DETAIL = FULL
+DEFAULT_DETAIL = SUMMARY
 DETAIL_FLAG = "--detail"
 # The wizard and web name the full report with this label (the CLI with ``--detail full``).
 FULL_REPORT_LABEL = "Full report"
+# The wizard's button and key lead back to the summary with this label.
+SUMMARY_LABEL = "Summary"
 DETAIL_HELP = (
     "How much the table shows: summary (the design, its verdict, the topology and every part "
-    "to use) or full (the whole report: every check, assumption, rule and part detail). "
-    f"Table output only (default: {DEFAULT_DETAIL})"
+    "to use) or full (the whole report, which adds every check, assumption, rule and part "
+    f"detail behind them). Table output only (default: {DEFAULT_DETAIL})"
 )

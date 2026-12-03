@@ -108,7 +108,7 @@ the same block at the top of the result. Values-only output, the SPICE decks and
 data have none.
 
 ```bash
-uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1
+uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1 --detail full
 ```
 
 ```text

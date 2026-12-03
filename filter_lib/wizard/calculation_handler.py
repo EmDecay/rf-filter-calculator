@@ -49,6 +49,7 @@ def calculate_and_format(
     snapshot = state.calculation_copy()
     snapshot.result = {}
     snapshot.output_text = ""
+    snapshot.full_output_text = ""
     snapshot.build_analysis = None
     snapshot.design_outcome = None
     snapshot.document_designs = {}
@@ -86,6 +87,11 @@ def calculate_and_format(
     output_text = "\n".join(lines)
     if not output_text.strip() or not snapshot.result:
         return CalculationOutcome(status="error", error=INTERNAL_NO_RESULT_MESSAGE)
+    # A table also gets its full report, rendered from the same design (no second design).
+    full_options = options.full_report()
+    full_output_text = ""
+    if full_options is not None and snapshot.design_outcome is not None:
+        full_output_text = "\n".join(render_lines(snapshot.design_outcome, full_options))
     # One detached copy: the result and the build analysis are the design result's own.
     detached = deepcopy(snapshot.design_outcome)
     if detached is None:
@@ -98,4 +104,5 @@ def calculate_and_format(
         result=detached.result,
         build_analysis=detached.build_analysis,
         design=detached,
+        full_output_text=full_output_text,
     )

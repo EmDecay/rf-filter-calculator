@@ -20,13 +20,14 @@ from textual.widgets import RadioSet
 from filter_lib.bandpass.display import format_suggestion_block_lines
 from filter_lib.shared.toroid_selection import recommend_cores
 from filter_lib.wizard.app import FilterWizardApp
+from filter_lib.wizard.calculation_handler import calculate_and_format
 from filter_lib.wizard.filter_type_calculators import (
     calculate_bandpass,
     calculate_highpass,
     calculate_lowpass,
 )
 from filter_lib.wizard.screens.output_options import OutputOptionsScreen
-from filter_lib.wizard.state import FilterState, InductorDetail
+from filter_lib.wizard.state import CalculationOutcome, FilterState, InductorDetail
 
 SECTION_HEADING = "Inductor Suggestions"
 TOROID_HEADING = "Toroid windings (iron-powder T-series):"
@@ -81,6 +82,14 @@ def _bp_state(inductor_detail: InductorDetail = "full", **overrides) -> FilterSt
     return replace(state, **overrides)
 
 
+def _full_report(state: FilterState) -> tuple[CalculationOutcome, list[str]]:
+    """The results worker's outcome for ``state`` and the lines of its full report ("Full
+    report" on the results screen)."""
+    outcome = calculate_and_format(state)
+    assert outcome.succeeded and outcome.design is not None
+    return outcome, outcome.full_output_text.split("\n")
+
+
 def _text_lines(lines: list[str]) -> list[str]:
     return "\n".join(lines).splitlines()
 
@@ -91,15 +100,14 @@ def _candidate_rows(lines: list[str]) -> list[str]:
 
 @pytest.mark.parametrize("category", ["lowpass", "highpass"])
 def test_lp_hp_full_detail_lists_up_to_three_candidates_per_inductor(category):
-    state = _lp_hp_state(category)
-    lines = LP_HP_CALCULATORS[category](state)
+    outcome, lines = _full_report(_lp_hp_state(category))
     output = "\n".join(lines)
 
-    inductors = state.result["inductors"]
+    inductors = outcome.result["inductors"]
     toroids = sum(len(recommend_cores(value, 10e6, top_n=3)) for value in inductors)
     assert toroids > len(inductors), "fixture must exercise more than one candidate"
     # Up to three of every kind with a part: the toroids, then the 1008CS chip inductors.
-    resolved = state.design_outcome.parts.inductors.values()
+    resolved = outcome.design.parts.inductors.values()
     expected = sum(len(inductor.suggestions) for inductor in resolved)
     assert expected > toroids
     assert SECTION_HEADING in _text_lines(lines)
@@ -140,25 +148,25 @@ def test_lp_hp_compact_detail_is_one_line_for_best_candidate(category):
 def test_bandpass_table_includes_cli_suggestion_block_at_selected_detail(
     inductor_detail: InductorDetail, top_n: int
 ):
-    state = _bp_state(inductor_detail)
-    lines = calculate_bandpass(state)
+    outcome, lines = _full_report(_bp_state(inductor_detail))
+    result, parts = outcome.result, outcome.design.parts
 
     # Same lines the CLI prints, minus the section's trailing blank.
-    block = format_suggestion_block_lines(state.result, state.design_outcome.parts)[:-1]
+    block = format_suggestion_block_lines(result, parts)[:-1]
     start = lines.index(block[1]) - 1
     assert lines[start : start + len(block)] == block
     assert any("L1–L3 (all equal) target:" in line for line in block)
-    toroids = len(recommend_cores(state.result["L_resonant"], state.result["f0"], top_n=top_n))
+    toroids = len(recommend_cores(result["L_resonant"], result["f0"], top_n=top_n))
     assert toroids >= 1
     # Full also lists the chip inductors that qualify; compact shows the best part only.
-    resonator = state.design_outcome.parts.inductor("LT1")
+    resonator = parts.inductor("LT1")
     expected = len(resonator.suggestions) if inductor_detail == "full" else 1
     assert len(_candidate_rows(lines)) == expected
     assert INDUCTOR_NOTE in lines
 
 
 def test_bandpass_suggestion_block_sits_between_eseries_section_and_plot():
-    lines = calculate_bandpass(_bp_state(show_plot=True))
+    _outcome, lines = _full_report(_bp_state(show_plot=True))
     output = "\n".join(lines)
 
     eseries_at = output.index("E24 Standard Capacitor Values")

@@ -51,9 +51,7 @@ from filter_lib.design.option_applicability import (
     document_own_options,
     document_reasons,
 )
-from filter_lib.design.render import BUILD_TARGET_NOTE
 from filter_lib.design.render_options import BUILD_NEEDS_TABLE_OR_JSON_MESSAGE
-from filter_lib.shared.build_output_formatting import BUILD_SIMULATION_HEADING
 from filter_lib.shared.chip_selection import no_qualifying_part_reason
 from filter_lib.shared.inductor_suggestion import (
     VHF_TOROID_EXCLUSION,
@@ -61,7 +59,7 @@ from filter_lib.shared.inductor_suggestion import (
 from filter_lib.shared.spice_export import _ascii_text
 from filter_lib.shared.srf_screen import LIMIT_ALLOWANCE, LIMIT_DRIFT, CheckWindow
 from filter_lib.wizard.state import CSV_WITH_BUILD_MESSAGE, FilterState
-from tests.cli_parity_helpers import cli_full_report, cli_stderr, cli_stdout
+from tests.cli_parity_helpers import cli_full_report, cli_stderr, cli_stdout, wizard_screen_text
 
 LOWPASS = ("lp", "bw", "pi", "10MHz", "-n", "3")
 # The 10 MHz low-pass's inductor (about 1.6 µH) is far above the air-coil catalog; a chip
@@ -523,21 +521,6 @@ def _save_each(state: FilterState) -> dict[str, object]:
     return saved
 
 
-def _screen_text(cli_table: str, build: bool) -> str:
-    """The CLI's table as the wizard shows it (``ScreenText``).
-
-    The wizard shows the document without the one line feed ``print`` adds; with the build
-    it puts ``BUILD_TARGET_NOTE`` and a blank line between the table and the build
-    simulation, which the CLI separates with one blank line.
-    """
-    text = cli_table.removesuffix("\n")
-    if not build:
-        return text
-    cli_gap = f"\n\n{BUILD_SIMULATION_HEADING}\n"
-    assert text.count(cli_gap) == 1
-    return text.replace(cli_gap, f"\n\n{BUILD_TARGET_NOTE}\n\n{BUILD_SIMULATION_HEADING}\n")
-
-
 @pytest.mark.parametrize(
     "scenario, build",
     [(scenario, build) for scenario in SCENARIOS for build in (False, True)],
@@ -568,7 +551,7 @@ def test_wizard_cells(monkeypatch, capsys, tmp_path, scenario, build):
     # No SPICE: the matrix's SPICE cells for the wizard are "not offered".
     assert results["offered"] == ["export-txt", "export-json", "export-csv"]
     # A saved text file ends with one line feed, like the CLI's output.
-    assert results["txt"] == _screen_text(expected["table"], build) + "\n"
+    assert results["txt"] == wizard_screen_text(expected["table"], build) + "\n"
     assert results["json"] == expected["json"]
     if isinstance(cells["csv"].wizard, Refuse):
         assert results["csv"] == cells["csv"].wizard
@@ -587,7 +570,7 @@ def test_a_forced_kind_with_no_part_says_why_and_builds_calculated_everywhere(
     monkeypatch, capsys, client, kind, reason, impedance
 ):
     from filter_lib.wizard.calculation_handler import calculate_and_format
-    from tests.web_helpers import HTMX, output_text
+    from tests.web_helpers import HTMX, full_report_text
 
     flags = ("--build-inductors", kind, "-z", impedance)
     table = cli_full_report(monkeypatch, capsys, *LOWPASS, *BUILD_FLAGS, *flags)
@@ -601,7 +584,7 @@ def test_a_forced_kind_with_no_part_says_why_and_builds_calculated_everywhere(
         "build_grid_points": "51",
         "build_inductors": kind,
     }
-    page = output_text(client.post("/design/lowpass", data=form, headers=HTMX).text) + "\n"
+    page = full_report_text(client.post("/design/lowpass", data=form, headers=HTMX).text) + "\n"
     state = FilterState(
         category="lowpass",
         filter_type="butterworth",
@@ -614,13 +597,13 @@ def test_a_forced_kind_with_no_part_says_why_and_builds_calculated_everywhere(
         build_grid_points=51,
         build_inductors=kind,
     )
-    wizard = calculate_and_format(state).output_text
+    wizard = calculate_and_format(state).full_output_text
 
     for text in (table, page, wizard):
         assert _flat(f"L1: {reason} The simulation uses the calculated value.") in _flat(text)
         assert "calculated value used (no inductor suggestion used)" in text
     assert page == table
-    assert wizard == _screen_text(table, build=True)
+    assert wizard == wizard_screen_text(table, build=True)
     [inductor] = [
         part for part in document["nominal_build"]["substitutions"] if part["logical_name"] == "L1"
     ]
@@ -659,7 +642,7 @@ def test_the_toroid_exclusion_and_the_air_coil_limit_reach_every_surface_for_a_v
     wizard = calculate_and_format(state).output_text
 
     assert page == table
-    assert wizard == _screen_text(table, build=False)
+    assert wizard == wizard_screen_text(table, build=False)
     assert "1. Chip inductor LQW15AN75NG80D" in table
     # No catalog air coil reaches 74.74 nH from DC to 146 MHz; the hand-wound exclusion is
     # given only when no catalog air coil is packaged.
@@ -710,7 +693,7 @@ def test_the_tank_trimmers_and_coupling_advice_are_the_same_everywhere(monkeypat
     """The 2 m band-pass: its advice, every tank's split, and the tuned build with its
     untuned and retuned tolerance cases read the same on the CLI, the web and the wizard."""
     from filter_lib.wizard.calculation_handler import calculate_and_format
-    from tests.web_helpers import HTMX, output_text
+    from tests.web_helpers import HTMX, full_report_text
 
     argv = (
         "bp",
@@ -744,7 +727,7 @@ def test_the_tank_trimmers_and_coupling_advice_are_the_same_everywhere(monkeypat
         "build_grid_points": "51",
         "coupler_parts": "direct",
     }
-    page = output_text(client.post("/design/bandpass", data=form, headers=HTMX).text) + "\n"
+    page = full_report_text(client.post("/design/bandpass", data=form, headers=HTMX).text) + "\n"
     api = client.post("/api/design/bandpass", data={**form, "output_format": "json"}).text
     state = FilterState(
         category="bandpass",
@@ -759,11 +742,11 @@ def test_the_tank_trimmers_and_coupling_advice_are_the_same_everywhere(monkeypat
         build_grid_points=51,
         coupler_parts="direct",
     )
-    wizard = calculate_and_format(state).output_text
+    wizard = calculate_and_format(state).full_output_text
 
     assert page == table
     assert api.strip() == document.strip()
-    assert wizard == _screen_text(table, build=True)
+    assert wizard == wizard_screen_text(table, build=True)
     for heading in ("\nCoupling Advice\n", "\nTank Trimmers\n", "Spread after retuning"):
         assert heading in table
     data = json.loads(document)
@@ -778,7 +761,7 @@ def test_a_forced_inductor_does_not_change_the_tank_split(client):
     import csv
     import io
 
-    from tests.web_helpers import HTMX, output_text
+    from tests.web_helpers import HTMX, full_report_text
 
     form = {
         "filter_type": "chebyshev",
@@ -802,7 +785,7 @@ def test_a_forced_inductor_does_not_change_the_tank_split(client):
         return json.loads(body)["tank_trimmers"]
 
     def section(fields):
-        text = output_text(client.post("/design/bandpass", data=fields, headers=HTMX).text)
+        text = full_report_text(client.post("/design/bandpass", data=fields, headers=HTMX).text)
         return text.split("\nTank Trimmers\n", 1)[1].split("\nInductor Suggestions", 1)[0]
 
     assert tanks(chip) == tanks(form)
@@ -827,7 +810,7 @@ def test_a_forced_inductor_does_not_change_the_tank_split(client):
         if split:
             assert (
                 f"+ trimmer {row['TrimmerPart']} (see Tank Trimmers)"
-                in output_text(client.post("/design/bandpass", data=chip, headers=HTMX).text)
+                in full_report_text(client.post("/design/bandpass", data=chip, headers=HTMX).text)
                 .split(f"{tank['name']} calculated", 1)[1]
                 .split("\n", 2)[1]
             )

@@ -9,7 +9,7 @@ pytest.importorskip("fastapi")
 from filter_lib import __version__  # noqa: E402
 from filter_lib.bandpass.input_validation import fbw_untested_warning  # noqa: E402
 from filter_lib.shared.cli_aliases import DEFAULT_COMPONENTS, DEFAULT_RESONATORS  # noqa: E402
-from tests.web_helpers import HTMX, output_text, web_client  # noqa: E402
+from tests.web_helpers import HTMX, full_report_text, output_text, web_client  # noqa: E402
 
 
 @pytest.fixture(scope="module")
@@ -80,7 +80,8 @@ def test_table_output_shows_bandpass_warnings_once_inside_the_table(client):
 
     assert "Design warnings" not in fragment
     assert 'class="notice notice--warning"' not in fragment
-    assert " ".join(output_text(fragment).split()).count(warning) == 1
+    for text in (output_text(fragment), full_report_text(fragment)):
+        assert " ".join(text.split()).count(warning) == 1
 
 
 @pytest.mark.parametrize("output_format", ["quiet", "json", "csv"])

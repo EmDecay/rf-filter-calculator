@@ -26,7 +26,11 @@ router = APIRouter()
 
 @router.post("/design/{category}", response_class=HTMLResponse)
 async def design_view(request: Request, category: str) -> HTMLResponse:
-    """Render the CLI's text for the submitted design, plus the SVG plot if asked."""
+    """Render the CLI's text for the submitted design, plus the SVG plot if asked.
+
+    A table result carries two texts of one design: the summary (``filter-calc``'s default)
+    and the full report (``--detail full``).
+    """
     fields = await form_fields(request)
     try:
         submitted = parse_design_form(category, fields)
@@ -39,9 +43,15 @@ async def design_view(request: Request, category: str) -> HTMLResponse:
             svg = None
             if submitted.svg_plot:
                 svg = render_response_svg(*response_series(outcome), category)
+            # A table shows the summary and, collapsed below it, the full report of the
+            # same design; every other format has one level.
+            full_options = submitted.options.full_report()
             return {
                 "category": category,
                 "output": "\n".join(render_lines(outcome, submitted.options)),
+                "full_report": (
+                    None if full_options is None else "\n".join(render_lines(outcome, full_options))
+                ),
                 "svg": svg,
                 # The table lists the design warnings itself; show them apart only
                 # when the output does not (the CLI prints them once the same way).
