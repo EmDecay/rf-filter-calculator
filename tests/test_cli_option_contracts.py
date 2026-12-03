@@ -95,6 +95,8 @@ def test_raw_build_analysis_can_use_explicit_eseries(monkeypatch, capsys) -> Non
         *_NO_SUGGESTIONS,
         "--analysis-points",
         "51",
+        "--detail",
+        "full",
     )
 
     lines = capsys.readouterr().out.splitlines()
@@ -175,7 +177,16 @@ def test_contradictory_inductor_suggestion_controls_are_rejected(
 def test_sim_build_table_appends_realized_build_block(
     monkeypatch, capsys, command, first_capacitor
 ) -> None:
-    _run(monkeypatch, *command, "--sim-build", *_NO_SUGGESTIONS, "--analysis-points", "51")
+    _run(
+        monkeypatch,
+        *command,
+        "--sim-build",
+        *_NO_SUGGESTIONS,
+        "--analysis-points",
+        "51",
+        "--detail",
+        "full",
+    )
 
     output = capsys.readouterr().out
     component_table = output.index(f"│ {first_capacitor}: ")
@@ -326,6 +337,8 @@ def test_subnormal_capacitor_table_does_not_present_nearest_as_recommendation(
         "-z",
         "5e15",
         *_NO_SUGGESTIONS,
+        "--detail",
+        "full",
     )
 
     output = capsys.readouterr().out

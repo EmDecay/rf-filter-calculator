@@ -31,7 +31,7 @@ from filter_lib.shared.build_response import (
 from filter_lib.shared.build_simulation import analyze_build
 from filter_lib.shared.build_types import BuildConfig
 from filter_lib.shared.circuit_builders import build_named_circuit
-from tests.cli_parity_helpers import cli_stdout
+from tests.cli_parity_helpers import cli_full_report, cli_stdout
 
 FAST = BuildConfig(grid_points=51)
 
@@ -379,8 +379,8 @@ def test_a_lossy_chip_build_says_its_range_is_the_lossless_model_s():
 
 def test_ideal_results_stay_ideal_with_the_build_on_or_off(monkeypatch, capsys):
     argv = ("bp", "ch", "top", "-f", "146MHz", "-b", "4MHz", "-n", "3", "-r", "0.5")
-    off = cli_stdout(monkeypatch, capsys, *argv)
-    on = cli_stdout(monkeypatch, capsys, *argv, "--sim-build", "--analysis-points", "51")
+    off = cli_full_report(monkeypatch, capsys, *argv)
+    on = cli_full_report(monkeypatch, capsys, *argv, "--sim-build", "--analysis-points", "51")
 
     harmonics = [line for line in off.splitlines() if line.strip().startswith("Attenuation at")]
     assert harmonics and harmonics[0].endswith("(ideal lossless parts)")
@@ -395,7 +395,7 @@ def test_ideal_results_stay_ideal_with_the_build_on_or_off(monkeypatch, capsys):
 
 
 def test_the_table_section_names_the_qualified_range_of_each_chip(monkeypatch, capsys):
-    text = cli_stdout(
+    text = cli_full_report(
         monkeypatch, capsys, "lp", "ch", "pi", "400MHz", "-n", "5", "-r", "0.5", "-z", "200"
     )
 

@@ -168,10 +168,10 @@ def test_a_fixed_element_keeps_its_value_even_when_a_factor_names_it():
     ],
 )
 def test_the_build_states_the_stray_that_shaped_the_choice(monkeypatch, capsys, stray, note):
-    from tests.cli_parity_helpers import cli_stdout
+    from tests.cli_parity_helpers import cli_full_report
 
     argv = ("lp", "bw", "pi", "146MHz", "-n", "5", "--raw", "--sim-build")
-    output = cli_stdout(
+    output = cli_full_report(
         monkeypatch, capsys, *argv, "--analysis-points", "51", "--stray-capacitance", stray
     )
 
@@ -179,10 +179,10 @@ def test_the_build_states_the_stray_that_shaped_the_choice(monkeypatch, capsys, 
 
 
 def test_no_stray_note_when_the_rows_show_it(monkeypatch, capsys):
-    from tests.cli_parity_helpers import cli_stdout
+    from tests.cli_parity_helpers import cli_full_report
 
     argv = ("lp", "bw", "pi", "146MHz", "-n", "5", "--raw", "--sim-build")
-    output = cli_stdout(monkeypatch, capsys, *argv, "--analysis-points", "51")
+    output = cli_full_report(monkeypatch, capsys, *argv, "--analysis-points", "51")
 
     assert "plus 200.00 fF stray (assumed)" in output
     assert "Stray across a pair's second part" not in output

@@ -475,7 +475,10 @@ MANIFEST: tuple[Entry, ...] = (
 
 
 def candidate_argv(entry: Entry) -> tuple[str, ...]:
-    """What the working tree is run with for ``entry``: today the baseline's own command."""
+    """What the working tree is run with for ``entry``: a table asks for the full report
+    (``--detail full``), every other document runs the baseline's own command."""
+    if entry.document == "table":
+        return (*entry.argv, "--detail", "full")
     return entry.argv
 
 

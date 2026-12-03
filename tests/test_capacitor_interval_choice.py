@@ -27,7 +27,7 @@ from filter_lib.shared.eseries import (
 from filter_lib.shared.formatting import format_capacitance
 from tests.capacitor_interval_oracle import SMALLEST_SOURCED, best_choice
 from tests.capacitor_interval_oracle import outcome as oracle_outcome
-from tests.cli_parity_helpers import cli_stdout
+from tests.cli_parity_helpers import cli_full_report, cli_stdout
 
 PF = 1e-12
 F = Fraction
@@ -86,7 +86,7 @@ def test_criterion_two_example_chooses_the_exhaustive_search_winner(grade, parts
 def test_one_choice_reaches_the_table_json_csv_build_and_spice(monkeypatch, capsys, policy_flags):
     """The 13.47 pF capacitor gets the same parts in every output of the CLI."""
     argv = ("lp", "bw", "pi", "146MHz", "-n", "5", *policy_flags)
-    table = cli_stdout(monkeypatch, capsys, *argv)
+    table = cli_full_report(monkeypatch, capsys, *argv)
     document = json.loads(cli_stdout(monkeypatch, capsys, *argv, "--format", "json"))
     csv_row = cli_stdout(monkeypatch, capsys, *argv, "--format", "csv").splitlines()[1]
     build = json.loads(

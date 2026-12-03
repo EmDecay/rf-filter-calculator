@@ -13,6 +13,17 @@ The changelog has three pages:
 Changes made after the newest release go under an unnumbered `## Unreleased` heading above it;
 [Versions and Releases](release-process.md) says how versions are numbered and released.
 
+## Unreleased
+
+### Added
+
+- **Summary table:** `--detail summary` prints a short table: the design, its verdict with every
+  cause and missed limit in full (the checks not run and the assumptions counted), the
+  topology, one row per part with the part to use, the band-pass loss and rejection, a short
+  build simulation, and a pointer to the full report. `--detail full`, the default, prints the
+  full report as before. The option applies to table output only and is refused with
+  `--format json|csv|spice`, `--quiet`, `--plot-data` and `--explain`.
+
 ## 3.0.0 — 2026-12-01 — Buildable Designs from HF to UHF
 
 The first tagged release. It removes and renames public names (listed below) without

@@ -12,23 +12,35 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from .buildability_display import verdict_table_lines
+from .band_presets import allocation_lines, band_preset_lines, header_line, mask_check_line
+from .buildability_display import verdict_summary_lines, verdict_table_lines
 from .cli_aliases import DEFAULT_RIPPLE_DB, resolve_filter_type
 from .display_common import (
+    cutoff_text,
     format_component_table,
     format_csv_result,
     format_header,
     format_json_result,
     format_quiet_result,
+    header_title_lines,
 )
-from .display_helpers import eseries_section_lines, format_eseries_match
-from .formatting import format_capacitance
+from .display_helpers import eseries_section_lines, eseries_use, format_eseries_match
+from .formatting import format_capacitance, format_inductance, format_restated_value
 from .inductor_display import has_suggestion, suggestion_section_lines
+from .inductor_suggestion import NON_DEFAULT_TABLE_DETAILS
 from .plotting import find_db_thresholds, format_threshold_table, render_plot_pair
 from .resolved_parts import ResolvedParts
+from .summary_display import (
+    PartRow,
+    calculated_value_text,
+    inductor_use_text,
+    parts_heading,
+    parts_list_lines,
+)
 
 if TYPE_CHECKING:
     from ..design.buildability import Verdict
+    from .build_types import BuildAnalysisResult
 
 # Injection points supplied by each filter module's display config:
 #   ComponentFormatter: value in F/H -> display string
@@ -162,26 +174,42 @@ def format_quiet_for_config(result: dict, config: LpHpDisplayConfig, raw: bool =
     return format_quiet_result(result, raw, primary_component=primary_component(result, config))
 
 
+def _topology(result: dict, config: LpHpDisplayConfig) -> str:
+    return str(result.get("topology", config.default_topology)).lower()
+
+
+def _topology_label(topology: str) -> str:
+    return TOPOLOGY_LABELS.get(topology, topology.upper())
+
+
+def _is_chebyshev(result: dict) -> bool:
+    return resolve_filter_type(str(result.get("filter_type", ""))) == "chebyshev"
+
+
+def _topology_lines(result: dict, config: LpHpDisplayConfig) -> list[str]:
+    """The topology heading and diagram, as both levels print them."""
+    return ["\nTopology:", config.diagrams[_topology(result, config)].render(result)]
+
+
 def render_results_lines(result: dict, options: LpHpRenderOptions) -> list[str]:
     """Render LP/HP table output as lines."""
     config = options.config
     parts = options.parts
     match = options.match or CAPACITOR_MATCH
-    topology = str(result.get("topology", config.default_topology)).lower()
+    topology = _topology(result, config)
     primary = primary_component(result, config)
     lines = [
         format_header(
             result,
-            topology=TOPOLOGY_LABELS.get(topology, topology.upper()),
+            topology=_topology_label(topology),
             filter_category=config.category,
         ),
     ]
-    if resolve_filter_type(str(result.get("filter_type", ""))) == "chebyshev":
+    if _is_chebyshev(result):
         lines.extend(chebyshev_cutoff_note_lines(result.get("ripple")))
     lines.extend(verdict_table_lines(options.verdict))
     lines += [
-        "\nTopology:",
-        config.diagrams[topology].render(result),
+        *_topology_lines(result, config),
         format_component_table(
             result,
             raw=options.raw,
@@ -201,6 +229,82 @@ def render_results_lines(result: dict, options: LpHpRenderOptions) -> list[str]:
         lines.extend(_plot_lines(result, config))
 
     return lines
+
+
+def render_summary_lines(
+    result: dict, options: LpHpRenderOptions, build_analysis: BuildAnalysisResult | None = None
+) -> list[str]:
+    """Render the LP/HP summary (``--detail summary``) as lines.
+
+    The header, the verdict with its failures in full, the topology and one row per part
+    (``build_analysis``: the build simulation, whose inductors the rows name), then the
+    inductor suggestions at ``full`` or ``compact`` and the plot when asked for.
+    """
+    config = options.config
+    parts = options.parts
+    lines = _summary_header_lines(result, config)
+    lines.extend(verdict_summary_lines(options.verdict))
+    lines.extend(_topology_lines(result, config))
+    lines.extend(_parts_lines(result, options, build_analysis))
+    if parts.inductor_detail in NON_DEFAULT_TABLE_DETAILS:
+        lines.extend(_suggestion_lines(result, parts))
+    if options.show_plot:
+        lines.extend(_plot_lines(result, config))
+    return lines
+
+
+def _summary_header_lines(result: dict, config: LpHpDisplayConfig) -> list[str]:
+    """The summary's header: the title, the band preset, one design row and the mask check."""
+    lines = header_title_lines(result, _topology_label(_topology(result, config)), config.category)
+    preset = result.get("band_preset")
+    if preset is not None:
+        lines.extend([*band_preset_lines(preset), *allocation_lines(preset)])
+    cutoff = f"cutoff {cutoff_text(result)}"
+    if _is_chebyshev(result):
+        cutoff += f" (the {result['ripple']} dB ripple-band edge)"
+    impedance = f"{format_restated_value(result['impedance'])} Ω"
+    lines.extend(header_line("Design", f"{cutoff}, {impedance}, order {result['order']}"))
+    if preset is not None:
+        lines.append(mask_check_line(preset))
+    lines.append("=" * 50)
+    return lines
+
+
+def _parts_lines(
+    result: dict, options: LpHpRenderOptions, build_analysis: BuildAnalysisResult | None
+) -> list[str]:
+    """The summary's parts list: the primary kind first, as the component table lists them."""
+    parts = options.parts
+    match = options.match or CAPACITOR_MATCH
+    standard = bool(parts.eseries) and not options.raw
+    rows_by_kind = {
+        "capacitors": [
+            PartRow(
+                name,
+                calculated_value_text(value, match.formatter, "F", options.raw),
+                eseries_use(parts.capacitor(name), match.formatter).text if standard else None,
+            )
+            for name, value in _named(match.prefix, result[match.component_key])
+        ],
+        "inductors": [
+            PartRow(
+                name,
+                calculated_value_text(value, format_inductance, "H", options.raw),
+                inductor_use_text(parts.inductor(name), build_analysis)
+                if parts.shows_suggestions
+                else None,
+            )
+            for name, value in _named("L", result["inductors"])
+        ],
+    }
+    primary = primary_component(result, options.config)
+    secondary = "inductors" if primary == "capacitors" else "capacitors"
+    rows = [*rows_by_kind[primary], *rows_by_kind[secondary]]
+    return parts_list_lines(parts_heading(parts, standard), rows)
+
+
+def _named(prefix: str, values) -> list[tuple[str, float]]:
+    return [(f"{prefix}{index + 1}", value) for index, value in enumerate(values)]
 
 
 def _inductor_names(result: dict) -> list[str]:

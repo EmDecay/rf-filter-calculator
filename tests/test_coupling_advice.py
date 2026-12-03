@@ -28,7 +28,7 @@ from filter_lib.design.coupling_advice import (
 from filter_lib.design.design_service import synthesize
 from filter_lib.design.part_resolution import resolve_parts
 from filter_lib.shared.parsing import parse_inductance
-from tests.cli_parity_helpers import cli_stdout
+from tests.cli_parity_helpers import cli_full_report, cli_stdout
 
 # These designs keep their couplers as direct parts (``--coupler-parts direct``), so they
 # measure the advice for parts below 1 pF; a capacitor T that fits counts as having parts
@@ -156,7 +156,7 @@ def test_no_advice_when_it_does_not_apply(request_):
 
 
 def test_a_design_without_advice_says_nothing_about_it(monkeypatch, capsys):
-    table = cli_stdout(monkeypatch, capsys, *TWO_METRE, "--tank-inductance", "21nH")
+    table = cli_full_report(monkeypatch, capsys, *TWO_METRE, "--tank-inductance", "21nH")
     data = json.loads(
         cli_stdout(monkeypatch, capsys, *TWO_METRE, "--tank-inductance", "21nH", "--format", "json")
     )
@@ -166,7 +166,7 @@ def test_a_design_without_advice_says_nothing_about_it(monkeypatch, capsys):
 
 
 def test_the_table_and_json_give_the_same_advice(monkeypatch, capsys):
-    table = cli_stdout(monkeypatch, capsys, *TWO_METRE)
+    table = cli_full_report(monkeypatch, capsys, *TWO_METRE)
     data = json.loads(cli_stdout(monkeypatch, capsys, *TWO_METRE, "--format", "json"))
     advice = data["coupling_advice"]
 
@@ -274,7 +274,7 @@ def test_a_run_with_suggestions_off_is_advised_a_supplied_value_without_naming_i
     # advice still checks that a part supplies the value, but does not name it.
     advice = design(_two_metre(inductor_suggestions="none")).coupling_advice
     argv = (*TWO_METRE, "--inductor-suggestions", "none")
-    table = " ".join(cli_stdout(monkeypatch, capsys, *argv).split())
+    table = " ".join(cli_full_report(monkeypatch, capsys, *argv).split())
     data = json.loads(cli_stdout(monkeypatch, capsys, *argv, "--format", "json"))
 
     assert advice.setting == "21nH" and not advice.names_part
@@ -349,7 +349,9 @@ def test_an_hf_tank_is_advised_a_catalog_air_coil_value(monkeypatch, capsys):
     # The Maxi Spring 132-19SM air coil (491 nH) is the highest supplied value that works,
     # one nanohenry above the T50-2 winding below. The advice names the part the rerun builds
     # with (plan decision PD19): its first qualifying suggestion, the T50-2 winding.
-    text = " ".join(cli_stdout(monkeypatch, capsys, *HF_ADVICE, "--tank-impedance", "1000").split())
+    text = " ".join(
+        cli_full_report(monkeypatch, capsys, *HF_ADVICE, "--tank-impedance", "1000").split()
+    )
 
     assert "(--tank-inductance 491nH)" in text
     assert "its tanks are built with toroid winding T50-2" in text
@@ -373,7 +375,7 @@ def test_an_hf_tank_is_advised_a_toroid_winding_and_told_to_clear_its_impedance(
     # supplies 490 nH.
     _without_catalog_air_coils(monkeypatch)
     argv = HF_ADVICE
-    text = " ".join(cli_stdout(monkeypatch, capsys, *argv, "--tank-impedance", "1000").split())
+    text = " ".join(cli_full_report(monkeypatch, capsys, *argv, "--tank-impedance", "1000").split())
     setting = re.search(r"\(--tank-inductance (\S+)\)", text)[1]
 
     assert setting == "490nH"

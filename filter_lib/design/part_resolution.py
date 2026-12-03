@@ -66,6 +66,7 @@ from ..shared.inductor_suggestion import (
     DEFAULT_BUILD_INDUCTORS,
     DEFAULT_INDUCTOR_DETAIL,
     NO_QUALIFYING_SUGGESTION,
+    NO_SUGGESTION_PHRASE,
     SUGGESTIONS_NOT_USED,
     InductorSuggestion,
     KindSuggestions,
@@ -104,7 +105,7 @@ from .render_options import needs_eseries_message
 
 # Why the build uses an inductor's calculated value when suggestions are not used.
 SUGGESTIONS_NOT_USED_NOTE = "Inductor suggestions are not used."
-NO_SUGGESTION_NOTE = "No inductor suggestion qualifies."
+NO_SUGGESTION_NOTE = f"{NO_SUGGESTION_PHRASE}."
 
 __all__ = [
     "NO_SUGGESTION_NOTE",

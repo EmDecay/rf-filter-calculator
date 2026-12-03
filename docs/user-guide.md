@@ -72,6 +72,7 @@ uv run filter-calc lp <FILTER_TYPE> -T pi|t -f <FREQUENCY> [options]
 | `--raw` | - | Unrounded values in farads and henries (scientific notation), without standard-value matching |
 | `-q, --quiet` | - | Print only the component values, one per line |
 | `--format` | table | Output format: `table`, `json`, `csv`, `spice` |
+| `--detail` | full | How much the table shows: `summary` (the design, its verdict, the topology and every part to use) or `full` (the whole report); table output only |
 | `--plot` | - | Add a text plot of the frequency response to the table |
 | `--plot-data` | - | Print only the frequency response, as `json` or `csv` |
 | `--explain` | - | Print a short description of the response type and exit |
@@ -92,6 +93,9 @@ uv run filter-calc lp bw pi 10MHz --plot
 
 # JSON output for scripting
 uv run filter-calc lp bw pi 10MHz --format json
+
+# A short summary: the verdict, the topology and the part to use for each component
+uv run filter-calc lp bw pi 7.1MHz -n 5 --detail summary
 
 # Finer E96 standard capacitor values
 uv run filter-calc lp bw pi 10MHz -e E96

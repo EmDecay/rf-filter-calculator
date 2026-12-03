@@ -494,7 +494,7 @@ class TestBandpassInputs:
         assert err.count("Warning: Fractional bandwidth 28.2% is above the 25%") == 1
 
     def test_table_reports_cohn_insertion_loss_at_standard_qu(self, capsys):
-        _run("bandpass", quiet=False)
+        _run("bandpass", quiet=False, detail="full")
         out = capsys.readouterr().out
 
         assert (
@@ -507,7 +507,7 @@ class TestBandpassInputs:
         assert "Q safety factor" not in out
 
     def test_user_qu_adds_a_third_estimate(self, capsys):
-        _run("bandpass", quiet=False, qu=150.0)
+        _run("bandpass", quiet=False, qu=150.0, detail="full")
         out = capsys.readouterr().out
         assert "\nYour Qu: 150\n" in out
         assert (
@@ -571,7 +571,7 @@ class TestOutputModes:
     def test_raw_table_uses_si_notation_and_omits_preferred_values(
         self, category, expected_line, capsys
     ):
-        _run(category, raw=True, quiet=False, no_match=False, eseries="E12")
+        _run(category, raw=True, quiet=False, no_match=False, eseries="E12", detail="full")
         out = capsys.readouterr().out
 
         assert expected_line in out.splitlines()
@@ -594,7 +594,9 @@ class TestOutputModes:
 
     @pytest.mark.parametrize("category", _CATEGORIES)
     def test_no_match_removes_preferred_values_from_every_format(self, category, capsys):
-        _run(category, quiet=False, format="table")
+        _run(category, quiet=False, format="table", no_match=False, detail="full")
+        assert "Standard Capacitor Values" in capsys.readouterr().out
+        _run(category, quiet=False, format="table", detail="full")
         assert "Standard Capacitor Values" not in capsys.readouterr().out
 
         _run(category, quiet=False, format="json")
@@ -634,7 +636,7 @@ class TestOutputModes:
 
     @pytest.mark.parametrize("category", _LADDERS)
     def test_plot_with_table_shows_components_response_and_thresholds(self, category, capsys):
-        _run(category, quiet=False, plot=True)
+        _run(category, quiet=False, plot=True, detail="full")
         out = capsys.readouterr().out
 
         assert out.index("Component Values") < out.index("Ideal Frequency Response (dB)")

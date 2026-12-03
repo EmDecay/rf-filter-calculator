@@ -186,9 +186,9 @@ def test_wizard_layout_differs_from_the_cli_only_by_its_framing(outcomes):
             )
         ).build_analysis,
     )
-    cli_lines = render_lines(outcome, RenderOptions())
-    wizard_lines = render_lines(outcome, RenderOptions(build_target_note=True))
-    table = render_lines(outcomes["highpass"], RenderOptions())
+    cli_lines = render_lines(outcome, RenderOptions(detail="full"))
+    wizard_lines = render_lines(outcome, RenderOptions(build_target_note=True, detail="full"))
+    table = render_lines(outcomes["highpass"], RenderOptions(detail="full"))
 
     # The table, one blank line, then the build block; the wizard puts its note and a blank
     # line between them. Neither ends with a blank line.

@@ -26,6 +26,7 @@ from .inductor_suggestion import (
     INDUCTOR_SUGGESTIONS_HELP,
 )
 from .numeric import require_count  # noqa: F401  (re-exported for the CLI and web)
+from .report_detail import DETAIL_FLAG, DETAIL_HELP, DETAILS
 
 FILTER_TYPE_CHOICES = ["butterworth", "chebyshev", "bessel", "bw", "ch", "bs", "b", "c"]
 TOPOLOGY_CHOICES = ["pi", "t"]
@@ -198,6 +199,7 @@ def add_output_args(parser: ArgumentParser) -> None:
         help="Output format: table, json, csv, or spice (a SPICE netlist; see "
         "--spice-realization) (default: table)",
     )
+    parser.add_argument(DETAIL_FLAG, choices=DETAILS, default=None, help=DETAIL_HELP)
 
 
 def add_eseries_args(parser: ArgumentParser) -> None:

@@ -31,7 +31,7 @@ from filter_lib.shared.eseries import (
     SUB_PF_OPTION_LABEL,
     MatchPolicy,
 )
-from tests.cli_parity_helpers import cli_stderr, cli_stdout
+from tests.cli_parity_helpers import cli_full_report, cli_stderr, cli_stdout
 
 # A 5 GHz 3-element Butterworth Pi low-pass has two 636.62 fF shunt capacitors.
 SUB_PF_LOWPASS = ("lp", "bw", "pi", "5GHz", "-n", "3")
@@ -96,7 +96,7 @@ class TestParser:
 
 class TestDefaultChoosesNoSubPfPart:
     def test_table_names_both_ways_to_turn_selection_on(self, monkeypatch, capsys):
-        out = cli_stdout(monkeypatch, capsys, *SUB_PF_LOWPASS, *NO_SUGGESTIONS)
+        out = cli_full_report(monkeypatch, capsys, *SUB_PF_LOWPASS, *NO_SUGGESTIONS)
 
         assert "  Use:            none (below 1 pF; see warning)" in out
         assert (
@@ -141,7 +141,9 @@ class TestDefaultChoosesNoSubPfPart:
 
 class TestFlagChoosesSubPfParts:
     def test_table_csv_json_build_and_spice_choose_the_same_parts(self, monkeypatch, capsys):
-        table = cli_stdout(monkeypatch, capsys, *SUB_PF_LOWPASS, *NO_SUGGESTIONS, SUB_PF_CLI_FLAG)
+        table = cli_full_report(
+            monkeypatch, capsys, *SUB_PF_LOWPASS, *NO_SUGGESTIONS, SUB_PF_CLI_FLAG
+        )
         match = _first_capacitor_match(
             cli_stdout(monkeypatch, capsys, *SUB_PF_LOWPASS, "--format", "json", SUB_PF_CLI_FLAG)
         )
@@ -189,8 +191,8 @@ class TestFlagChoosesSubPfParts:
         # Its couplers stay direct parts and its ends series, so the sub-pF rule decides them
         # (a T or a tapped end would not).
         argv = (*SUB_PF_BANDPASS, "--coupler-parts", "direct", "--end-coupling", "series")
-        default = cli_stdout(monkeypatch, capsys, *argv, *NO_SUGGESTIONS)
-        allowed = cli_stdout(monkeypatch, capsys, *argv, *NO_SUGGESTIONS, SUB_PF_CLI_FLAG)
+        default = cli_full_report(monkeypatch, capsys, *argv, *NO_SUGGESTIONS)
+        allowed = cli_full_report(monkeypatch, capsys, *argv, *NO_SUGGESTIONS, SUB_PF_CLI_FLAG)
         deck = cli_stdout(monkeypatch, capsys, *argv, "--format", "spice", SUB_PF_CLI_FLAG)
 
         # 89.95 fF is below the smallest sourced value: no part either way.
@@ -255,7 +257,7 @@ class TestCliRejectsTheFlagWhereItHasNoEffect:
         )
 
     def test_raw_table_with_build_simulation_accepts_it(self, monkeypatch, capsys):
-        out = cli_stdout(
+        out = cli_full_report(
             monkeypatch, capsys, *SUB_PF_LOWPASS, "--raw", "--sim-build", SUB_PF_CLI_FLAG
         )
 
@@ -292,7 +294,7 @@ class TestDesignLayer:
         assert substitution.method == "e_series_single"
         assert substitution.physical_parts == (6e-13,)
         # The table and the chosen-parts deck pick the same capacitors as the build.
-        table = "\n".join(render_lines(outcome, RenderOptions()))
+        table = "\n".join(render_lines(outcome, RenderOptions(detail="full")))
         assert re.search(r"Use: +600.00 fF", table)
         assert SUB_PF_WARNING not in export_spice(outcome, "nominal_build")
         assert SUB_PF_WARNING in export_spice(design(_request()), "nominal_build")

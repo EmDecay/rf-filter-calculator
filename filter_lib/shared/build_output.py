@@ -9,6 +9,7 @@ from .build_output_formatting import (
     _format_metric_value,
     _format_substitution,
     format_build_analysis_block,
+    format_build_summary_block,
 )
 from .build_output_payloads import (
     _element_payload,
@@ -32,6 +33,7 @@ __all__ = [
     "validate_finite_tree",
     "build_analysis_fields",
     "format_build_analysis_block",
+    "format_build_summary_block",
     "_measurement_payload",
     "_substitution_payload",
     "_element_payload",

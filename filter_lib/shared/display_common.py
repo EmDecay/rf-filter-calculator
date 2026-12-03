@@ -7,7 +7,7 @@ Each filter module can import these and customize as needed.
 import csv
 from io import StringIO
 
-from .band_presets import mask_check_text, preset_header_lines
+from .band_presets import mask_check_line, preset_header_lines
 from .buildability_display import VERDICT_CSV_HEADER, verdict_csv_columns, verdict_payload
 from .display_helpers import format_component_value, split_value_unit
 from .eseries import ESeriesMatch
@@ -330,6 +330,20 @@ def format_quiet_result(
     return "\n".join(lines)
 
 
+def header_title_lines(result: dict, topology: str, filter_category: str) -> list[str]:
+    """The header's title (after a blank line) and its rule."""
+    title = f"{result['filter_type'].title()} {topology} {filter_category} Filter"
+    return [f"\n{title}", "=" * 50]
+
+
+def cutoff_text(result: dict) -> str:
+    """The cutoff as the header prints it: restated as typed, or, for a band preset (calculated
+    from its mask), to six digits."""
+    if result.get("band_preset") is None:
+        return format_restated_frequency(result["freq_hz"])
+    return format_calculated_frequency(result["freq_hz"])
+
+
 def format_header(result: dict, topology: str, filter_category: str) -> str:
     """Format common filter header information.
 
@@ -342,23 +356,17 @@ def format_header(result: dict, topology: str, filter_category: str) -> str:
         Multi-line header string (title, cutoff, impedance, order). The cutoff and
         impedance restate the typed design values exactly.
     """
-    lines = []
-    title = f"{result['filter_type'].title()} {topology} {filter_category} Filter"
-    lines.append(f"\n{title}")
-    lines.append("=" * 50)
+    lines = header_title_lines(result, topology, filter_category)
     preset = result.get("band_preset")
-    if preset is None:
-        lines.append(f"Cutoff Frequency:    {format_restated_frequency(result['freq_hz'])}")
-    else:
-        # A band preset's cutoff is calculated from its mask, so it prints to six digits.
+    if preset is not None:
         lines.extend(preset_header_lines(preset))
-        lines.append(f"Cutoff Frequency:    {format_calculated_frequency(result['freq_hz'])}")
+    lines.append(f"Cutoff Frequency:    {cutoff_text(result)}")
     lines.append(f"Impedance Z₀:        {format_restated_value(result['impedance'])} Ω")
     if result.get("ripple") is not None:
         lines.append(f"Ripple:              {result['ripple']} dB")
     lines.append(f"Order:               {result['order']}")
     if preset is not None:
-        lines.append(f"Mask Check:          {mask_check_text(preset['containment'])}")
+        lines.append(mask_check_line(preset))
     lines.append("=" * 50)
     return "\n".join(lines)
 

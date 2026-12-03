@@ -30,7 +30,7 @@ from filter_lib.shared.inductor_display import SECTION_NAME
 from filter_lib.shared.inductor_suggestion import SUGGESTIONS_NOT_USED
 from filter_lib.shared.toroid_selection import find_core_candidates
 from filter_lib.wizard.state import FilterState
-from tests.cli_parity_helpers import cli_stdout
+from tests.cli_parity_helpers import cli_full_report, cli_stdout
 
 PACKAGE = Path(__file__).resolve().parents[1] / "filter_lib"
 LOWPASS = ("lp", "bw", "pi", "10MHz", "-n", "5")
@@ -80,7 +80,7 @@ def _deck_value(deck: str, element: str) -> float:
 
 def test_suggestions_none_hides_them_everywhere_and_builds_calculated(monkeypatch, capsys):
     none = ("--inductor-suggestions", "none")
-    table = cli_stdout(monkeypatch, capsys, *LOWPASS, *none)
+    table = cli_full_report(monkeypatch, capsys, *LOWPASS, *none)
     document = json.loads(cli_stdout(monkeypatch, capsys, *LOWPASS, "--format", "json", *none))
     csv_text = cli_stdout(monkeypatch, capsys, *LOWPASS, "--format", "csv", *none)
     build = json.loads(
@@ -106,7 +106,7 @@ def test_no_toroids_is_gone(monkeypatch, capsys):
 
 def test_build_inductors_calculated_keeps_suggestions_and_builds_calculated(monkeypatch, capsys):
     calculated = ("--build-inductors", "calculated")
-    table = cli_stdout(monkeypatch, capsys, *LOWPASS, *FAST_BUILD, *calculated)
+    table = cli_full_report(monkeypatch, capsys, *LOWPASS, *FAST_BUILD, *calculated)
     build = json.loads(
         cli_stdout(monkeypatch, capsys, *LOWPASS, "--format", "json", *FAST_BUILD, *calculated)
     )

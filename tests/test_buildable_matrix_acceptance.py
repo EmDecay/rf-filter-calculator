@@ -33,7 +33,7 @@ from filter_lib.design.buildability_text import (
 from filter_lib.shared import toroid_selection
 from filter_lib.shared.srf_screen import DESIGN_ALLOWANCE_PCT, DRIFT_ALLOWANCE_PCT
 from tests.buildability_oracle import expected_verdict
-from tests.cli_parity_helpers import cli_stdout
+from tests.cli_parity_helpers import cli_full_report, cli_stdout
 
 # A band-pass preset's values come from a calibration, so a value is compared with the
 # oracle's within this relative tolerance (both calibrations converge far tighter).
@@ -1128,7 +1128,7 @@ def test_c2_every_bandpass_coupler_shows_catalogued_parts_or_names_the_failed_li
             for part in line["parts"]
         }
         assert unpaired <= named
-    uses = _use_rows(cli_stdout(monkeypatch, capsys, *argv))
+    uses = _use_rows(cli_full_report(monkeypatch, capsys, *argv))
     for row in (*couplers, *ends):
         # Each coupler's own row: a part, or "none" with the reason in brackets.
         use = uses.get(row["name"], "")

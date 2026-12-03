@@ -24,12 +24,19 @@ from .chip_display import (
     catalog_csv_columns,
     catalog_detail_lines,
     catalog_preamble_lines,
+    catalog_summary_text,
     catalog_title,
 )
 from .chip_inductor_data import CATALOG_KINDS
 from .display_helpers import SECTION_RULE
 from .formatting import format_fixed, format_frequency, format_inductance
-from .inductor_suggestion import KIND_LABELS, KIND_SHORT_LABELS, ErrorBudget, InductorSuggestion
+from .inductor_suggestion import (
+    KIND_LABELS,
+    KIND_SHORT_LABELS,
+    NO_SUGGESTION_PHRASE,
+    ErrorBudget,
+    InductorSuggestion,
+)
 from .resolved_parts import InductorParts
 from .srf_screen import DESIGN_ALLOWANCE_PCT
 from .toroid_display import (
@@ -39,12 +46,13 @@ from .toroid_display import (
     toroid_csv_columns,
     toroid_detail_lines,
     toroid_preamble_lines,
+    toroid_summary_text,
     toroid_title,
 )
 
 # Section name, also used by the inductor note that points at the section.
 SECTION_NAME = "Inductor Suggestions"
-NO_SUGGESTION_LINE = "No inductor suggestion qualifies:"
+NO_SUGGESTION_LINE = f"{NO_SUGGESTION_PHRASE}:"
 _INDUCTOR_NOTE = "Inductors: no standard values"
 # One row per inductor: its best suggestion's generic fields (the error budget's terms in
 # percent of the target, the drift blank when the SRF is not checked), then each kind's own
@@ -132,6 +140,16 @@ def _compact_text(suggestion: InductorSuggestion) -> str:
     if suggestion.kind == "toroid":
         return toroid_compact_text(suggestion.build)
     return catalog_compact_text(suggestion.build)
+
+
+def suggestion_summary_text(suggestion: InductorSuggestion) -> str:
+    """One suggestion as the summary's parts list names it, after its kind's short label
+    (``Toroid T68-2, 14 turns of AWG 16 (1.12 µH, +0.34%)``)."""
+    if suggestion.kind == "toroid":
+        text = toroid_summary_text(suggestion.build)
+    else:
+        text = catalog_summary_text(suggestion.build)
+    return f"{KIND_SHORT_LABELS[suggestion.kind]} {text}"
 
 
 def _suggestion_lines(suggestion: InductorSuggestion, compact: bool) -> list[str]:

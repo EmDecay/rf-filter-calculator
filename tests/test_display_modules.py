@@ -356,7 +356,7 @@ class TestRenderLinesRouting:
         outcome = _ladder_design("lowpass", "pi")
         c1, l1 = outcome.result["capacitors"][0], outcome.result["inductors"][0]
 
-        out = "\n".join(render_lines(outcome, RenderOptions(raw=True)))
+        out = "\n".join(render_lines(outcome, RenderOptions(raw=True, detail="full")))
 
         assert f"│ {f'C1: {c1:.6e} F':<22} │ {f'L1: {l1:.6e} H':<22} │" in out.splitlines()
         assert "Standard Capacitor Values" not in out

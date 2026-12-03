@@ -6,6 +6,7 @@ Provides E-series matching display, component formatting, and output formatters.
 import re
 import textwrap
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from .capacitor_choice import not_sourced_parts_text, policy_not_sourced_pct
 from .capacitor_grades import (
@@ -136,6 +137,61 @@ def _wrap_pieces(lead: str, pieces: list[str]) -> list[str]:
     return lines
 
 
+@dataclass(frozen=True)
+class PartUse:
+    """What one part is built with, decided once for the summary and the full report.
+
+    ``text`` is the summary's use text; ``full`` the full report's ``Use:`` text for the same
+    choice when it differs (it can point to a section only the full report has, where the
+    summary states the figure itself). Both are unwrapped and carry no label.
+    """
+
+    text: str
+    full: str | None = None
+
+    @property
+    def full_text(self) -> str:
+        """The full report's ``Use:`` text."""
+        return self.text if self.full is None else self.full
+
+
+# A capacitor's choice: one part, a parallel pair, or no part (below the floor).
+_CHOICE_KINDS = ("single", "parallel", "none")
+
+
+def eseries_use(
+    match: ESeriesMatch, unit_formatter: Callable[[float], str], against: str | None = None
+) -> PartUse:
+    """The standard-value choice ``design()`` resolved for one capacitor, as use text.
+
+    ``against`` names what the choice's error is relative to when that is not the part's
+    calculated value (a tank beside a capacitor T); the summary says so in place, the full
+    report in a note under the part.
+    """
+    if match.recommended_kind not in _CHOICE_KINDS:
+        raise ValueError(f"Unknown capacitor choice: {match.recommended_kind}")
+    if match.selected_value is None:
+        floor = (
+            SMALLEST_SOURCED_TEXT
+            if match.status == BELOW_SMALLEST_SOURCED_STATUS
+            else f"{match.policy.minimum_capacitance_f * 1e12:g} pF"
+        )
+        return PartUse(f"none (below {floor})", f"none (below {floor}; see warning)")
+    if match.prefers_parallel:
+        p1, p2 = match.parallel
+        # Both values keep full units: a pair can span decades
+        # (e.g. "910 pF || 8.2 nF"), so a bare first number is ambiguous.
+        values = f"{unit_formatter(p1)} || {unit_formatter(p2)}"
+        error = f"{_signed_error_pct(match.parallel_error_pct)}%"
+    else:
+        values = unit_formatter(match.single_value)
+        error = f"{_signed_error_pct(match.single_error_pct)}%"
+    full = f"{values} ({error})"
+    if against is None:
+        return PartUse(full)
+    return PartUse(f"{values} ({error} against {against})", full)
+
+
 def format_eseries_match(match: ESeriesMatch, unit_formatter: Callable[[float], str]) -> list[str]:
     """Format the standard-value choice ``design()`` resolved for one capacitor.
 
@@ -166,16 +222,9 @@ def format_eseries_match(match: ESeriesMatch, unit_formatter: Callable[[float], 
         for line in wrap_keeping_units(note, _WARNING_WIDTH, subsequent_indent="    ")
     ]
 
+    use = f"{_USE_LABEL}{eseries_use(match, unit_formatter).full_text}"
     if match.selected_value is None:
-        floor = (
-            SMALLEST_SOURCED_TEXT
-            if match.status == BELOW_SMALLEST_SOURCED_STATUS
-            else f"{match.policy.minimum_capacitance_f * 1e12:g} pF"
-        )
-        lines = [
-            f"{_USE_LABEL}none (below {floor}; see warning)",
-            f"{_NEAREST_LABEL}{nearest}, for reference only",
-        ]
+        lines = [use, f"{_NEAREST_LABEL}{nearest}, for reference only"]
         for warning in match.warnings:
             lines.extend(
                 textwrap.wrap(
@@ -188,16 +237,8 @@ def format_eseries_match(match: ESeriesMatch, unit_formatter: Callable[[float], 
         return lines
 
     if match.prefers_parallel:
-        p1, p2 = match.parallel
-        # Both values keep full units: a pair can span decades
-        # (e.g. "910 pF || 8.2 nF"), so a bare first number is ambiguous.
-        pair = (
-            f"{unit_formatter(p1)} || {unit_formatter(p2)} "
-            f"({_signed_error_pct(match.parallel_error_pct)}%)"
-        )
-        return [f"{_USE_LABEL}{pair}", f"{_NEAREST_LABEL}{nearest}", *notes]
-    single = f"{unit_formatter(match.single_value)} ({_signed_error_pct(match.single_error_pct)}%)"
-    return [f"{_USE_LABEL}{single}", *notes]
+        return [use, f"{_NEAREST_LABEL}{nearest}", *notes]
+    return [use, *notes]
 
 
 def format_component_value(

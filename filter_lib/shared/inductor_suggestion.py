@@ -38,6 +38,8 @@ NON_DEFAULT_TABLE_DETAILS = frozenset({"full", "compact"})
 # Details that change only the table; JSON, CSV, SPICE, and the build are the same for each.
 TABLE_ONLY_DETAILS = frozenset({DEFAULT_INDUCTOR_DETAIL, *NON_DEFAULT_TABLE_DETAILS})
 MAX_SUGGESTIONS_PER_KIND = 3
+# That no suggestion of any kind qualifies; each document adds its own punctuation.
+NO_SUGGESTION_PHRASE = "No inductor suggestion qualifies"
 
 # What the build simulation and the chosen-parts SPICE deck use for each inductor (CLI
 # --build-inductors): the first kind with a part (auto), one kind, or the calculated value.

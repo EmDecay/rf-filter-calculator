@@ -134,6 +134,19 @@ def catalog_compact_text(item: CatalogSuggestion) -> str:
     )
 
 
+def catalog_summary_text(item: CatalogSuggestion) -> str:
+    """``1812SMS-56NGLC (Coilcraft), 55.98 nH at 147 MHz, ±2%``: the part in the summary's
+    parts list (its inductance at the top of the checked range, as the compact line gives)."""
+    part = item.part
+    screen = item.screen
+    assert screen.achieved_h is not None
+    return (
+        f"{part.part_number} ({part.family.manufacturer}), "
+        f"{format_inductance(screen.achieved_h)} at {format_frequency(item.window.high_hz)}, "
+        f"{part.tolerance_text}"
+    )
+
+
 def _heading(shown: Sequence[CatalogSuggestion]) -> str:
     kinds = {item.part.kind for item in shown}
     if kinds == {"chip"}:

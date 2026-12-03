@@ -28,6 +28,7 @@ from .inductor_suggestion import (
     require_build_with_suggestions,
 )
 from .q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE
+from .report_detail import DETAIL_FLAG
 
 
 def join_flags(flags: list[str], singular: str, plural: str) -> str:
@@ -41,6 +42,12 @@ def table_detail_flag(args: Namespace) -> str | None:
     if detail not in NON_DEFAULT_TABLE_DETAILS:
         return None
     return f"{INDUCTOR_SUGGESTIONS_FLAG} {detail}"
+
+
+def report_detail_flag(args: Namespace) -> str | None:
+    """``--detail summary`` or ``--detail full`` when given: it changes only the table."""
+    detail = getattr(args, "detail", None)
+    return None if detail is None else f"{DETAIL_FLAG} {detail}"
 
 
 def tolerance_analysis_options(args: Namespace) -> list[str]:
@@ -136,6 +143,7 @@ def _validate_primary_output_mode(args: Namespace) -> None:
     explain = bool(getattr(args, "explain", False))
     detail = getattr(args, "inductor_suggestions", None)
     table_detail = table_detail_flag(args)
+    report_detail = report_detail_flag(args)
     matching = matching_options(args)
     no_match = bool(getattr(args, "no_match", False))
     if matching and no_match:
@@ -161,6 +169,7 @@ def _validate_primary_output_mode(args: Namespace) -> None:
                     (sim_build, "--sim-build"),
                     (no_match, "--no-match"),
                     (detail is not None, f"{INDUCTOR_SUGGESTIONS_FLAG} {detail}"),
+                    (report_detail is not None, report_detail),
                 )
                 if enabled
             ]
@@ -180,6 +189,7 @@ def _validate_primary_output_mode(args: Namespace) -> None:
                 (raw, "--raw"),
                 (plot, "--plot"),
                 (table_detail is not None, table_detail),
+                (report_detail is not None, report_detail),
             )
             if enabled
         ]
@@ -193,6 +203,8 @@ def _validate_primary_output_mode(args: Namespace) -> None:
         usage_error(args, "--quiet and --sim-build cannot be used together")
     if quiet and table_detail is not None:
         usage_error(args, f"{table_detail} cannot be used with --quiet")
+    if quiet and report_detail is not None:
+        usage_error(args, f"{report_detail} cannot be used with --quiet")
     if quiet and matching:
         usage_error(
             args,
@@ -212,6 +224,7 @@ def _validate_plot_data_mode(args: Namespace) -> None:
         return
     output_format = getattr(args, "format", "table")
     table_detail = table_detail_flag(args)
+    report_detail = report_detail_flag(args)
     incompatible = [
         flag
         for enabled, flag in (
@@ -221,6 +234,7 @@ def _validate_plot_data_mode(args: Namespace) -> None:
             (bool(getattr(args, "plot", False)), "--plot"),
             (bool(getattr(args, "sim_build", False)), "--sim-build"),
             (table_detail is not None, table_detail),
+            (report_detail is not None, report_detail),
         )
         if enabled
     ] + matching_options(args)

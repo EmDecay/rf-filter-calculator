@@ -49,8 +49,11 @@ REQUESTS = {"lp": _lp_request, "bp": _bp_request}
 
 
 def _render(request: DesignRequest, output_format: str = "table") -> str:
-    """The document ``filter-calc`` prints for ``request`` (without its final newline)."""
-    return "\n".join(render_lines(design(request), RenderOptions(output_format=output_format)))
+    """The document ``filter-calc`` prints for ``request`` (a table as the full report), without
+    its final newline."""
+    return "\n".join(
+        render_lines(design(request), RenderOptions(output_format=output_format, detail="full"))
+    )
 
 
 BP_FIXED_TANK = ("bp", "bw", "top", "-f", "10MHz", "-b", "500kHz", "--tank-inductance", "1.3uH")
@@ -255,7 +258,7 @@ def test_csv_no_suggestions_drops_inductor_columns(design_kind):
     ids=["lp-default", "lp-full", "lp-compact", "hp-default", "hp-full", "bp-default", "bp-full"],
 )
 def test_cli_inductor_suggestions_select_table_detail(monkeypatch, capsys, arguments, expected):
-    monkeypatch.setattr(sys, "argv", ["filter-calc", *arguments, "--no-match"])
+    monkeypatch.setattr(sys, "argv", ["filter-calc", *arguments, "--no-match", "--detail", "full"])
 
     main()
     out = capsys.readouterr().out
@@ -265,17 +268,21 @@ def test_cli_inductor_suggestions_select_table_detail(monkeypatch, capsys, argum
 
 
 def test_cli_no_suggestions_removes_them_from_every_format(monkeypatch, capsys):
-    for output_format in ("table", "json", "csv"):
-        monkeypatch.setattr(
-            sys,
-            "argv",
-            [
-                *("filter-calc", "lp", "bw", "pi", "10MHz"),
-                *("--inductor-suggestions", "none", "--format", output_format),
-            ],
-        )
+    command = ("filter-calc", "lp", "bw", "pi", "10MHz")
+    documents = (
+        ("--detail", "full"),
+        ("--detail", "summary"),
+        ("--format", "json"),
+        ("--format", "csv"),
+    )
+    for document in documents:
+        # With suggestions each document names a toroid; without, none does.
+        monkeypatch.setattr(sys, "argv", [*command, *document])
         main()
-        assert "toroid" not in capsys.readouterr().out.lower(), output_format
+        assert "toroid" in capsys.readouterr().out.lower(), document
+        monkeypatch.setattr(sys, "argv", [*command, "--inductor-suggestions", "none", *document])
+        main()
+        assert "toroid" not in capsys.readouterr().out.lower(), document
 
 
 @pytest.mark.parametrize("detail", ["full", "compact"])

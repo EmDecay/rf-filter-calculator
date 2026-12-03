@@ -478,6 +478,29 @@ build-limit lines `passband_moved_line`, `landmark_not_measured_line` with
 `wizard/state_design_inputs.py` (`CSV_WITH_BUILD_MESSAGE`). Error text names fields in words,
 never as snake_case.
 
+The summary (`--detail summary`) reuses the full report's texts and blocks and adds its own,
+each in one place: `shared/report_detail.py` (`DETAILS`, `DEFAULT_DETAIL`, `DETAIL_FLAG`,
+`FULL_REPORT_LABEL`, `DETAIL_HELP`; `design/render_options.py` re-exports them),
+`design/render.py` (`MORE_DETAIL_LINE`), `shared/summary_display.py` (`PARTS_LABEL`,
+`CALCULATED_PARTS_HEADING`, `parts_heading`, `NO_SUGGESTION_TEXT`, `BUILT_AS_CALCULATED_TEXT`,
+`inductor_use_text`), `shared/buildability_display.py` (`verdict_count_text`,
+`verdict_summary_lines`), `shared/build_output_formatting.py` (`tolerance_spread_text`, with
+`OUTSIDE_QUALIFIED_RANGE_TEXT`, which the full report's spread rows share),
+`shared/band_presets.py` (`band_preset_lines`, `allocation_lines`, `mask_check_line`),
+`shared/toroid_display.py` (`toroid_summary_text`), `shared/chip_display.py`
+(`catalog_summary_text`), `shared/inductor_display.py` (`suggestion_summary_text`), `shared/inductor_suggestion.py`
+(`NO_SUGGESTION_PHRASE`, which each document punctuates),
+`bandpass/display.py` (`loss_summary_text`, `rejection_summary_text`, `NOTHING_LEFT_TEXT`),
+`bandpass/trimmer_display.py` (`trimmer_range_text`, `alignment_summary_text`) and
+`design/coupling_advice.py` (`advice_summary_text`; without advice it gives the full report's
+own reason). What each part is built with is one
+decision per category that both levels print: `shared/display_helpers.py::eseries_use` for a
+capacitor's own choice, and for a band-pass capacitor `bandpass/display.py::capacitor_use`
+(its coupler's or tapped end's parts, `coupler_display.coupler_use` and `end_display.end_use`;
+then its tank's trimmer split, `trimmer_display.tank_split_use`; then its plain choice). Each
+returns a `PartUse`: `text` is the summary's row, `full_text` the full report's `Use:` line; a
+state the decision does not know raises.
+
 ### Buildability verdict wording
 
 Every headline, line and hint of the buildability verdict lives in

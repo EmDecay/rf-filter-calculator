@@ -334,7 +334,7 @@ def test_the_advice_stops_at_the_calculation_limit(monkeypatch):
     advice = outcome.coupling_advice
     assert outcome.result["band_preset"]["containment"]["status"] == MASK_MET
     assert advice.stopped_at_limit
-    text = "\n".join(render_lines(outcome, RenderOptions()))
+    text = "\n".join(render_lines(outcome, RenderOptions(detail="full")))
     assert "The search stopped at the calculation limit" in " ".join(text.split())
 
 
@@ -376,7 +376,7 @@ def test_the_header_names_the_preset_and_both_results():
     outcome = design(
         DesignRequest("bandpass", "chebyshev", "top", None, 50.0, 3, ripple_db=0.1, band="80m")
     )
-    lines = render_lines(outcome, RenderOptions())
+    lines = render_lines(outcome, RenderOptions(detail="full"))
     text = "\n".join(lines)
 
     assert (
@@ -596,7 +596,7 @@ def test_the_advice_names_its_own_ceiling_and_says_no_rerun_completed(monkeypatc
             coupler_parts="direct",
         )
     )
-    text = " ".join("\n".join(render_lines(outcome, RenderOptions())).split())
+    text = " ".join("\n".join(render_lines(outcome, RenderOptions(detail="full"))).split())
 
     assert outcome.coupling_advice.trials == ()
     assert "The search stopped at the calculation limit (12 calibrations per design)" in text

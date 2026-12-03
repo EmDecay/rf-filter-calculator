@@ -14,6 +14,16 @@ from dataclasses import dataclass
 from ..shared import q_labels
 from ..shared.eseries import SUB_PF_OPTION_LABEL
 
+# How much the table shows (``shared/report_detail.py``), re-exported for every surface.
+from ..shared.report_detail import (  # noqa: F401  (re-exported)
+    DEFAULT_DETAIL,
+    DETAIL_FLAG,
+    DETAILS,
+    FULL,
+    FULL_REPORT_LABEL,
+    SUMMARY,
+)
+
 OUTPUT_FORMATS = ("table", "json", "csv", "quiet")
 
 # The labels of the output controls the wizard and the web share, for every text that names
@@ -52,17 +62,21 @@ class RenderOptions:
     """How a ``DesignResult`` becomes text.
 
     ``build_target_note`` adds the wizard's line that tells the ideal design above
-    from the build simulation below (``render.BUILD_TARGET_NOTE``).
+    from the build simulation below (``render.BUILD_TARGET_NOTE``). ``detail`` is how much
+    the table shows (``summary`` or ``full``); every other format ignores it.
     """
 
     output_format: str = "table"
     raw: bool = False
     show_plot: bool = False
     build_target_note: bool = False
+    detail: str = DEFAULT_DETAIL
 
     def __post_init__(self) -> None:
         if self.output_format not in OUTPUT_FORMATS:
             raise ValueError(f"Unknown output format: {self.output_format}")
+        if self.detail not in DETAILS:
+            raise ValueError(f"Unknown detail: {self.detail}")
 
     @property
     def shows_design_warnings(self) -> bool:
