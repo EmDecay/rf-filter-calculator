@@ -17,9 +17,10 @@ from ..shared.coupler_tee import (
     adjustable_tee_parts_text,
     tee_parts_text,
 )
-from ..shared.display_helpers import wrap_keeping_units
+from ..shared.display_helpers import PartUse, wrap_keeping_units
 from ..shared.formatting import format_capacitance, format_fixed
 from ..shared.resolved_parts import CouplerRealization, ResolvedParts
+from .trimmer_display import ADJUSTABLE_COUPLING_HEADING
 
 _USE_LABEL = "  Use:            "
 _CONTINUATION = " " * len(_USE_LABEL)
@@ -122,26 +123,35 @@ def adjustable_tee_text(parts: ResolvedParts, circuit_name: str) -> str:
     )
 
 
+def coupler_use(parts: ResolvedParts, circuit_name: str) -> PartUse | None:
+    """What a coupler between resonators built as a T or an adjustable T is built with;
+    ``None`` for the direct part (its plain choice) and for every other capacitor."""
+    coupler = parts.coupler(circuit_name)
+    if coupler is None or coupler.kind == "direct":
+        return None
+    if coupler.kind == COUPLER_ADJUSTABLE_TEE and parts.adjustable_tee(circuit_name) is not None:
+        text = adjustable_tee_text(parts, circuit_name)
+        return PartUse(
+            text, f"{text}; alignment sets the coupling (see {ADJUSTABLE_COUPLING_HEADING})"
+        )
+    if coupler.kind == "tee" and coupler.tee is not None:
+        return PartUse(f"{tee_values_text(coupler)}; {tee_coupling_text(coupler)}")
+    raise ValueError(f"No use text for coupler {circuit_name} built as {coupler.kind!r}")
+
+
 def coupler_use_lines(parts: ResolvedParts, circuit_name: str) -> list[str] | None:
     """The standard-values lines of a coupler built as a T or an adjustable T; ``None`` for a
     direct part."""
-    coupler = parts.coupler(circuit_name)
-    if coupler is not None and parts.adjustable_tee(circuit_name) is not None:
-        return wrap_keeping_units(
-            f"{adjustable_tee_text(parts, circuit_name)}; alignment sets the coupling (see "
-            "Adjustable Coupling)",
-            _WIDTH,
-            initial_indent=_USE_LABEL,
-            subsequent_indent=_CONTINUATION,
-        )
-    if coupler is None or coupler.tee is None or coupler.kind != "tee":
+    use = coupler_use(parts, circuit_name)
+    if use is None:
         return None
     lines = wrap_keeping_units(
-        f"{tee_values_text(coupler)}; {tee_coupling_text(coupler)}",
-        _WIDTH,
-        initial_indent=_USE_LABEL,
-        subsequent_indent=_CONTINUATION,
+        use.full_text, _WIDTH, initial_indent=_USE_LABEL, subsequent_indent=_CONTINUATION
     )
+    coupler = parts.coupler(circuit_name)
+    assert coupler is not None
+    if coupler.kind != "tee":
+        return lines
     note = no_fit_text(parts, coupler)
     if note is not None:
         lines += wrap_keeping_units(

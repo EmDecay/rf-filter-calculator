@@ -41,6 +41,7 @@ from .formatting import (
 from .inductor_suggestion import KIND_LABELS, NO_QUALIFYING_SUGGESTION, SUGGESTIONS_NOT_USED
 from .nominal_realization import TOROID_LIMITATION, grouped_part_warnings, uses_toroid
 from .srf_screen import describe_range, format_range_top
+from .tolerance_screening import tuned_cases
 
 BUILD_SIMULATION_HEADING = "Build Simulation (chosen parts; simulated, not measured)"
 EQUAL_PORTS_GAIN_NOTE = (
@@ -78,6 +79,8 @@ PASSBAND_NOTES = {
 # A chosen-parts result outside the frequencies where every catalog part is within its
 # allowances (BuildAnalysisResult.qualified_range_hz).
 PARASITIC_PREDICTION = "predicted with the parasitic model, not qualified"
+# A spread that rests on some case's frequency outside the qualified range.
+OUTSIDE_QUALIFIED_RANGE_TEXT = f"some cases outside the qualified range: {PARASITIC_PREDICTION}"
 # Table labels for the figures a measurement reports outside the range (JSON keys of
 # CircuitMeasurement.outside_range), in that order.
 _OUTSIDE_LABELS = {
@@ -358,14 +361,14 @@ def _stray_note(analysis: BuildAnalysisResult) -> str | None:
     return f"  Stray across a pair's second part: {amount}{suffix}."
 
 
-def _fallback_note(analysis: BuildAnalysisResult) -> str | None:
+def _fallback_note(analysis: BuildAnalysisResult, pointer: str = "see Parts used") -> str | None:
     substitutions = analysis.nominal_realization.substitutions
     fallbacks = sum(item.method in CALCULATED_VALUE_METHODS for item in substitutions)
     if not fallbacks:
         return None
     return (
         f"{_ROW_INDENT}calculated value used for {fallbacks} of {len(substitutions)} parts "
-        "(see Parts used)"
+        f"({pointer})"
     )
 
 
@@ -427,22 +430,41 @@ def _format_summary(
     if outside:
         lines.extend(
             textwrap.wrap(
-                f"some cases outside the qualified range: {PARASITIC_PREDICTION}",
+                OUTSIDE_QUALIFIED_RANGE_TEXT,
                 width=_WRAP_WIDTH,
                 initial_indent=" " * (width + 4),
                 subsequent_indent=" " * (width + 4),
                 break_on_hyphens=False,
             )
         )
-    if summary.omitted_cases or summary.grid_censored_cases or summary.unresolved_cases:
-        total = summary.included_cases + summary.omitted_cases
-        counts = f"{summary.included_cases} of {total} cases"
-        if summary.grid_censored_cases:
-            counts += f"; {summary.grid_censored_cases} outside the simulated frequency range"
-        if summary.unresolved_cases:
-            counts += f"; {summary.unresolved_cases} did not converge"
+    counts = _case_counts_text(summary)
+    if counts is not None:
         lines.append(" " * (width + 4) + counts)
     return lines
+
+
+def _omission_texts(grid_censored: int, unresolved: int) -> list[str]:
+    """Why cases have no value: ``2 outside the simulated frequency range``, ``1 did not
+    converge``."""
+    texts = []
+    if grid_censored:
+        texts.append(f"{grid_censored} outside the simulated frequency range")
+    if unresolved:
+        texts.append(f"{unresolved} did not converge")
+    return texts
+
+
+def _case_counts_text(summary) -> str | None:
+    """``31 of 33 cases; 2 did not converge`` when some cases have no value; else ``None``."""
+    if not (summary.omitted_cases or summary.grid_censored_cases or summary.unresolved_cases):
+        return None
+    total = summary.included_cases + summary.omitted_cases
+    return "; ".join(
+        [
+            f"{summary.included_cases} of {total} cases",
+            *_omission_texts(summary.grid_censored_cases, summary.unresolved_cases),
+        ]
+    )
 
 
 def inductor_tolerance_text(analysis: BuildAnalysisResult) -> str:
@@ -548,6 +570,78 @@ def _applicable_limitations(analysis: BuildAnalysisResult) -> list[str]:
     return [item for item in dict.fromkeys(analysis.limitations) if item not in skipped]
 
 
+# The summary's build figures point back to its parts list instead of the full report's
+# "Parts used".
+_SUMMARY_FALLBACK_POINTER = "see the parts list above"
+# The figure the summary's tolerance-case line gives, by filter category.
+_SPREAD_METRIC = {"lowpass": "cutoff_hz", "highpass": "cutoff_hz", "bandpass": "bw_hz"}
+
+
+def _measurement_rows(analysis: BuildAnalysisResult) -> list[str]:
+    """The ideal values' and the chosen parts' landmarks, each with its qualifying lines."""
+    category = analysis.category
+    return [
+        *_measurement_row("Ideal values:", category, analysis.calculated),
+        *_measurement_row(
+            "Chosen parts:", category, analysis.nominal_build, analysis.qualified_range_hz
+        ),
+    ]
+
+
+def tolerance_spread_text(analysis: BuildAnalysisResult) -> str:
+    """One line on how far the tolerance cases move the -3 dB bandwidth (band-pass) or cutoff
+    (ladders): lowest to highest over the cases, after retuning when there are trimmers, with
+    the full report's qualification when some case rests on a frequency outside the
+    qualified range."""
+    metric = _SPREAD_METRIC[analysis.category]
+    tuned = analysis.has_trimmers
+    summaries = analysis.tuned_metric_summaries if tuned else analysis.metric_summaries
+    summary = next((item for item in summaries if item.metric == metric), None)
+    total = len(analysis.cases)
+    retuned = ", trimmers retuned in each" if tuned else ""
+    label = METRIC_LABELS[metric]
+    if summary is None:
+        # No case gave a value: say what kept them from one, never that the filter has none.
+        cases = tuned_cases(analysis.cases) if tuned else analysis.cases
+        reasons = _omission_texts(
+            sum(case.measurement.at_grid_edge for case in cases),
+            sum(not case.measurement.measurement_converged for case in cases),
+        )
+        why = f" ({'; '.join(reasons)})" if reasons else ""
+        return (
+            f"Tolerance cases ({total}{retuned}): no case gave a usable {label} measurement"
+            f"{why}; see the full report."
+        )
+    notes = [
+        note
+        for note in (
+            _case_counts_text(summary),
+            OUTSIDE_QUALIFIED_RANGE_TEXT
+            if metric in analysis.metrics_outside_qualified_range(tuned=tuned)
+            else None,
+        )
+        if note is not None
+    ]
+    return (
+        f"Tolerance cases ({total}{retuned}): {label} "
+        f"{_format_metric_value(metric, summary.minimum)} to "
+        f"{_format_metric_value(metric, summary.maximum)}"
+        + (f" ({'; '.join(notes)})" if notes else "")
+        + "."
+    )
+
+
+def format_build_summary_block(analysis: BuildAnalysisResult) -> list[str]:
+    """The build simulation as the summary shows it: the ideal values and chosen parts, any
+    calculated values used, and the spread over the tolerance cases."""
+    lines = ["", BUILD_SIMULATION_HEADING, SECTION_RULE, *_measurement_rows(analysis)]
+    fallback = _fallback_note(analysis, _SUMMARY_FALLBACK_POINTER)
+    if fallback is not None:
+        lines.append(fallback)
+    lines.extend(_wrapped(tolerance_spread_text(analysis)))
+    return lines
+
+
 def format_build_analysis_block(analysis: BuildAnalysisResult) -> list[str]:
     """Render the build simulation block with its caveats."""
     category = analysis.category
@@ -578,8 +672,7 @@ def format_build_analysis_block(analysis: BuildAnalysisResult) -> list[str]:
             if qualified is None
             else _wrapped(qualified_range_line(qualified, _lossy_chips(analysis)))
         ),
-        *_measurement_row("Ideal values:", category, analysis.calculated),
-        *_measurement_row("Chosen parts:", category, analysis.nominal_build, qualified),
+        *_measurement_rows(analysis),
     ]
     fallback_note = _fallback_note(analysis)
     if fallback_note is not None:

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ..shared.display_helpers import wrap_keeping_units
+from ..shared.display_helpers import PartUse, wrap_keeping_units
 from ..shared.end_coupling import (
     END_TAPPED,
     end_coupler_of,
@@ -22,6 +22,7 @@ from ..shared.formatting import format_capacitance, format_fixed
 from ..shared.resolved_parts import EndRealization, ResolvedParts
 from ..shared.tapped_end_parts import END_ERROR_LIMIT
 from .coupler_display import _CONTINUATION, _USE_LABEL, _WIDTH
+from .trimmer_display import ADJUSTABLE_COUPLING_HEADING
 
 END_LIMIT_PCT = float(END_ERROR_LIMIT * 100)
 
@@ -64,27 +65,24 @@ def adjustable_shunt_text(end: EndRealization) -> str:
     return f"{format_capacitance(fixed[0])} + {trimmer}" if fixed else f"{trimmer} alone"
 
 
-def _adjustable_use_lines(end: EndRealization, circuit_name: str) -> list[str]:
+def _adjustable_use(end: EndRealization, circuit_name: str) -> PartUse:
     adjustable = end.adjustable
     assert adjustable is not None
     table = _table_name(end.name)
     if circuit_name == tapped_shunt_name(end.name):
         text = (
             f"{adjustable_shunt_text(end)} (the adjustable tapped end with {table}1; alignment "
-            "sets its loading; see Adjustable Coupling)"
+            "sets its loading"
         )
-    else:
-        text = (
-            f"{format_capacitance(adjustable.series_f)} (the adjustable tapped end: {table}2 is "
-            f"{adjustable_shunt_text(end)})"
-        )
-    return wrap_keeping_units(
-        text, _WIDTH, initial_indent=_USE_LABEL, subsequent_indent=_CONTINUATION
+        return PartUse(f"{text})", f"{text}; see {ADJUSTABLE_COUPLING_HEADING})")
+    return PartUse(
+        f"{format_capacitance(adjustable.series_f)} (the adjustable tapped end: {table}2 is "
+        f"{adjustable_shunt_text(end)})"
     )
 
 
-def end_use_lines(parts: ResolvedParts, circuit_name: str) -> list[str] | None:
-    """The standard-values lines of a tapped end's part; ``None`` for any other row.
+def end_use(parts: ResolvedParts, circuit_name: str) -> PartUse | None:
+    """What a tapped end's part is built with; ``None`` for any other row.
 
     The part to the tank names the pair and its worst case; the part to ground points to it.
     """
@@ -93,26 +91,25 @@ def end_use_lines(parts: ResolvedParts, circuit_name: str) -> list[str] | None:
     if end is None:
         return None
     if end.adjustable is not None:
-        return _adjustable_use_lines(end, circuit_name)
+        return _adjustable_use(end, circuit_name)
+    table = _table_name(end.name)
+    shunt = circuit_name == tapped_shunt_name(end.name)
     if end.tapped is None:
-        if circuit_name == tapped_shunt_name(end.name):
-            return [f"{_USE_LABEL}none (see {_table_name(end.name)}1)"]
-        return wrap_keeping_units(
-            NO_TAPPED_PAIR_TEXT,
-            _WIDTH,
-            initial_indent=_USE_LABEL,
-            subsequent_indent=_CONTINUATION,
-        )
-    if circuit_name == tapped_shunt_name(end.name):
-        return [
-            f"{_USE_LABEL}{format_capacitance(end.tapped.shunt_f)} (the tapped pair with "
-            f"{_table_name(end.name)}1)"
-        ]
+        return PartUse(f"none (see {table}1)") if shunt else PartUse(NO_TAPPED_PAIR_TEXT)
+    if shunt:
+        return PartUse(f"{format_capacitance(end.tapped.shunt_f)} (the tapped pair with {table}1)")
+    return PartUse(
+        f"{format_capacitance(end.tapped.series_f)} (the tapped pair: {tapped_pair_text(end)})"
+    )
+
+
+def end_use_lines(parts: ResolvedParts, circuit_name: str) -> list[str] | None:
+    """The standard-values lines of a tapped end's part; ``None`` for any other row."""
+    use = end_use(parts, circuit_name)
+    if use is None:
+        return None
     return wrap_keeping_units(
-        f"{format_capacitance(end.tapped.series_f)} (the tapped pair: {tapped_pair_text(end)})",
-        _WIDTH,
-        initial_indent=_USE_LABEL,
-        subsequent_indent=_CONTINUATION,
+        use.full_text, _WIDTH, initial_indent=_USE_LABEL, subsequent_indent=_CONTINUATION
     )
 
 

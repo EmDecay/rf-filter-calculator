@@ -162,6 +162,8 @@ def test_table_explains_component_q_behind_resonator_q(q_flags, expected_lines, 
         "none",
         "--no-match",
         *q_flags,
+        "--detail",
+        "full",
     ]
     with patch("sys.argv", argv):
         cli.main()

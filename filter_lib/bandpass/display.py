@@ -11,14 +11,16 @@ from typing import Any
 from ..shared.band_presets import (
     SHAPE_CONFIRMED_TEXT,
     header_line,
-    mask_check_text,
+    mask_check_line,
     preset_header_lines,
     preset_remedy_lines,
 )
 from ..shared.buildability_display import verdict_table_lines
 from ..shared.cli_aliases import DEFAULT_RIPPLE_DB
 from ..shared.display_helpers import (
+    PartUse,
     eseries_section_lines,
+    eseries_use,
     format_eseries_match,
     wrap_keeping_units,
 )
@@ -47,11 +49,12 @@ from .coupler_display import (
     ADJUSTABLE_SECTION_NOTE,
     TEE_SECTION_NOTE,
     coupler_note_lines,
+    coupler_use,
     coupler_use_lines,
     tank_plain_note,
 )
 from .diagrams import format_top_c_diagram
-from .end_display import TAPPED_SECTION_NOTE, end_use_lines, external_q_source
+from .end_display import TAPPED_SECTION_NOTE, end_use, end_use_lines, external_q_source
 from .formatters import RESONATOR_INDUCTOR, capacitor_parts, coupling_capacitor_rows
 from .loss_display import loss_block_lines
 from .response_check_text import response_check_findings
@@ -61,6 +64,7 @@ from .trimmer_display import (
     TANK_USE_LABEL,
     adjustable_coupling_lines,
     coupling_advice_lines,
+    tank_split_use,
     tank_trimmer_lines,
     tank_use_lines,
 )
@@ -75,6 +79,9 @@ PLOT_POINTS = 601
 
 # Warning lines wrap at the width the build-simulation bullets use.
 WARNING_WRAP_WIDTH = 96
+
+# A tank beside a capacitor T whose net value is not positive: no part can stand in for it.
+NOTHING_LEFT_TEXT = "none (nothing is left beside the capacitor T)"
 
 # A validated design (response_verification.validate_netlist_shape): both -3 dB edges, one
 # -3 dB region, the passband shape, Chebyshev ripple and the points just outside the passband
@@ -128,19 +135,7 @@ def format_table_lines(
     """
     lines = format_header_lines(result)
     lines.extend(verdict_table_lines(verdict))
-
-    if result["warnings"]:
-        lines.append("\nWarnings:")
-        for warning in result["warnings"]:
-            lines.extend(
-                textwrap.wrap(
-                    warning,
-                    width=WARNING_WRAP_WIDTH,
-                    initial_indent="  ⚠ ",
-                    subsequent_indent="    ",
-                    break_on_hyphens=False,
-                )
-            )
+    lines.extend(design_warning_lines(result))
 
     lines.extend(format_q_model_lines(result))
     il_text = format_insertion_loss_line(result)
@@ -149,19 +144,7 @@ def format_table_lines(
     lines.extend(loss_block_lines(result, loss))
     lines.extend(format_validation_scope_lines(result))
 
-    # The Ts are drawn where the table shows the chosen parts (raw units show the calculated
-    # circuit, with each coupler as its calculated value).
-    tees = frozenset(
-        int(name[2:])
-        for name in parts.couplers
-        if (parts.tee(name) is not None or parts.adjustable_tee(name) is not None)
-        and parts.eseries
-        and not raw
-    )
-    tapped = tuple(
-        has_end_coupling(result) and end_kind(result, end) == END_TAPPED for end in (INPUT, OUTPUT)
-    )
-    lines.extend(["\nTopology:", format_top_c_diagram(result["n_resonators"], tees, tapped)])
+    lines.extend(topology_lines(result, parts, raw))
     resonator = parts.inductor(RESONATOR_INDUCTOR) if parts.shows_suggestions else None
     lines.extend(
         _component_table_lines(
@@ -181,12 +164,55 @@ def format_table_lines(
         lines.extend(format_suggestion_block_lines(result, parts))
 
     if show_plot:
-        lines.extend(_frequency_response_lines(result))
+        lines.extend(frequency_response_lines(result))
     return lines
 
 
-def format_header_lines(result: BandpassResult) -> list[str]:
-    """Design header restating the request; band edges resolve the printed bandwidth.
+def design_warning_lines(result: BandpassResult) -> list[str]:
+    """The design's warnings, one bullet each (none without warnings)."""
+    if not result["warnings"]:
+        return []
+    lines = ["\nWarnings:"]
+    for warning in result["warnings"]:
+        lines.extend(
+            textwrap.wrap(
+                warning,
+                width=WARNING_WRAP_WIDTH,
+                initial_indent="  ⚠ ",
+                subsequent_indent="    ",
+                break_on_hyphens=False,
+            )
+        )
+    return lines
+
+
+def topology_lines(result: BandpassResult, parts: ResolvedParts, raw: bool) -> list[str]:
+    """The topology heading and diagram.
+
+    The Ts are drawn where the table shows the chosen parts (raw units show the calculated
+    circuit, with each coupler as its calculated value).
+    """
+    tees = frozenset(
+        int(name[2:])
+        for name in parts.couplers
+        if (parts.tee(name) is not None or parts.adjustable_tee(name) is not None)
+        and parts.eseries
+        and not raw
+    )
+    tapped = tuple(
+        has_end_coupling(result) and end_kind(result, end) == END_TAPPED for end in (INPUT, OUTPUT)
+    )
+    return ["\nTopology:", format_top_c_diagram(result["n_resonators"], tees, tapped)]
+
+
+def title_lines(result: BandpassResult) -> list[str]:
+    """The header's title (after a blank line) and its rule."""
+    return [f"\n{result['filter_type'].title()} Coupled-Resonator Band-Pass Filter", "=" * 50]
+
+
+def header_frequencies(result: BandpassResult) -> tuple[str, str, str, str]:
+    """The centre, the lower and upper -3 dB edges and the bandwidth, as the header prints
+    them.
 
     Center, bandwidth, and impedance repeat the typed values exactly. The edges are
     computed, so they carry enough significant digits that their difference restates
@@ -194,17 +220,28 @@ def format_header_lines(result: BandpassResult) -> list[str]:
     100 kHz).
     """
     edge_digits = band_edge_digits(result["f_high"], result["bw"])
-    preset = result.get("band_preset")
     # A band preset's centre and bandwidth are calculated, so they print like its edges.
-    center_digits = 4 if preset is None else edge_digits
+    center_digits = 4 if result.get("band_preset") is None else edge_digits
+    return (
+        format_restated_frequency(result["f0"], center_digits),
+        format_restated_frequency(result["f_low"], edge_digits),
+        format_restated_frequency(result["f_high"], edge_digits),
+        format_restated_frequency(result["bw"]),
+    )
+
+
+def format_header_lines(result: BandpassResult) -> list[str]:
+    """Design header restating the request; band edges resolve the printed bandwidth
+    (``header_frequencies``)."""
+    preset = result.get("band_preset")
+    center, low, high, bandwidth = header_frequencies(result)
     lines = [
-        f"\n{result['filter_type'].title()} Coupled-Resonator Band-Pass Filter",
-        "=" * 50,
+        *title_lines(result),
         *([] if preset is None else preset_header_lines(preset)),
-        f"Center Frequency f₀: {format_restated_frequency(result['f0'], center_digits)}",
-        f"Lower -3 dB Edge fₗ: {format_restated_frequency(result['f_low'], edge_digits)}",
-        f"Upper -3 dB Edge fₕ: {format_restated_frequency(result['f_high'], edge_digits)}",
-        f"-3 dB Bandwidth:     {format_restated_frequency(result['bw'])}",
+        f"Center Frequency f₀: {center}",
+        f"Lower -3 dB Edge fₗ: {low}",
+        f"Upper -3 dB Edge fₕ: {high}",
+        f"-3 dB Bandwidth:     {bandwidth}",
         f"Fractional BW:       {result['fbw'] * 100:.2f}%",
         f"Impedance Z₀:        {format_restated_value(result['z0'])} Ω",
     ]
@@ -215,18 +252,25 @@ def format_header_lines(result: BandpassResult) -> list[str]:
     lines.append(f"Resonators:          {result['n_resonators']}")
     lines.append("Coupling:            Top-coupled (series capacitors)")
     if is_tapped(result):
-        lines.append(f"End Coupling:        {_end_coupling_text(result)}")
-    if preset is not None:
-        # Two independent results: the mask and the response shape.
-        lines.append(f"Mask Check:          {mask_check_text(preset['containment'])}")
-        lines.extend(response_check_lines("Shape Check", result, SHAPE_CONFIRMED_TEXT))
-    else:
-        lines.extend(response_check_lines("Response Check", result, RESPONSE_CHECK_PASSED_TEXT))
+        lines.append(f"End Coupling:        {end_coupling_text(result)}")
+    lines.extend(check_rows(result))
     lines.append("=" * 50)
     return lines
 
 
-def _end_coupling_text(result: BandpassResult) -> str:
+def check_rows(result: BandpassResult) -> list[str]:
+    """The header's check rows: a band preset's mask and shape (two independent results),
+    else the response check."""
+    preset = result.get("band_preset")
+    if preset is None:
+        return response_check_lines("Response Check", result, RESPONSE_CHECK_PASSED_TEXT)
+    return [
+        mask_check_line(preset),
+        *response_check_lines("Shape Check", result, SHAPE_CONFIRMED_TEXT),
+    ]
+
+
+def end_coupling_text(result: BandpassResult) -> str:
     """The header's end-coupling line of a design with a tapped end."""
     kinds = {end_kind(result, end) for end in (INPUT, OUTPUT)}
     if kinds == {END_TAPPED}:
@@ -278,6 +322,46 @@ def format_insertion_loss_line(result: BandpassResult) -> str:
                     )
         lines.append(row)
     return "\n".join(lines)
+
+
+def loss_summary_text(result: BandpassResult) -> str | None:
+    """``Loss at f₀ by resonator Qu: 2.42 dB at Qu 100, 0.97 dB at Qu 250``: the simulated
+    added loss at each Qu, or its Cohn estimate where the simulation has none; ``None``
+    without estimates."""
+    il_estimates = result.get("il_estimates")
+    if not il_estimates:
+        return None
+    labels = _qu_labels(il_estimates)
+    comparisons = (result.get("loss_estimate_validation") or {}).get("comparisons", {})
+    figures = []
+    for key, estimate in il_estimates.items():
+        loss = (comparisons.get(key) or {}).get("circuit_added_center_loss_db")
+        value = (
+            f"Cohn estimate {format_fixed(estimate, 2)} dB"
+            if loss is None
+            else f"{format_fixed(loss, 2)} dB"
+        )
+        figures.append(f"{value} at Qu {labels[key]}")
+    return f"Loss at f₀ by resonator Qu: {', '.join(figures)}"
+
+
+def _harmonic_rejection(sample: dict) -> str:
+    """The attenuation at one harmonic: ``55.97 dB``, or that it is too large to compute."""
+    gain = sample["transducer_gain_db"]
+    return "too large to compute" if gain is None else f"{format_fixed(-gain, 2)} dB"
+
+
+def rejection_summary_text(result: BandpassResult) -> str | None:
+    """``Rejection (ideal parts): 55.97 dB at 2×f₀, 58.29 dB at 3×f₀``: the attenuation at the
+    harmonics, as the full report's attenuation line gives it; ``None`` without samples."""
+    samples = (result.get("harmonic_response") or {}).get("samples") or []
+    if not samples:
+        return None
+    figures = [f"{_harmonic_rejection(sample)} at {sample['multiple']}×f₀" for sample in samples]
+    text = f"Rejection (ideal parts): {', '.join(figures)}"
+    if is_tapped(result):
+        text += "; tapped ends change the rejection far from the passband (see the full report)"
+    return text
 
 
 def _qu_label(value: float, extra_digits: int = 0) -> str:
@@ -335,11 +419,10 @@ def format_validation_scope_lines(result: BandpassResult) -> list[str]:
     )
     if is_tapped(result):
         lines.extend(wrap_keeping_units(TAPPED_STOPBAND_NOTE, WARNING_WRAP_WIDTH))
-    parts = []
-    for sample in result["harmonic_response"]["samples"]:
-        gain = sample["transducer_gain_db"]
-        value = f"{format_fixed(-gain, 2)} dB" if gain is not None else "too large to compute"
-        parts.append(f"{sample['multiple']}×f₀: {value}")
+    parts = [
+        f"{sample['multiple']}×f₀: {_harmonic_rejection(sample)}"
+        for sample in result["harmonic_response"]["samples"]
+    ]
     if parts:
         lines.append(f"  Attenuation at {'; at '.join(parts)} (ideal lossless parts)")
     return lines
@@ -452,7 +535,7 @@ def format_eseries_lines(result: BandpassResult, parts: ResolvedParts) -> list[s
         if plain is None:
             choice = format_eseries_match(parts.capacitor(circuit_name), format_capacitance)
         elif plain.match is None:
-            choice = [f"{TANK_USE_LABEL}none (nothing is left beside the capacitor T)"]
+            choice = [f"{TANK_USE_LABEL}{NOTHING_LEFT_TEXT}"]
         else:
             # Beside a capacitor T the plain part is for the value net of what the T adds.
             choice = format_eseries_match(plain.match, format_capacitance)
@@ -471,7 +554,30 @@ def format_eseries_lines(result: BandpassResult, parts: ResolvedParts) -> list[s
     return lines
 
 
-def _frequency_response_lines(result: BandpassResult) -> list[str]:
+def capacitor_use(parts: ResolvedParts, circuit_name: str) -> PartUse:
+    """What one band-pass capacitor is built with, in the standard-values section's order.
+
+    A coupler's or a tapped end's own parts come first; then a tank's fitting trimmer split;
+    then the plain choice: beside a capacitor T, the part for the tank's value net of what the
+    T adds (or nothing), else the capacitor's own choice. The full report's ``Use:`` line is
+    ``full_text``; the summary's parts list shows ``text``.
+    """
+    own = coupler_use(parts, circuit_name) or end_use(parts, circuit_name)
+    if own is not None:
+        return own
+    split = tank_split_use(parts.tank(circuit_name))
+    if split is not None:
+        return split
+    plain = parts.tank_plain_choice(circuit_name)
+    if plain is None:
+        return eseries_use(parts.capacitor(circuit_name), format_capacitance)
+    if plain.match is None:
+        return PartUse(NOTHING_LEFT_TEXT)
+    left = f"the {format_capacitance(plain.net_f)} left beside the capacitor T"
+    return eseries_use(plain.match, format_capacitance, against=left)
+
+
+def frequency_response_lines(result: BandpassResult) -> list[str]:
     """Frequency response plot with zoomed passband and threshold table.
 
     The response is an ideal-component circuit simulation of the synthesized

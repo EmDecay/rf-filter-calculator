@@ -10,7 +10,7 @@ from typing import Any
 
 from ..shared.circuit_display_names import display_component_name, format_name_list
 from ..shared.coupling_tuning import ALIGNMENT_GUIDE
-from ..shared.display_helpers import SECTION_RULE, fine_step_note, wrap_keeping_units
+from ..shared.display_helpers import SECTION_RULE, PartUse, fine_step_note, wrap_keeping_units
 from ..shared.formatting import (
     format_capacitance,
     format_fixed,
@@ -142,6 +142,26 @@ TANK_USE_LABEL = "  Use:            "
 NO_TRIMMER_LABEL = "  No trimmer:     "
 
 
+def trimmer_range_text(trimmer: TrimmerPart) -> str:
+    """``2.00–180.00 pF``: a trimmer's guaranteed range, as its Tank Trimmers title gives it."""
+    return _range(trimmer.cmin_max_f, trimmer.cmax_min_f)
+
+
+def tank_split_use(tank: TankParts | None) -> PartUse | None:
+    """A tank built as its fixed part plus a trimmer (or the trimmer alone); ``None`` without a
+    fitting split. The summary gives the trimmer's range, the full report points to its
+    section."""
+    split = None if tank is None else tank.split
+    if split is None:
+        return None
+    fixed = _parallel_text(split.fixed_parts_f)
+    trimmer = f"trimmer {split.trimmer.part_name}"
+    use = f"{fixed} + {trimmer}" if fixed else f"{trimmer} alone"
+    return PartUse(
+        f"{use} ({trimmer_range_text(split.trimmer)})", f"{use} (see {TANK_TRIMMERS_HEADING})"
+    )
+
+
 def tank_use_lines(tank: TankParts | None, choice_lines: list[str]) -> list[str]:
     """A tank's standard-value lines: the split to fit when one fits, then the plain choice.
 
@@ -149,16 +169,14 @@ def tank_use_lines(tank: TankParts | None, choice_lines: list[str]) -> list[str]
     the ``Use:`` line names the fixed part and trimmer, and the plain choice follows as the
     alternative without a trimmer, so the section gives one instruction.
     """
-    split = None if tank is None else tank.split
-    if split is None or not choice_lines or not choice_lines[0].startswith(TANK_USE_LABEL):
+    use = tank_split_use(tank)
+    if use is None or not choice_lines or not choice_lines[0].startswith(TANK_USE_LABEL):
         return choice_lines
-    fixed = _parallel_text(split.fixed_parts_f)
-    trimmer = f"trimmer {split.trimmer.part_name}"
-    use = f"{fixed} + {trimmer}" if fixed else f"{trimmer} alone"
+    split = tank.split
     plain = choice_lines[0].removeprefix(TANK_USE_LABEL)
     note = fine_step_note(split.fixed_parts_f, format_capacitance)
     return [
-        f"{TANK_USE_LABEL}{use} (see {TANK_TRIMMERS_HEADING})",
+        f"{TANK_USE_LABEL}{use.full_text}",
         *([] if note is None else wrap_keeping_units(note, _WRAP_WIDTH, subsequent_indent="    ")),
         f"{NO_TRIMMER_LABEL}{plain}",
         *choice_lines[1:],
@@ -272,6 +290,47 @@ def _adjustable_lines(
     lines += _wrap(_trimmer_details(split.trimmer), _INDENT)
     lines += _wrap(_source_text(split.trimmer), _INDENT)
     return lines
+
+
+def _adjustable_frequency_hz(parts: ResolvedParts) -> float | None:
+    """The frequency the adjustable parts are aligned at (the Adjustable Coupling section's
+    first entry's); ``None`` without an adjustable T or end."""
+    for name in parts.couplers:
+        tee = parts.adjustable_tee(name)
+        if tee is not None:
+            return tee.frequency_hz
+    for name in ("CIN", "COUT"):
+        end = parts.adjustable_end(name)
+        if end is not None:
+            return end.frequency_hz
+    return None
+
+
+def alignment_summary_text(parts: ResolvedParts) -> str | None:
+    """The summary's one line on aligning adjustable parts: the order (couplers, then ends,
+    then tanks) and the frequency; ``None`` without an adjustable T or end."""
+    frequency = _adjustable_frequency_hz(parts)
+    if frequency is None:
+        return None
+    stages = [
+        stage
+        for present, stage in (
+            (
+                any(parts.adjustable_tee(name) for name in parts.couplers),
+                "the adjustable capacitor Ts",
+            ),
+            (
+                any(parts.adjustable_end(name) for name in ("CIN", "COUT")),
+                "the adjustable tapped ends",
+            ),
+            (any(tank.split for tank in parts.tanks.values()), "the tank trimmers"),
+        )
+        if present
+    ]
+    return (
+        f"Alignment: set {', then '.join(stages)}, at {format_tank_frequency(frequency)} (see "
+        f"{ADJUSTABLE_COUPLING_HEADING} in the full report)."
+    )
 
 
 def adjustable_coupling_lines(parts: ResolvedParts) -> list[str]:

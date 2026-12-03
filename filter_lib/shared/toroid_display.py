@@ -170,6 +170,15 @@ def toroid_compact_text(rec: ToroidRecommendation) -> str:
     )
 
 
+def toroid_summary_text(rec: ToroidRecommendation) -> str:
+    """``T68-2, 14 turns of AWG 16 (1.12 µH, +0.34%)``: the winding in the summary's parts list."""
+    winding = rec.winding
+    return (
+        f"{rec.core.name}, {winding.n_turns} turns of AWG {rec.mechanical.awg} "
+        f"({format_inductance(winding.l_actual_h)}, {_fmt_error_pct(winding.error_pct)})"
+    )
+
+
 def toroid_detail_lines(rec: ToroidRecommendation) -> list[str]:
     """The winding's detail lines under its title: turns, L range, wire, Q limit, size."""
     return [

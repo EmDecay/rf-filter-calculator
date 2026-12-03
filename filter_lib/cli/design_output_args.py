@@ -3,7 +3,7 @@
 from argparse import Namespace
 from typing import Any
 
-from ..design import RenderOptions
+from ..design import DEFAULT_DETAIL, RenderOptions
 from ..shared.capacitor_grades import DEFAULT_GRADE
 from ..shared.cli_helpers import make_build_config
 from ..shared.coupler_tee import DEFAULT_COUPLER_PARTS
@@ -43,6 +43,7 @@ def render_options_from_args(args: Namespace) -> RenderOptions:
         output_format="quiet" if args.quiet else args.format,
         raw=args.raw,
         show_plot=args.plot,
+        detail=getattr(args, "detail", None) or DEFAULT_DETAIL,
     )
 
 

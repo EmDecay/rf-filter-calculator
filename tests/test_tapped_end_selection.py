@@ -383,7 +383,7 @@ def test_no_catalogued_pair_is_headline_1_and_the_build_holds_the_calculated_val
     ends = ["CIN1", "CIN2", "COUT1", "COUT2"]
     assert summary["has_calculated_exact_fallbacks"]
     assert set(ends) <= set(summary["calculated_exact_fallback_elements"])
-    table = "\n".join(render_lines(outcome, RenderOptions(output_format="table")))
+    table = "\n".join(render_lines(outcome, RenderOptions(output_format="table", detail="full")))
     for name in ("Ce_in1", "Ce_in2", "Ce_out1", "Ce_out2"):
         [row] = [line for line in table.splitlines() if line.startswith(f"  {name}:")]
         assert row.endswith("calculated value used (no catalogued tapped pair; no part chosen)")

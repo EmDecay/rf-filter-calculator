@@ -31,7 +31,7 @@ from filter_lib.shared.tank_trimmers import (
     trimmer_range_f,
 )
 from filter_lib.shared.trimmer_data import trimmer_parts
-from tests.cli_parity_helpers import cli_stdout
+from tests.cli_parity_helpers import cli_full_report, cli_stdout
 
 TANK_FREQUENCY_2M = 145_973_950.62110272
 OMEGA_2M = 2 * math.pi * TANK_FREQUENCY_2M
@@ -407,7 +407,7 @@ def test_a_tank_no_trimmer_can_cover_names_what_it_needs(monkeypatch, capsys):
     # A 3.6 MHz toroid tank at ±10% needs about 190 pF, more than any packaged trimmer spans
     # once the fixed part's own tolerance is added.
     argv = ("bp", "bw", "top", "-f", "3.6MHz", "-b", "100kHz", "-n", "3")
-    table = cli_stdout(monkeypatch, capsys, *argv)
+    table = cli_full_report(monkeypatch, capsys, *argv)
     data = json.loads(cli_stdout(monkeypatch, capsys, *argv, "--format", "json"))
 
     for tank in data["tank_trimmers"]["tanks"]:
@@ -452,7 +452,8 @@ def test_no_standard_values_means_no_tank_sizing(monkeypatch, capsys):
     data = json.loads(cli_stdout(monkeypatch, capsys, *argv, "--format", "json"))
 
     assert data["tank_trimmers"] is None
-    assert "Tank Trimmers" not in cli_stdout(monkeypatch, capsys, *argv)
+    assert "Tank Trimmers" in cli_full_report(monkeypatch, capsys, *argv[:-1])
+    assert "Tank Trimmers" not in cli_full_report(monkeypatch, capsys, *argv)
 
 
 def test_the_intro_names_unequal_ports_and_a_trimmer_alone_has_no_fixed_part():
@@ -571,7 +572,7 @@ def test_tank_sizing_stops_when_cancelled(monkeypatch):
 
 def test_the_standard_values_say_to_use_the_split_and_keep_the_plain_choice(monkeypatch, capsys):
     argv = ("bp", "ch", "top", "-f", "146MHz", "-b", "4MHz", "-n", "3", "-r", "0.5")
-    table = cli_stdout(monkeypatch, capsys, *argv, "--tank-inductance", "21nH")
+    table = cli_full_report(monkeypatch, capsys, *argv, "--tank-inductance", "21nH")
 
     # The tank is sized for its default pick, the 22 nH air coil B07TFLC (±1 %), which
     # qualifies for the 21 nH tank and comes before the chip LQW15AN21NG80D.

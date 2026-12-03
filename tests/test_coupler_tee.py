@@ -385,7 +385,7 @@ def test_a_forced_tee_that_no_part_can_make_says_so():
     )
     coupler = outcome.parts.coupler("CK1")
     assert (coupler.kind, coupler.no_tee_possible, coupler.fallback_tanks) == ("direct", True, ())
-    table = " ".join("\n".join(render_lines(outcome, RenderOptions())).split())
+    table = " ".join("\n".join(render_lines(outcome, RenderOptions(detail="full"))).split())
     assert "is not possible: no catalogued arm is more than twice this coupler" in table
     assert "no catalogued arm is more than twice the coupler's value." in table
 

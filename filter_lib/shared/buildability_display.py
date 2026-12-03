@@ -27,20 +27,62 @@ CSV_LINE_SEPARATOR = " | "
 _DECIBELS = re.compile(r"(\d) (?=dB\b)")
 
 
+def _finding_lines(text: str) -> list[str]:
+    """One finding as the table prints it: indented, wrapped, continuations indented further."""
+    return wrap_keeping_units(
+        _DECIBELS.sub("\\1\u00a0", text),
+        VERDICT_WRAP_WIDTH,
+        initial_indent="  ",
+        subsequent_indent="    ",
+    )
+
+
 def verdict_table_lines(verdict: Verdict | None) -> list[str]:
     """The table's verdict block: a blank line, the headline, then each line indented."""
     if verdict is None:
         return []
     lines = ["", f"{VERDICT_LABEL}: {verdict.headline_text}"]
     for line in verdict.lines:
-        lines.extend(
-            wrap_keeping_units(
-                _DECIBELS.sub("\\1\u00a0", line.text),
-                VERDICT_WRAP_WIDTH,
-                initial_indent="  ",
-                subsequent_indent="    ",
-            )
-        )
+        lines.extend(_finding_lines(line.text))
+    return lines
+
+
+# The summary prints these finding kinds in full (``buildability_text.LINE_KINDS``) and counts
+# the others, each with its singular and plural noun.
+SUMMARY_SHOWN_KINDS = ("because", "missed_limit")
+SUMMARY_COUNTED_KINDS = {
+    "not_checked": ("not checked", "not checked"),
+    "assumes": ("assumption", "assumptions"),
+}
+
+
+def verdict_count_text(verdict: Verdict) -> str | None:
+    """``(2 not checked, 3 assumptions: see the full report)``: the findings the summary leaves
+    to the full report, counted by kind; ``None`` when it leaves none out."""
+    counts = []
+    for kind, (singular, plural) in SUMMARY_COUNTED_KINDS.items():
+        count = sum(line.kind == kind for line in verdict.lines)
+        if count:
+            counts.append(f"{count} {singular if count == 1 else plural}")
+    if not counts:
+        return None
+    return f"({', '.join(counts)}: see the full report)"
+
+
+def verdict_summary_lines(verdict: Verdict | None) -> list[str]:
+    """The summary's verdict block: the headline, every "Because" and "Missed limit" finding
+    as the table prints it, then one line counting the findings left to the full report."""
+    if verdict is None:
+        return []
+    lines = ["", f"{VERDICT_LABEL}: {verdict.headline_text}"]
+    for line in verdict.lines:
+        if line.kind in SUMMARY_SHOWN_KINDS:
+            lines.extend(_finding_lines(line.text))
+        elif line.kind not in SUMMARY_COUNTED_KINDS:
+            raise ValueError(f"Unknown verdict finding kind: {line.kind}")
+    count = verdict_count_text(verdict)
+    if count is not None:
+        lines.append(f"  {count}")
     return lines
 
 

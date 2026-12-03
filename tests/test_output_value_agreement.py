@@ -55,6 +55,11 @@ def _cli(*argv: str) -> str:
     return stdout.getvalue()
 
 
+def _full_report(*argv: str) -> str:
+    """The table's full report (``--detail full``) for ``argv``."""
+    return _cli(*argv, "--detail", "full")
+
+
 def _strict_json(text: str) -> dict:
     def reject(constant: str):
         raise AssertionError(f"non-standard JSON constant {constant}")
@@ -170,7 +175,9 @@ class TestLadderOutputsCarryTheCalculatedValues:
         quiet = _cli(*ladder["command"], "-q", "--no-match", *_NO_SUGGESTIONS).splitlines()
         table_cells = {
             cell.strip()
-            for line in _cli(*ladder["command"], "--no-match", *_NO_SUGGESTIONS).splitlines()
+            for line in _full_report(
+                *ladder["command"], "--no-match", *_NO_SUGGESTIONS
+            ).splitlines()
             if line.startswith("│ ")
             for cell in line.strip("│").split("│")
         }
@@ -180,7 +187,7 @@ class TestLadderOutputsCarryTheCalculatedValues:
 
     def test_raw_text_keeps_seven_significant_figures(self, ladder):
         quiet = _cli(*ladder["command"], "-q", "--raw", *_NO_SUGGESTIONS, "--no-match").splitlines()
-        table = _cli(*ladder["command"], "--raw", *_NO_SUGGESTIONS, "--no-match")
+        table = _full_report(*ladder["command"], "--raw", *_NO_SUGGESTIONS, "--no-match")
 
         assert [line.split(":")[0] for line in quiet] == ladder["names"]
         for line in quiet:
@@ -191,7 +198,7 @@ class TestLadderOutputsCarryTheCalculatedValues:
             assert f"│ {line}" in table
 
     def test_table_header_restates_the_requested_design(self, ladder):
-        lines = _cli(*ladder["command"], "--no-match", *_NO_SUGGESTIONS).splitlines()
+        lines = _full_report(*ladder["command"], "--no-match", *_NO_SUGGESTIONS).splitlines()
 
         assert f"Cutoff Frequency:    {format_restated_frequency(ladder['frequency'])}" in lines
         assert f"Impedance Z₀:        {format_restated_value(ladder['impedance'])} Ω" in lines
@@ -235,7 +242,7 @@ def _first_splits(command: tuple[str, ...], series: str) -> dict:
 def test_csv_and_table_preferred_values_restate_the_json_selection(command, series):
     matches, rows = _preferred_value_rows(command, series)
     splits = _first_splits(command, series)
-    table = _cli(*command, "-e", series, *_NO_SUGGESTIONS).splitlines()
+    table = _full_report(*command, "-e", series, *_NO_SUGGESTIONS).splitlines()
 
     assert len(rows) == len(matches) > 0
     for row in rows:
@@ -339,8 +346,8 @@ class TestBandpassOutputsCarryTheCalculatedValues:
         rows = list(csv.DictReader(io.StringIO(_cli(*command, "--format", "csv"))))
         quiet = _cli(*command, "-q", "--no-match", *_NO_SUGGESTIONS).splitlines()
         raw = _cli(*command, "-q", "--raw", "--no-match", *_NO_SUGGESTIONS).splitlines()
-        table = _cli(*command, "--no-match", *_NO_SUGGESTIONS)
-        raw_table = _cli(*command, "--raw", "--no-match", *_NO_SUGGESTIONS)
+        table = _full_report(*command, "--no-match", *_NO_SUGGESTIONS)
+        raw_table = _full_report(*command, "--raw", "--no-match", *_NO_SUGGESTIONS)
 
         assert sorted(row["Component"] for row in rows) == sorted(expected)
         # Values-only output follows the component table: tanks, inductors, then the
@@ -367,7 +374,7 @@ class TestBandpassOutputsCarryTheCalculatedValues:
 
     def test_table_header_restates_calculated_band(self, bandpass):
         payload = _strict_json(_cli(*bandpass["command"], "--format", "json", *_NO_SUGGESTIONS))
-        lines = _cli(*bandpass["command"], "--no-match", *_NO_SUGGESTIONS).splitlines()
+        lines = _full_report(*bandpass["command"], "--no-match", *_NO_SUGGESTIONS).splitlines()
 
         for label, key in (
             ("Center Frequency f₀: ", "center_frequency_hz"),
@@ -398,7 +405,7 @@ def test_edge_specified_bandpass_reports_the_requested_edges_in_every_format():
     values = _json_components(payload)
     rows = list(csv.DictReader(io.StringIO(_cli(*command, "--format", "csv", "--no-match"))))
     quiet = _cli(*command, "-q", "--no-match", *_NO_SUGGESTIONS).splitlines()
-    table = _cli(*command, "--no-match", *_NO_SUGGESTIONS).splitlines()
+    table = _full_report(*command, "--no-match", *_NO_SUGGESTIONS).splitlines()
 
     # Edges reconstructed from the geometric center reproduce the request to rounding.
     assert payload["f_low_hz"] == pytest.approx(7e6, rel=1e-14, abs=0)

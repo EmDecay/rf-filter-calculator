@@ -810,7 +810,7 @@ def test_a_tee_that_no_tank_can_take_falls_back_to_the_direct_part(monkeypatch):
     assert outcome.parts.capacitor("CK1").selected_components == (5e-13,)
     codes = {line.code for line in outcome.findings}
     assert "coupler_fallback" in codes
-    table = "\n".join(render_lines(outcome, RenderOptions()))
+    table = "\n".join(render_lines(outcome, RenderOptions(detail="full")))
     assert "A capacitor T is not used: the T that scores best would leave" in " ".join(
         table.split()
     )

@@ -61,7 +61,7 @@ def test_eseries_help_and_table_both_disclaim_part_tolerance(command, design, ca
     assert "e12, e24, or e96 (12, 24, or 96 values per decade)" in output
     assert "not part tolerance" in output
 
-    _main(command, *design, "--inductor-suggestions", "none")
+    _main(command, *design, "--inductor-suggestions", "none", "--detail", "full")
     assert "E24 = 24 standard values per decade; it does not set the part tolerance." in (
         capsys.readouterr().out
     )

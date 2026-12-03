@@ -44,7 +44,7 @@ from tests.capacitor_interval_oracle import (
     grade_floor,
     unsourced_tolerance,
 )
-from tests.cli_parity_helpers import cli_stdout
+from tests.cli_parity_helpers import cli_full_report, cli_stdout
 
 F = Fraction
 PF = 1e-12
@@ -214,7 +214,7 @@ def test_a_band_pass_coupler_below_half_a_picofarad_names_the_reason_in_every_ou
     monkeypatch, capsys
 ):
     argv = ("bp", "bw", "top", "-f", "500MHz", "-b", "10MHz", "--allow-sub-pf", *DIRECT)
-    table = cli_stdout(monkeypatch, capsys, *argv, "--inductor-suggestions", "none")
+    table = cli_full_report(monkeypatch, capsys, *argv, "--inductor-suggestions", "none")
     document = json.loads(cli_stdout(monkeypatch, capsys, *argv, "--format", "json"))
     rows = list(
         csv.DictReader(io.StringIO(cli_stdout(monkeypatch, capsys, *argv, "--format", "csv")))
@@ -263,7 +263,7 @@ def test_a_part_level_run_reports_an_unavailable_tolerance():
     assert any("Tolerance unavailable" in warning for warning in coupler.warnings)
     assert end.tolerance_unavailable is False
     assert end.fallback_tolerance_f == pytest.approx(0.1 * PF, rel=1e-12, abs=0)
-    table = "\n".join(render_lines(outcome, RenderOptions()))
+    table = "\n".join(render_lines(outcome, RenderOptions(detail="full")))
     assert "Tolerance unavailable" in table
 
 
@@ -321,7 +321,7 @@ def test_a_tank_below_half_a_picofarad_gets_no_trimmer_either():
         substitutions = outcome.build_analysis.nominal_realization.substitutions
         tanks = [item for item in substitutions if item.logical_name.startswith("CT")]
         assert {item.method for item in tanks} == {"exact_fallback"}
-        table = "\n".join(render_lines(outcome, RenderOptions()))
+        table = "\n".join(render_lines(outcome, RenderOptions(detail="full")))
         assert "Cp1: no part is chosen: the tank is below the smallest sourced value" in table
         assert "trimmer KP" not in table
 
@@ -330,7 +330,7 @@ def test_every_output_labels_a_fine_step_fixed_part_beside_a_trimmer(monkeypatch
     """300 MHz, 10%: Cp1 is 0.7 pF || 4.3 pF plus a trimmer with sub-pF parts allowed."""
     argv = ("bp", "ch", "top", "-f", "300MHz", "-b", "30MHz", "-n", "3", "-r", "0.5", *DIRECT)
     argv += ("--allow-sub-pf",)
-    table = cli_stdout(monkeypatch, capsys, *argv, "--sim-build", "--analysis-points", "51")
+    table = cli_full_report(monkeypatch, capsys, *argv, "--sim-build", "--analysis-points", "51")
     deck = cli_stdout(monkeypatch, capsys, *argv, "--format", "spice")
 
     assert re.search(r"Use: +700\.00 fF \|\| 4\.30 pF \+ trimmer KP4HV", table)
@@ -350,7 +350,7 @@ def test_a_tank_need_that_holds_a_part_fixed_is_not_a_demonstrated_fit():
 def test_table_json_and_csv_agree_that_such_a_fit_is_not_demonstrated(monkeypatch, capsys):
     argv = ("bp", "ch", "top", "-f", "28MHz", "-b", "500Hz", "-n", "3", "-r", "0.1", *DIRECT)
     argv += ("--inductor-suggestions", "none")
-    table = " ".join(cli_stdout(monkeypatch, capsys, *argv).split())
+    table = " ".join(cli_full_report(monkeypatch, capsys, *argv).split())
     data = json.loads(cli_stdout(monkeypatch, capsys, *argv, "--format", "json"))
     rows = {
         row["Component"]: row
@@ -442,7 +442,7 @@ def test_r1_with_sub_pf_parts_gets_half_picofarad_couplers_at_a_sourced_tenth():
 
 
 def test_the_table_labels_a_fine_step_part(monkeypatch, capsys):
-    table = cli_stdout(
+    table = cli_full_report(
         monkeypatch,
         capsys,
         "lp",
@@ -467,7 +467,7 @@ def test_policy_fields_keep_the_percentage_and_add_the_floors(monkeypatch, capsy
     argv = ("lp", "bw", "pi", "146MHz", "-n", "5", "-e", "E96")
     document = json.loads(cli_stdout(monkeypatch, capsys, *argv, "--format", "json"))
     row = cli_stdout(monkeypatch, capsys, *argv, "--format", "csv").splitlines()[1]
-    table = cli_stdout(monkeypatch, capsys, *argv)
+    table = cli_full_report(monkeypatch, capsys, *argv)
 
     policy = document["components"]["capacitors"][0]["standard_match"]["policy"]
     assert policy["assumed_tolerance_pct_when_not_sourced"] == 5.0

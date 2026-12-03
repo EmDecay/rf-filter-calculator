@@ -400,11 +400,23 @@ def header_line(label: str, text: str) -> list[str]:
     )
 
 
+def band_preset_lines(record: dict[str, Any]) -> list[str]:
+    """The header row naming a band preset and its band."""
+    band = _span_text(*record["band_hz"])
+    return header_line("Band Preset", f"{record['name']}, {band} ({record['label']})")
+
+
+def allocation_lines(record: dict[str, Any]) -> list[str]:
+    """The header row of a band preset's allocation; none when the band has no gaps."""
+    if record.get("allocation") is None:
+        return []
+    return header_line("Allocation", _allocation_text(record["allocation"]))
+
+
 def preset_header_lines(record: dict[str, Any]) -> list[str]:
     """The header lines naming a band preset: its band, mask and passband limit."""
-    band = _span_text(*record["band_hz"])
-    lines = [
-        *header_line("Band Preset", f"{record['name']}, {band} ({record['label']})"),
+    return [
+        *band_preset_lines(record),
         *header_line(
             "Mask",
             f"{_span_text(*record['mask_hz'])}, the band plus "
@@ -414,10 +426,13 @@ def preset_header_lines(record: dict[str, Any]) -> list[str]:
             "Passband Limit",
             f"{record['passband_limit_db']:g} dB loss at most over the whole mask",
         ),
+        *allocation_lines(record),
     ]
-    if record.get("allocation") is not None:
-        lines.extend(header_line("Allocation", _allocation_text(record["allocation"])))
-    return lines
+
+
+def mask_check_line(record: dict[str, Any]) -> str:
+    """The header's Mask Check row of a band preset (``record``: the preset's header record)."""
+    return f"Mask Check:          {mask_check_text(record['containment'])}"
 
 
 def preset_remedy_lines(record: dict[str, Any]) -> list[str]:

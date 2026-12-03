@@ -16,7 +16,10 @@ import sys
 import pytest
 
 from filter_lib import cli
+from filter_lib.design import DETAIL_FLAG
+from filter_lib.design.render import MORE_DETAIL_LINE
 from filter_lib.shared.q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE
+from filter_lib.shared.summary_display import PARTS_LABEL
 
 _NON_FINITE = re.compile(r"(?i)(?<![a-z])(?:nan|[+-]?inf(?:inity)?)(?![a-z])")
 _QUIET_LINE = re.compile(r"^(?:C|L|Cp|Cs|Ce_)\w*: -?\d+(?:\.\d+)?(?:e[+-]\d+)? [a-zµ]*[FH]$")
@@ -44,6 +47,30 @@ def _strict_json(text: str):
 
 def _option(argv: list[str], name: str) -> str | None:
     return argv[argv.index(name) + 1] if name in argv else None
+
+
+def _prints_a_table(command: str) -> bool:
+    argv = shlex.split(command)
+    return (
+        "--explain" not in argv
+        and (_option(argv, "--format") or "table") == "table"
+        and _option(argv, "--plot-data") is None
+        and "-q" not in argv
+        and "--quiet" not in argv
+    )
+
+
+def _assert_summary_valid(command: str, out: str) -> None:
+    """The summary: its title, the verdict, the parts list, the plot when asked for, and the
+    pointer to the full report last."""
+    argv = shlex.split(command)
+    lines = out.splitlines()
+    assert not _NON_FINITE.search(out), _NON_FINITE.search(out)
+    assert re.search(r"(?m)^\w+ .*Filter$", out)
+    assert any(line.startswith("Verdict: ") for line in lines)
+    assert any(line.startswith(f"{PARTS_LABEL} (") for line in lines)
+    assert ("Frequencies at -3 / -10 / -20 dB" in out) is ("--plot" in argv)
+    assert lines[-1] == MORE_DETAIL_LINE
 
 
 def _assert_structurally_valid(command: str, out: str) -> None:
@@ -197,14 +224,21 @@ _VALID = (
 
 @pytest.mark.parametrize("command", _VALID)
 def test_valid_command_exits_cleanly_with_well_formed_output(monkeypatch, capsys, command):
-    code, out, err = _invoke(monkeypatch, capsys, command)
+    # A table is checked at both levels of detail: the full report's sections and the
+    # summary's own frame.
+    details = ("full", "summary") if _prints_a_table(command) else (None,)
+    for detail in details:
+        run = command if detail is None else f"{command} {DETAIL_FLAG} {detail}"
+        code, out, err = _invoke(monkeypatch, capsys, run)
 
-    assert code == 0, err
-    assert "Traceback" not in err
-    if "--explain" in command:
-        assert out.strip() and not _NON_FINITE.search(out)
-    else:
-        _assert_structurally_valid(command, out)
+        assert code == 0, err
+        assert "Traceback" not in err
+        if "--explain" in command:
+            assert out.strip() and not _NON_FINITE.search(out)
+        elif detail == "summary":
+            _assert_summary_valid(command, out)
+        else:
+            _assert_structurally_valid(command, out)
 
 
 # (command, exit code, exact final stderr line). Exit 1 is a rejected design value;

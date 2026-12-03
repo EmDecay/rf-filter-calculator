@@ -20,6 +20,12 @@ def cli_stdout(monkeypatch, capsys, *argv: str) -> str:
     return capsys.readouterr().out
 
 
+def cli_full_report(monkeypatch, capsys, *argv: str) -> str:
+    """Run ``filter-calc *argv --detail full`` (the table's full report) and return its
+    standard output."""
+    return cli_stdout(monkeypatch, capsys, *argv, "--detail", "full")
+
+
 def cli_stderr(monkeypatch, capsys, *argv: str) -> str:
     """Run a failing ``filter-calc *argv`` and return its standard error."""
     monkeypatch.setattr("sys.argv", ["filter-calc", *argv])

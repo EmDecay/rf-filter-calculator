@@ -20,7 +20,7 @@ from filter_lib.shared.build_types import BuildConfig
 from filter_lib.shared.circuit_model import CircuitElement, NamedCircuit
 from filter_lib.shared.tank_susceptance import node_susceptance
 from filter_lib.shared.tank_tuning import TrimmerPlan, TuningPlan, tune
-from tests.cli_parity_helpers import cli_stdout
+from tests.cli_parity_helpers import cli_full_report, cli_stdout
 
 FAST = BuildConfig(grid_points=51)
 
@@ -208,7 +208,7 @@ def test_a_setting_out_of_reach_stays_at_the_range_end_and_is_flagged():
 
 def test_the_table_and_json_report_the_same_tuning(monkeypatch, capsys):
     argv = ("bp", "ch", "top", "-f", "146MHz", "-b", "4MHz", "-n", "3", "-r", "0.5", "--sim-build")
-    table = " ".join(cli_stdout(monkeypatch, capsys, *argv, "--analysis-points", "51").split())
+    table = " ".join(cli_full_report(monkeypatch, capsys, *argv, "--analysis-points", "51").split())
     data = json.loads(
         cli_stdout(monkeypatch, capsys, *argv, "--analysis-points", "51", "--format", "json")
     )

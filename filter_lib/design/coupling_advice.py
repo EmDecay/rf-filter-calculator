@@ -525,6 +525,25 @@ def _advised_text(coupler: AdvisedCoupler) -> str:
     return text
 
 
+def advice_summary_text(advice: CouplingAdvice) -> str:
+    """The summary's coupling advice: the value to rerun with, or the full report's reason
+    that none is advised; the full report gives the search and the rerun's parts."""
+    floor = _floor_text(advice.floor_f)
+    if not advice.advised:
+        reason = advice.reason_none
+        assert reason is not None and reason.endswith(".")
+        return f"Coupling advice: {reason.removesuffix('.')} (see the full report)."
+    inductance = advice.inductance_h
+    assert inductance is not None
+    clear = f' and clear "{IMPEDANCE_FIELD_LABEL}"' if advice.clears_impedance else ""
+    status = RERUN_STATUS_TEXT.get(advice.response_validation_status, "")
+    return (
+        f'Coupling advice: rerun with "{FIELD_LABEL}" set to {inductance_setting(inductance, " ")}'
+        f"{clear} ({CLI_FLAG} {advice.setting}) to get every coupling capacitor catalogued "
+        f"parts of {floor} or more; every capacitor changes (see the full report).{status}"
+    )
+
+
 def advice_lines_text(advice: CouplingAdvice) -> list[str]:
     """The advice as paragraphs (the table wraps them)."""
     short = format_name_list(display_component_name(name) for name in advice.short_couplers)

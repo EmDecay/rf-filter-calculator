@@ -11,9 +11,13 @@ from .design_result import DesignResult
 from .design_service import design, synthesize
 from .export import export_response_data, export_spice, response_series
 from .render import render_lines
-from .render_options import RenderOptions
+from .render_options import DEFAULT_DETAIL, DETAIL_FLAG, DETAILS, FULL_REPORT_LABEL, RenderOptions
 
 __all__ = [
+    "DEFAULT_DETAIL",
+    "DETAILS",
+    "DETAIL_FLAG",
+    "FULL_REPORT_LABEL",
     "DesignCancelled",
     "DesignRequest",
     "DesignResult",

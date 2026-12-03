@@ -61,7 +61,7 @@ from filter_lib.shared.inductor_suggestion import (
 from filter_lib.shared.spice_export import _ascii_text
 from filter_lib.shared.srf_screen import LIMIT_ALLOWANCE, LIMIT_DRIFT, CheckWindow
 from filter_lib.wizard.state import CSV_WITH_BUILD_MESSAGE, FilterState
-from tests.cli_parity_helpers import cli_stderr, cli_stdout
+from tests.cli_parity_helpers import cli_full_report, cli_stderr, cli_stdout
 
 LOWPASS = ("lp", "bw", "pi", "10MHz", "-n", "3")
 # The 10 MHz low-pass's inductor (about 1.6 µH) is far above the air-coil catalog; a chip
@@ -344,7 +344,7 @@ def test_cli_cell(monkeypatch, capsys, cell):
         last_line = cli_stderr(monkeypatch, capsys, *argv).strip().splitlines()[-1]
         assert last_line == f"filter-calc lowpass: error: {cell.cli.message}"
         return
-    output = cli_stdout(monkeypatch, capsys, *argv)
+    output = (cli_full_report if cell.output == "table" else cli_stdout)(monkeypatch, capsys, *argv)
     if cell.scenario == "forced":
         # No part of the forced kind: the limit every part of it failed, and the
         # calculated value. JSON escapes the ± sign and the SPICE deck writes it in ASCII.
@@ -590,7 +590,7 @@ def test_a_forced_kind_with_no_part_says_why_and_builds_calculated_everywhere(
     from tests.web_helpers import HTMX, output_text
 
     flags = ("--build-inductors", kind, "-z", impedance)
-    table = cli_stdout(monkeypatch, capsys, *LOWPASS, *BUILD_FLAGS, *flags)
+    table = cli_full_report(monkeypatch, capsys, *LOWPASS, *BUILD_FLAGS, *flags)
     document = json.loads(
         cli_stdout(monkeypatch, capsys, *LOWPASS, "--format", "json", *BUILD_FLAGS, *flags)
     )
@@ -727,7 +727,7 @@ def test_the_tank_trimmers_and_coupling_advice_are_the_same_everywhere(monkeypat
         "--coupler-parts",
         "direct",
     )
-    table = cli_stdout(monkeypatch, capsys, *argv, *BUILD_FLAGS)
+    table = cli_full_report(monkeypatch, capsys, *argv, *BUILD_FLAGS)
     document = cli_stdout(monkeypatch, capsys, *argv, "--format", "json", *BUILD_FLAGS)
     form = {
         "filter_type": "chebyshev",
