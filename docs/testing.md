@@ -239,6 +239,15 @@ measured field of `synthesis_validation`.
 - a representative grid that touches every CLI option for each filter kind: valid commands
   exit 0 with well-formed output, and invalid or extreme input exits 1 or 2 with a one-line
   message and no traceback ([test_cli_input_robustness.py](../tests/test_cli_input_robustness.py))
+- the table's two levels: for every command of
+  [summary_output_cases.py](../tests/summary_output_cases.py), whose full report must still show
+  the states it is there for, the summary prints the verdict's causes and missed limits word for
+  word and counts its other lines, every band-pass design warning and one row per part, and
+  reuses the full report's blocks unchanged; each part state and build row has a literal case
+  ([test_summary_output.py](../tests/test_summary_output.py)). `--detail` is parsed on the
+  three filter subcommands and defaults to the summary; `--detail full` is refused wherever no table is
+  printed (`--format json|csv|spice`, `--quiet`, `--plot-data`, `--explain`) and `--detail
+  summary` never is ([test_cli_detail_option.py](../tests/test_cli_detail_option.py))
 - the buildability verdict's truth table: every headline, precedence, the per-document lines
   (raw table, CSV hint) and an unknown part state raising
   ([test_buildability_verdict.py](../tests/test_buildability_verdict.py)), and the wording
@@ -256,21 +265,6 @@ measured field of `synthesis_validation`.
 
 SPICE tests verify the generated generic deck structurally and numerically against the
 internal named circuit. An external simulator is not a test-suite dependency.
-
-While the concise default output is being built, a temporary differential check keeps
-today's table text available unchanged as the full report and every other document
-unchanged ([test_full_report_differential.py](../tests/test_full_report_differential.py)).
-Each command of a reviewed manifest
-([full_report_differential.py](../tests/full_report_differential.py)) runs twice, once with
-`filter_lib` from the pre-feature release (`git archive` of the pinned revision) and once with
-the working tree, each in its own process on the same interpreter and with a new bytecode
-cache; standard output, standard error and exit status must be equal, so no output snapshot is
-stored. Each command also checks, on the release's output, the line that shows the state it is
-there for. The test fails, never
-skips, when the revision is missing (a shallow clone; it prints the `git fetch` command), so
-CI's test jobs check out the whole history. `uv run python -m tests.full_report_differential`
-prints a unified diff for every command that differs. The check and the CI fetch are removed
-once the concise output is the default and documented.
 
 ### Buildable acceptance matrix
 
@@ -336,6 +330,9 @@ Numerical comparisons are simulations, not measured hardware or an external-SPIC
   ([test_wizard_output_option_journeys.py](../tests/test_wizard_output_option_journeys.py))
 - designs the forms accept but the math cannot realize become visible error outcomes
   ([test_wizard_failure_surfacing.py](../tests/test_wizard_failure_surfacing.py))
+- the results screen opens each new result on the summary, `F` or a button switches to the full
+  report of the same calculation, and **Text (as shown)** saves the level on screen
+  ([test_wizard_full_report.py](../tests/test_wizard_full_report.py))
 - calculation revisioning: stale, cancelled, or popped-screen workers cannot publish
 - failure clearing, pending-save blocking, component export preselection, and independent
   response sidecars
@@ -348,6 +345,9 @@ Numerical comparisons are simulations, not measured hardware or an external-SPIC
 - every web document, download, and result text is byte-identical to live CLI output for
   designs with every field off its default
   ([test_web_equivalence.py](../tests/test_web_equivalence.py))
+- a table result shows the summary, then the plot, then a closed **Full report** section with
+  what `--detail full` prints, both from one design and byte-identical to the CLI
+  ([test_web_full_report.py](../tests/test_web_full_report.py))
 - invalid web input returns 400 with the CLI's message, escaped in HTML
   ([test_web_errors.py](../tests/test_web_errors.py))
 - timeouts return 503, stop the build simulation, queue excess requests, and leave no pool

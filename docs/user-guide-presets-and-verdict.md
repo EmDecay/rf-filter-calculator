@@ -105,7 +105,10 @@ hides the frequency fields.
 Every table, JSON and CSV result says whether the filter can be built from the parts the
 calculator knows about. The table shows it right after the header; the wizard and the web show
 the same block at the top of the result. Values-only output, the SPICE decks and the response
-data have none.
+data have none. The table's [summary](user-guide.md#summary-and-full-report) prints the headline
+and every cause and missed limit, and counts the checks that did not run and the assumptions
+(`(1 not checked, 1 assumption: see the full report)`); the full report (`--detail full`) and
+JSON and CSV give every line, as quoted below.
 
 ```bash
 uv run filter-calc lp ch pi 30MHz -n 5 -r 0.1 --detail full

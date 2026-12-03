@@ -1,15 +1,17 @@
 # Sample Output
 
-These examples reflect version 3.0.0 (see the [changelog](project-changelog.md)), whose table
-printed the full report; each table command here carries `--detail full`, added after 3.0.0,
-because the table now prints a summary unless asked for the full report. Long
-machine-readable payloads are shown as selected valid fragments; run the command to obtain the
-complete schema.
+These examples reflect version 3.0.0 with the unreleased changes listed in the
+[changelog](project-changelog.md#unreleased): the table prints a
+[summary](user-guide.md#summary-and-full-report) unless asked for the full report
+(`--detail full`, the table 3.0.0 printed). This page shows the summary of each filter type and
+one [full report](#full-report); on the other pages, a table command whose quoted text only the
+full report prints carries `--detail full`. Long machine-readable payloads are shown as selected valid
+fragments; run the command to obtain the complete schema.
 
 The examples are on four pages:
 
 - **Sample Output** (this page): the [low-pass](#low-pass-table), [high-pass](#high-pass-table)
-  and [band-pass](#band-pass-table) tables, [strict JSON](#strict-json),
+  and [band-pass](#band-pass-table) tables, a [full report](#full-report), [strict JSON](#strict-json),
   [rectangular CSV](#rectangular-csv), [generic SPICE](#generic-spice),
   [response-data export](#response-data-export) and the
   [wizard, web UI and version](#wizard-web-ui-and-version)
@@ -21,7 +23,47 @@ The examples are on four pages:
 ## Low-Pass Table
 
 ```bash
-uv run filter-calc lp bw pi 10MHz --inductor-suggestions none --detail full
+uv run filter-calc lp bw pi 10MHz
+```
+
+```text
+Butterworth Pi Low-Pass Filter
+==================================================
+Design:              cutoff 10 MHz, 50 Ω, order 3
+==================================================
+
+Verdict: Can be built with catalogued parts; some checks did not run
+  (1 not checked, 1 assumption: see the full report)
+
+Topology:
+  IN ───┬───┤ L1 ├───┬─── OUT
+        │            │       
+       ===          ===      
+       C1           C2       
+        │            │       
+       GND          GND      
+
+Parts (E24 capacitors, standard grade)
+  C1  318.31 pF  47.00 pF || 270.00 pF (-0.4%)
+  C2  318.31 pF  47.00 pF || 270.00 pF (-0.4%)
+  L1    1.59 µH  Toroid T50-2, 18 turns of AWG 20 (1.59 µH, -0.25%)
+
+More detail: "Full report" (--detail full)
+```
+
+The header states the design. `Verdict:` is the
+[buildability verdict](sample-output-presets-loss-and-verdict.md#buildability-verdict): its
+headline, then in brackets how many checks did not run and how many assumptions it makes (the
+full report lists each; a `Because` or `Missed limit` line would be printed here in full).
+`Parts` gives each part's calculated value and the part to use: here each capacitor is a
+parallel pair of E24 values, with the pair's nominal error against the calculated value (the
+pair was chosen by its worst case within tolerance, as below), and the inductor a toroid
+winding, with its inductance and error. The last line says how to see the full report.
+
+### Full Report
+
+```bash
+uv run filter-calc lp bw pi 10MHz --detail full
 ```
 
 ```text
@@ -32,12 +74,11 @@ Impedance Z₀:        50 Ω
 Order:               3
 ==================================================
 
-Verdict: Buildability was not checked: part selection is turned off
-  Not checked: the inductor parts, because "Inductor suggestions (table detail)"
-    (--inductor-suggestions none) is None. Choose another detail to have them
-    chosen.
+Verdict: Can be built with catalogued parts; some checks did not run
   Not checked: how much part tolerances move the cutoff. Turn on "Simulate the
     built filter" (--sim-build) to check it.
+  Assumes: L1 is a toroid winding within ±10% of its winding's inductance; RF Q,
+    core loss and self-resonance are not checked for toroids.
 
 Topology:
   IN ───┬───┤ L1 ├───┬─── OUT
@@ -54,7 +95,7 @@ Topology:
 │ C1: 318.31 pF          │ L1: 1.59 µH            │
 │ C2: 318.31 pF          │                        │
 └────────────────────────┴────────────────────────┘
-Inductors: no standard values; use the calculated value.
+Inductors: no standard values; see Inductor Suggestions.
 
 E24 Standard Capacitor Values
 ──────────────────────────────────────────────────
@@ -75,8 +116,28 @@ C1 calculated 318.31 pF
 C2 calculated 318.31 pF
   Use:            47.00 pF || 270.00 pF (-0.4%)
   Nearest single: 330.00 pF (+3.7%)
+
+Inductor Suggestions
+──────────────────────────────────────────────────
+Toroid windings (iron-powder T-series):
+Checked: rated frequency range, whole-turn inductance within A_L tolerance, wire fit.
+Not checked: RF Q, core loss, SRF, saturation, heating, power handling. Measure before use.
+% vs target: error from rounding to whole turns.
+L range: the same turns across the core's ±5% A_L tolerance.
+
+  L1 target: 1.59 µH at 10 MHz
+  ────────────────────────────────────────────────
+  1. Toroid winding T50-2  (mix 2, red/clear, 95 ppm/°C)
+     18 turns of AWG 20   L: 1.59 µH (-0.25% vs target)
+     L range (A_L ±5%): 1.51 µH – 1.67 µH
+     Wire: 311 mm of AWG 20 (0.800 mm dia.)   DCR: 12.1 mΩ   Fit: single layer (datasheet)
+     Q limit from wire DCR alone (ωL/DCR): 8,210 at 10 MHz. Real Q is lower.
+     Size: 12.70 × 7.70 × 4.83 mm (OD × ID × H)   Source: Micrometals, Inc. datasheet
+     Error budget: -0.25% nominal, ±4.99% tolerance, SRF drift not checked
 ```
 
+The full report has every verdict line, the component value table, the standard-value rule and
+the [inductor suggestions](sample-output-inductors-and-build.md#inductor-suggestions).
 `Use:` is the one choice made for each capacitor, by its worst case within tolerance: the
 single part or parallel pair whose interval (each part at either end of its tolerance, plus the
 assumed stray across a pair) ends closest to the calculated value. A pair is used only when it
@@ -88,30 +149,23 @@ shown for reference only, and a warning names the `--allow-sub-pf` option (**All
 below 1 pF** in the wizard and web UI), which lets the calculator choose the sourced fine steps
 from 0.5 to 0.9 pF. Below 0.5 pF no part is chosen even with it: the row reads `Use: none
 (below 0.5 pF; see warning)` and the warning says the value is below the smallest sourced
-value (0.5 pF).
-Without `--inductor-suggestions none`, the table ends with the
-[inductor suggestions](sample-output-inductors-and-build.md#inductor-suggestions) and its footnote points to them.
+value (0.5 pF). The summary's parts list prints the `Use:` choice, or `none (below 1 pF)` and
+`none (below 0.5 pF)`.
 
 ## High-Pass Table
 
 ```bash
-uv run filter-calc hp bw t 10MHz --inductor-suggestions none --detail full
+uv run filter-calc hp bw t 10MHz
 ```
 
 ```text
 Butterworth T High-Pass Filter
 ==================================================
-Cutoff Frequency:    10 MHz
-Impedance Z₀:        50 Ω
-Order:               3
+Design:              cutoff 10 MHz, 50 Ω, order 3
 ==================================================
 
-Verdict: Buildability was not checked: part selection is turned off
-  Not checked: the inductor parts, because "Inductor suggestions (table detail)"
-    (--inductor-suggestions none) is None. Choose another detail to have them
-    chosen.
-  Not checked: how much part tolerances move the cutoff. Turn on "Simulate the
-    built filter" (--sim-build) to check it.
+Verdict: Can be built with catalogued parts; some checks did not run
+  (1 not checked, 1 assumption: see the full report)
 
 Topology:
   IN ───┤C1├───┬───┤C2├─── OUT
@@ -121,78 +175,30 @@ Topology:
                │              
               GND             
 
-                 Component Values                 
-┌────────────────────────┬────────────────────────┐
-│       Capacitors       │       Inductors        │
-├────────────────────────┼────────────────────────┤
-│ C1: 318.31 pF          │ L1: 397.89 nH          │
-│ C2: 318.31 pF          │                        │
-└────────────────────────┴────────────────────────┘
-Inductors: no standard values; use the calculated value.
+Parts (E24 capacitors, standard grade)
+  C1  318.31 pF  47.00 pF || 270.00 pF (-0.4%)
+  C2  318.31 pF  47.00 pF || 270.00 pF (-0.4%)
+  L1  397.89 nH  Toroid T50-2, 9 turns of AWG 16 (396.90 nH, -0.25%)
 
-E24 Standard Capacitor Values
-──────────────────────────────────────────────────
-E24 = 24 standard values per decade; it does not set the part tolerance.
-Each capacitor gets the single part or parallel pair whose worst case (each part at
-either end of its tolerance, plus the assumed stray across a pair) is closest to
-the calculated value; a pair only if it is at least 0.5 percentage points closer.
-Tolerance (standard grade, Murata GRM1885C1H…A01): ±0.1 pF (0.5–0.9 pF),
-±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (10–10000 pF).
-Without a sourced part a value varies by the larger of 5% and its grade floor:
-±0.1 pF (up to 0.9 pF), ±0.25 pF (1–5 pF), ±0.5 pF (5.1–9.9 pF), ±5% (from 10 pF),
-the looser between ranges.
-Stray: 0.2 pF across the second part of a pair (an assumption).
-
-C1 calculated 318.31 pF
-  Use:            47.00 pF || 270.00 pF (-0.4%)
-  Nearest single: 330.00 pF (+3.7%)
-C2 calculated 318.31 pF
-  Use:            47.00 pF || 270.00 pF (-0.4%)
-  Nearest single: 330.00 pF (+3.7%)
+More detail: "Full report" (--detail full)
 ```
 
 ## Band-Pass Table
 
 ```bash
-uv run filter-calc bp bw top -f 14.175MHz -b 350kHz --inductor-suggestions none --no-match --detail full
+uv run filter-calc bp bw top -f 14.175MHz -b 350kHz
 ```
 
 ```text
 Butterworth Coupled-Resonator Band-Pass Filter
 ==================================================
-Center Frequency f₀: 14.175 MHz
-Lower -3 dB Edge fₗ: 14.00108 MHz
-Upper -3 dB Edge fₕ: 14.35108 MHz
--3 dB Bandwidth:     350 kHz
-Fractional BW:       2.47%
-Impedance Z₀:        50 Ω
-Resonators:          3
-Coupling:            Top-coupled (series capacitors)
+Passband:            f₀ 14.175 MHz, -3 dB 14.00108 MHz to 14.35108 MHz (350 kHz, 2.47%)
+Design:              3 resonators, top-coupled, 50 Ω
 Response Check:      Passed (simulated circuit matches the requested response)
 ==================================================
 
-Verdict: Buildability was not checked: part selection is turned off
-  Not checked: the capacitor parts, because "Standard capacitor values" is None
-    (--no-match). Choose E12, E24 or E96 to have parts chosen.
-  Not checked: the inductor parts, because "Inductor suggestions (table detail)"
-    (--inductor-suggestions none) is None. Choose another detail to have them
-    chosen.
-  Not checked: the loss with the coils of L1–L3. No part is chosen for them, so
-    no stated Q gives the loss.
-  Not checked: how much part tolerances move the band edges. The build
-    simulation needs standard capacitor values: choose E12, E24 or E96 for
-    "Standard capacitor values" (not --no-match) and turn on "Simulate the built
-    filter" (--sim-build).
-
-Insertion loss at f₀ for resonator Qu (inductor and capacitor losses together):
-  Qu=100:  Cohn estimate 7.04 dB, circuit simulation 6.87 dB
-  Qu=250:  Cohn estimate 2.82 dB, circuit simulation 2.81 dB
-Resonator Qu needed for added loss at f₀: 704 for 1 dB, 352 for 2 dB, 234 for 3 dB
-With each suggested coil at its stated minimum Q (capacitors lossless):
-  L1–L3: no part chosen, so no stated Q
-Response check covers the -3 dB edges, passband shape, and points just outside the passband.
-Farther out, top-coupled rejection can differ from the ideal Butterworth response and is not checked.
-  Attenuation at 2×f₀: 83.36 dB; at 3×f₀: 84.96 dB (ideal lossless parts)
+Verdict: Can be built with catalogued parts; some checks did not run
+  (2 not checked, 3 assumptions: see the full report)
 
 Topology:
       Ce_in     Cs12           Cs23      Ce_out     
@@ -206,32 +212,30 @@ Topology:
            │              │              │          
           GND            GND            GND         
 
-                 Component Values                 
-┌────────────────────────┬────────────────────────┐
-│    Tank Capacitors     │       Inductors        │
-├────────────────────────┼────────────────────────┤
-│ Cp1: 185.84 pF         │ L1: 561.45 nH          │
-│ Cp2: 216.75 pF         │ L2: 561.45 nH          │
-│ Cp3: 185.84 pF         │ L3: 561.45 nH          │
-└────────────────────────┴────────────────────────┘
-Inductors: no standard values; use the calculated value.
+Parts (E24 capacitors, standard grade)
+  Cp1     185.84 pF  36.00 pF || 110.00 pF + trimmer TM75 (1.00–75.00 pF)
+  Cp2     216.75 pF  47.00 pF || 130.00 pF + trimmer TM75 (1.00–75.00 pF)
+  Cp3     185.84 pF  36.00 pF || 110.00 pF + trimmer TM75 (1.00–75.00 pF)
+  Ce_in    35.71 pF  36.00 pF (+0.8%)
+  Cs12      3.92 pF  3.90 pF (-0.4%)
+  Cs23      3.92 pF  3.90 pF (-0.4%)
+  Ce_out   35.71 pF  36.00 pF (+0.8%)
+  L1–L3   561.45 nH  Toroid T68-2, 10 turns of AWG 14 (570.00 nH, +1.52%)
 
-┌────────────────────────┐
-│  Coupling Capacitors   │
-├────────────────────────┤
-│ Ce_in: 35.71 pF        │
-│ Cs12: 3.92 pF          │
-│ Cs23: 3.92 pF          │
-│ Ce_out: 35.71 pF       │
-└────────────────────────┘
+Loss at f₀ by resonator Qu: 6.87 dB at Qu 100, 2.81 dB at Qu 250
+Rejection (ideal parts): 83.36 dB at 2×f₀, 84.96 dB at 3×f₀
 
-External Q (input):  40.55 (set by Ce_in)
-External Q (output): 40.55 (set by Ce_out)
+More detail: "Full report" (--detail full)
 ```
 
 Band-pass values are calibrated against a simulation of the circuit, and every result carries its
-own response check (`response_validation_status` in JSON). The attenuation line reports the
-lossless circuit at harmonics of f₀; it is not part of the response check.
+own response check (`response_validation_status` in JSON). Each tank capacitor is a fixed part
+plus a trimmer, set when the filter is aligned; the full report's
+[Tank Trimmers](sample-output-bandpass-coupling.md#band-pass-couplers-coupling-advice-and-tank-trimmers)
+section gives each trimmer's range and what the tank must supply. The loss line gives the
+simulated added loss at f₀ for two resonator Qu values (the full report adds the Cohn estimates
+and the Qu needed for 1, 2 and 3 dB of loss). The rejection line reports the lossless circuit
+at harmonics of f₀; it is not part of the response check.
 
 ## Strict JSON
 
@@ -480,7 +484,9 @@ uv run filter-calc --version
 
 The wizard uses four screens: Welcome (Choose a filter), one filter form, Output options, and
 Results. The Results screen renders a selected plot in place and offers Design another, Export
-(Save as Text, JSON, or CSV), and Quit. Escape navigates back; Ctrl+C exits.
+(Save as Text, JSON, or CSV), Full report (or Summary, to go back; also the `F` key), and
+Quit. Escape navigates back; Ctrl+C exits.
 
-The web UI's result panel shows the same text as the table examples above, and its downloads
-match the JSON, CSV, SPICE, and response-data examples byte for byte.
+The web UI's result panel shows the same summary as the table examples above, with the full
+report in a closed **Full report** section under it, and each download is byte-identical to
+what the matching command (JSON, CSV, SPICE or response data) prints.

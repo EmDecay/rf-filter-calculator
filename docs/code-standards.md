@@ -501,6 +501,14 @@ then its tank's trimmer split, `trimmer_display.tank_split_use`; then its plain 
 returns a `PartUse`: `text` is the summary's row, `full_text` the full report's `Use:` line; a
 state the decision does not know raises.
 
+The two levels are two renderers per category over one outcome (see
+[System Architecture](system-architecture.md#summary-and-full-report)); a new table fact goes
+into the full report, and into the summary only through a shared text or block. An output
+option never depends on the level: `--inductor-suggestions full` and `compact` add the full
+report's Inductor Suggestions section to the summary, so nothing is refused for the summary.
+The wizard's `render.BUILD_TARGET_NOTE`, before a build at both levels, is the one line the
+wizard prints that the CLI does not.
+
 ### Buildability verdict wording
 
 Every headline, line and hint of the buildability verdict lives in
@@ -594,10 +602,12 @@ Current responsibilities:
 - `filter_type_calculators.py`: builds the `DesignRequest` from state and renders through
   `filter_lib.design`.
 - `calculation_handler.py`: detached calculation, optional build analysis through
-  `filter_lib.design`, and outcome construction.
+  `filter_lib.design`, and outcome construction (a table's summary and full report from one
+  design).
 - `export_formatting.py`: component and response export payloads, rendered by
   `filter_lib.design`.
-- `screens/results.py`: background worker lifecycle, revision guard, and save UI.
+- `screens/results.py`: background worker lifecycle, revision guard, the summary/full report
+  switch (`F`, the detail button; only for the current result), and save UI.
 
 Every design mutation invalidates prior output. A Results worker calculates from a deep-copied
 snapshot and may publish only to the same pending revision. Unmount cancels the worker and
@@ -640,6 +650,9 @@ Important regression layers include:
 - the 224-cell independent bandpass acceptance matrix (1% to 25% FBW) and the band-pass preset cells;
 - analytic and Decimal-fallback nodal-solver cases;
 - strict JSON, rectangular CSV, build, and generic SPICE contracts;
+- the summary of every command in `tests/summary_output_cases.py`, checked against its outcome
+  and its full report, which must still show the states the command is there for
+  (`tests/test_summary_output.py`);
 - toroid provenance and winding math;
 - part resolution: one record per kind, the kind order, the build pick and its reasons,
   cancellation, and that only `design/part_resolution.py` selects parts

@@ -21,11 +21,13 @@ Changes made after the newest release go under an unnumbered `## Unreleased` hea
   page: the design, its verdict with every cause and missed limit in full (the checks not run
   and the assumptions counted), the topology, one row per part with the part to use, the
   band-pass loss and rejection, a short build simulation, and a pointer to the full report.
-  `--detail full` prints the full report, the table output of 3.0.0, which adds every check,
-  assumption, rule and part detail; a script or a saved file that needs it, such as
-  `filter-calc ... > design.txt`, adds `--detail full`. JSON, CSV, values only, SPICE and
+  `--inductor-suggestions full` and `compact` also add their Inductor Suggestions section to
+  the summary. `--detail full` prints the full report, the table output of 3.0.0, which adds
+  every check, assumption, rule and part detail; a script or a saved file that needs it, such
+  as `filter-calc ... > design.txt`, adds `--detail full`. JSON, CSV, values only, SPICE and
   response data are unchanged, and so are the web page's downloads; the wizard's **Text (as
-  shown)** file saves the level on screen.
+  shown)** file saves the level on screen. No value, part choice, check or verdict changes:
+  only how much of the table is shown.
 
 ### Added
 
@@ -37,6 +39,16 @@ Changes made after the newest release go under an unnumbered `## Unreleased` hea
 - **Full report in the wizard:** on the results screen, `F` or the **Full report** button shows
   the full report, and `F` or **Summary** goes back. A new result opens on the summary. Saving
   as **Text (as shown)** writes the level on screen.
+
+### Documentation
+
+- [Summary and Full Report](user-guide.md#summary-and-full-report), a new user-guide section:
+  what the summary always shows, what the full report adds, and how to open it on the command
+  line, the web page and the wizard; the guide pages that quote full-report sections link to
+  it.
+- The first [Sample Output](sample-output.md) page shows the summary of a low-pass, a high-pass
+  and a band-pass table and one full report; on the other sample pages, a table command whose
+  quoted text only the full report prints carries `--detail full`.
 
 ## 3.0.0 — 2026-12-01 — Buildable Designs from HF to UHF
 

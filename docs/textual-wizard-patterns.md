@@ -30,7 +30,8 @@ file's with `document_options()`. Results receives a snapshot and publishes a de
 - Map an error back to the most relevant widget, notify the user, and focus that widget.
 - Enter advances through each screen's `FOCUS_FLOW` (the web form's order), skipping disabled
   or hidden controls and never ticking a box (Space ticks); Tab/Shift+Tab remain available.
-- Escape goes back. `Q` on Results or Ctrl+C exits.
+- Escape goes back. `F` on Results switches a table between its summary and its full report.
+  `Q` on Results or Ctrl+C exits.
 - Options and labels match the web form; `tests/test_wizard_web_alignment.py` compares them.
 
 ### Options that cannot apply
@@ -70,7 +71,12 @@ has a monotonically increasing calculation revision:
 4. unmount cancels the worker and invalidates that pending revision;
 5. export stays disabled until a complete successful result is published.
 
-This prevents a canceled or stale calculation from overwriting a newer design.
+This prevents a canceled or stale calculation from overwriting a newer design. A table's
+worker renders both levels from one design and publishes them together (`output_text`, the
+summary, and `full_output_text`). Results opens each new result on the summary, and `F` or the
+detail button switches level only while the result shown is current: the same `FilterState`
+object and calculation revision it was published under (a replaced state counts its revisions
+from zero again, so the revision alone is not enough).
 
 Textual cannot interrupt a thread worker, so cancellation is cooperative. The worker passes
 `should_cancel` (a check of the worker's `is_cancelled`) through `filter_lib.design` to the build
@@ -82,9 +88,10 @@ Results and does not exit the app.
 
 ## Export
 
-The Results screen offers Design another, Export, and Quit. Export reveals *Save as* Text (as
-shown), JSON (full design), or CSV (components) plus Save/Cancel, and shows the folder files are
-saved in. A build simulation can be saved as text or JSON; the CSV choice is disabled with its
+The Results screen offers Design another, Export, Full report (Summary while the full report
+shows), and Quit. Export reveals *Save as* Text (as shown), JSON (full design), or CSV
+(components) plus Save/Cancel, and shows the folder files are saved in. Text (as shown) writes
+the level on screen when Save was pressed, also when the save waits for another design. A build simulation can be saved as text or JSON; the CSV choice is disabled with its
 reason (`CSV_WITH_BUILD_MESSAGE`, "CSV cannot include the build simulation. Save as Text or
 JSON.") because the nested results have no lossy flattening contract, and with
 `LOSS_Q_NOT_SHOWN_MESSAGE` when the result used resonator Q. An optional response JSON/CSV

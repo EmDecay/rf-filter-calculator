@@ -73,11 +73,16 @@ Select **Show results** to calculate.
 
 #### 4. Results
 
-Shows the same output the CLI prints for these settings. **Design another** starts over, and
-**Export** offers *Save as* Text (as shown), JSON (full design), or CSV (components) plus
-**Save**, which also writes the selected response-data file, in the folder shown on the
-screen. If a file cannot be written, or the starting folder no longer exists, the wizard says
-so and keeps running.
+Shows the same output the CLI prints for these settings. A table opens on its
+[summary](user-guide.md#summary-and-full-report); `F` or the **Full report** button shows the
+full report of the same result (`--detail full`), and `F` or **Summary** goes back. Each new
+result opens on the summary. With a build simulation, the wizard adds one line before it at
+both levels: `Above: the ideal design. Below: a simulation of building it with the chosen
+parts.` **Design another** starts over, and **Export** offers *Save as* Text (as shown), JSON
+(full design), or CSV (components) plus **Save**, which also writes the selected response-data
+file, in the folder shown on the screen. Text (as shown) saves the level on screen when you
+press **Save**. If a file cannot be written, or the starting folder no longer exists, the
+wizard says so and keeps running.
 
 Saved JSON and CSV files use each disabled option's visible value where that file can show it,
 like the web UI's downloads: with Values only and None, the JSON file is `--format json
@@ -86,7 +91,8 @@ when you save it ("Preparing the files…"; a problem with the build fields is r
 CSV is disabled, with the reason shown, when the result includes the build or resonator Q.
 
 **Keys:** ↑↓ and Tab/Shift+Tab move between fields, Enter selects or continues, Space ticks a
-box, Escape goes back (quits from Welcome), Q quits from Results, and Ctrl+C exits. Frequency
+box, Escape goes back (quits from Welcome), F switches a table result between its summary and
+its full report, Q quits from Results, and Ctrl+C exits. Frequency
 and impedance fields accept the CLI's [input formats](user-guide.md#input-formats).
 
 ## Web UI
@@ -108,9 +114,13 @@ refused with HTTP 403 (scripts such as `curl` are not affected). Requests must b
 ### What the page shows
 
 - The result panel shows exactly the text `filter-calc` prints for the same settings, including
-  the inductor suggestions, the text plot when ticked, and the build-simulation block.
-  Band-pass design warnings appear once: in the table for Table format, otherwise in a notice
-  above the output.
+  the inductor suggestions, the text plot when ticked, and the build-simulation block. A table
+  shows its [summary](user-guide.md#summary-and-full-report) there; under it (and under the
+  response graph) a closed **Full report** section holds exactly what `--detail full` prints for
+  the same result, with its own **Copy** button. It opens without JavaScript and needs no new
+  calculation, and every new result arrives with it closed. Other formats have one level and no
+  section. Band-pass design warnings appear once in each text: in the table for Table format,
+  otherwise in a notice above the output.
 - **Response graph** adds an SVG chart of the `--plot-data` frequency and magnitude data (ideal
   transfer function for LP/HP, simulated circuit for BP), with a dashed −3 dB guide.
 - Invalid input shows the CLI's message (web-only fields have their own plain messages), and

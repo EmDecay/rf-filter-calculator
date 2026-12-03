@@ -115,7 +115,7 @@ Provide RF engineers and amateur radio operators with a fast, accurate tool to c
   - Below 1 pF: no part chosen automatically unless `--allow-sub-pf` (wizard/web: **Allow capacitors below 1 pF**) is on; otherwise the user is told to choose one manually
 - **Acceptance Criteria**:
   - ✓ Exactly one choice per capacitor, or an explicit "none (below 1 pF)" status
-  - ✓ Selection rule and reason exported in table, JSON, and CSV; `--allow-sub-pf` reaches table, CSV, JSON, build simulation, and chosen-parts SPICE alike
+  - ✓ Selection rule and reason exported in the table's full report, JSON, and CSV; `--allow-sub-pf` reaches table, CSV, JSON, build simulation, and chosen-parts SPICE alike
   - ✓ All three E-series selections work correctly
   - ✓ Inductors always shown as raw values (no matching)
 
@@ -126,6 +126,10 @@ Provide RF engineers and amateur radio operators with a fast, accurate tool to c
 - Component values in pF/µH/nH format
 - Standard capacitor values with error percentages
 - Optional frequency response plot
+- Two levels: a summary by default (the design, the verdict, the circuit, one row per part
+  with the part to use) and the full report (`--detail full`: every check, assumption,
+  selection rule and part detail); the web and wizard show the summary first with the full
+  report one click or key away
 
 **FR-1.4.2: JSON Format**
 - Structured data export

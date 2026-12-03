@@ -8,6 +8,13 @@ There are three ways to design a filter. They share one engine, so the same sett
 
 ## Command Line
 
+A table command (the default format) prints a short summary: the design, its buildability
+verdict, the circuit, and a parts list with each part's calculated value and the part to use.
+Add `--detail full` for the full report, with every check, assumption, selection rule and part
+detail. See
+[Summary and Full Report](user-guide.md#summary-and-full-report), and
+[Sample Output](sample-output.md#low-pass-table) for both.
+
 ### Low-Pass Filter (Pi/T Topology)
 
 ```bash

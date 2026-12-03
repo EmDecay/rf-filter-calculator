@@ -187,7 +187,8 @@ Q with its source (fragment):
 Every table, JSON and CSV result carries a
 [buildability verdict](user-guide-presets-and-verdict.md#buildability-verdict): one headline, then each cause,
 missed limit, check that did not run and assumption. The table shows it right after the header
-(excerpts below), JSON as its last key and CSV in its last three columns. Below is one sample
+(excerpts below, from the full report; the summary counts the checks that did not run and the
+assumptions), JSON as its last key and CSV in its last three columns. Below is one sample
 of each headline. Without a build the tolerance spread is not checked, so only a result with
 the build simulation can reach the last one. A band-pass verdict also holds the loss with the
 suggested coils against the 1.5 dB loss limit ([Band-Pass Loss](#band-pass-loss)).
