@@ -63,7 +63,7 @@ For an installed package, the same extra is `pip install "rf-filter-calculator[w
 To install a [release](https://github.com/EmDecay/rf-filter-calculator/releases) as the
 `filter-calc` command, without a clone (leave out `[web]` if you do not need the web UI):
 ```bash
-uv tool install "rf-filter-calculator[web] @ git+https://github.com/EmDecay/rf-filter-calculator@v3.0.0"
+uv tool install "rf-filter-calculator[web] @ git+https://github.com/EmDecay/rf-filter-calculator@v3.1.0"
 ```
 
 ## Quick Start
