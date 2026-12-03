@@ -18,7 +18,7 @@ import textwrap
 import venv
 from pathlib import Path
 
-EXPECTED_VERSION = "3.0.0"
+EXPECTED_VERSION = "3.1.0"
 
 
 def _run(command: list[str], *, cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess[str]:

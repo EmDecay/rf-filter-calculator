@@ -1,12 +1,11 @@
 # Sample Output
 
-These examples reflect version 3.0.0 with the unreleased changes listed in the
-[changelog](project-changelog.md#unreleased): the table prints a
-[summary](user-guide.md#summary-and-full-report) unless asked for the full report
+These examples reflect version 3.1.0 (see the [changelog](project-changelog.md)): the table
+prints a [summary](user-guide.md#summary-and-full-report) unless asked for the full report
 (`--detail full`, the table 3.0.0 printed). This page shows the summary of each filter type and
 one [full report](#full-report); on the other pages, a table command whose quoted text only the
-full report prints carries `--detail full`. Long machine-readable payloads are shown as selected valid
-fragments; run the command to obtain the complete schema.
+full report prints carries `--detail full`. Long machine-readable payloads are shown as selected
+valid fragments; run the command to obtain the complete schema.
 
 The examples are on four pages:
 

@@ -21,7 +21,7 @@ Provide RF engineers and amateur radio operators with a fast, accurate tool to c
 - Hardware Designers (prototyping)
 
 ### Current Status
-**Version**: 3.0.0, released 2026-12-01 (buildable designs from HF to UHF; see the [Project Changelog](project-changelog.md))
+**Version**: 3.1.0, released 2026-12-03 (the table prints a summary by default, the full report on demand; see the [Project Changelog](project-changelog.md))
 - More than 4,500 collected tests, with a 90% CI coverage floor
 - Full CLI, interactive TUI, and local web UI with advanced plotting
 - Complete documentation
@@ -574,6 +574,7 @@ Status: ✓ Measured ~200ms on reference machine
 | 2.2.0 | Oct 7 2026 | Local web UI (`filter-calc web`, optional `web` extra) with CLI-identical output and an SVG response plot; one shared design service for CLI, wizard, and web; accuracy and stability fixes made after 2.1.0 |
 | 2.3.0 | Oct 8 2026 | Plain-language help, errors, output, wizard, and web text; `--allow-sub-pf` on CLI, wizard, and web; wizard and web aligned (same options, labels, defaults; inapplicable options disabled with a reason; downloads use the result's inputs); `--frequency`/`--freq` everywhere, `--spice-realization` aliases, one `-n` error; no JSON key, CSV column, flag, or choice value removed; numbers unchanged |
 | 3.0.0 | Dec 1 2026 | First tagged release. Worst-case capacitor choice from a sourced C0G grade table (`--capacitor-grade`, `--capacitor-tolerance`, `--stray-capacitance`); generic inductor suggestions (`--inductor-suggestions`, `--build-inductors`) with chip inductors and catalog air-core coils replace the toroid-only options; every chosen part resolved once in `design()`; U.S. amateur band presets; band-pass response check to 25%; buildability verdict; capacitor-T couplers, tapped end coupling and adjustable coupling; band-pass loss limits; `--sim-matched` removed; Python 3.11–3.14 |
+| 3.1.0 | Dec 3 2026 | The table prints a summary by default on the CLI, wizard and web (design, verdict, circuit, one row per part with the part to use); `--detail full`, the web's closed Full report section or the wizard's `F` key show the full report, the 3.0.0 table byte for byte; JSON, CSV, values only, SPICE, response data and every value, part choice and verdict unchanged |
 
 ---
 

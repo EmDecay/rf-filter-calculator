@@ -2,8 +2,9 @@
 
 The changelog has three pages:
 
-- this page: the 3.0.0 entry's release summary and its first topics (capacitors, inductors,
-  the Python API, band-pass coupling advice and tank trimmers, band presets);
+- this page: the 3.1.0 entry, then the 3.0.0 entry's release summary and its first topics
+  (capacitors, inductors, the Python API, band-pass coupling advice and tank trimmers, band
+  presets);
 - [3.0.0, continued](project-changelog-3.0.0-bandpass.md): the band-pass response check, the
   buildability verdict, capacitor-T couplers, tapped end coupling, adjustable coupling,
   band-pass loss and the build-level verdict, then the entry's other changes, fixes, Python
@@ -13,7 +14,20 @@ The changelog has three pages:
 Changes made after the newest release go under an unnumbered `## Unreleased` heading above it;
 [Versions and Releases](release-process.md) says how versions are numbered and released.
 
-## Unreleased
+## 3.1.0 — 2026-12-03 — Summary by Default
+
+### Release summary
+
+- **Summary by default:** the table prints a short summary on the command line, in the wizard
+  and on the web page: the design, its verdict, the circuit, and one row per part with its
+  calculated value and the part to use. The default 40 m band-pass fits in 39 lines.
+- **Full report on demand:** `--detail full`, the web page's closed **Full report** section, or
+  `F` in the wizard shows the full report, the 3.0.0 table byte for byte.
+- **Nothing else changes:** no value, part choice, check or verdict, and JSON, CSV, values only,
+  SPICE, response data and the web page's downloads are unchanged. A script or saved file that
+  needs the 3.0.0 table adds `--detail full`.
+
+The known limits listed under 3.0.0 still apply.
 
 ### Changed
 

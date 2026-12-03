@@ -24,7 +24,7 @@ Calculates LC filter component values for RF engineers and amateur radio operato
   - [Band-Pass Coupling](sample-output-bandpass-coupling.md) - Couplers, coupling advice and tank trimmers, tapped end coupling, and adjustable coupling
   - [Band Presets, Band-Pass Loss and Buildability Verdict](sample-output-presets-loss-and-verdict.md) - Preset headers, the loss block, and verdict examples
   - [Inductor Suggestions and Build Simulation](sample-output-inductors-and-build.md) - Inductor suggestion sections and build simulation output
-- [Project Changelog](project-changelog.md) - The 3.0.0 release summary, known limits, and changes
+- [Project Changelog](project-changelog.md) - The 3.1.0 entry, then the 3.0.0 release summary, known limits, and changes
   - [3.0.0, Continued](project-changelog-3.0.0-bandpass.md) - The rest of the 3.0.0 entry, from the band-pass response check on
   - [2.3.0 and Earlier](project-changelog-2.x.md) - Entries before 3.0.0
 - [Testing Guide](testing.md) - Test suite documentation and coverage
