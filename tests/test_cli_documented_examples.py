@@ -101,6 +101,7 @@ REQUIRED_EXAMPLES = [
         "bp",
         {"--band": "2m", "--sim-build": None, "--inductor-q": "stated"},
     ),
+    ("the full report of a band-pass", ("README.md",), "bp", {"--detail": "full"}),
 ]
 
 

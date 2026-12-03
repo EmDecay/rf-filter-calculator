@@ -1,9 +1,10 @@
 """The summary (``--detail summary``): what it shows of each design, checked case by case.
 
-Every table command of the differential manifest runs with ``--detail summary`` through the
-CLI; the test keeps the outcome the CLI rendered and compares the summary with that outcome
-(its verdict, warnings and parts) and with the full report of the same outcome. The part
-states and build rows are checked against literal texts, one case each.
+Every table command of ``tests/summary_output_cases.py`` runs with ``--detail summary`` through
+the CLI; the test keeps the outcome the CLI rendered and compares the summary with that outcome
+(its verdict, warnings and parts) and with the full report of the same outcome, which must still
+show the states the command is there for. The part states and build rows are checked against
+literal texts, one case each.
 """
 
 from __future__ import annotations
@@ -51,9 +52,8 @@ from filter_lib.shared.inductor_display import suggestion_section_lines
 from filter_lib.shared.summary_display import BUILT_AS_CALCULATED_TEXT, NO_SUGGESTION_TEXT
 from filter_lib.shared.tolerance_screening import summarize_cases
 from tests.cli_parity_helpers import cli_stdout
-from tests.full_report_differential import MANIFEST
+from tests.summary_output_cases import CASES
 
-TABLE_ENTRIES = [entry for entry in MANIFEST if entry.document == "table"]
 # Lines the summary adds (not taken from the full report) stay within this width.
 NEW_LINE_WIDTH = 96
 # The verdict findings the summary prints word for word, and those it only counts (singular
@@ -183,12 +183,27 @@ def _use_text(rendered: Rendered, name: str) -> str:
     return normalized[len(head) :].strip()
 
 
-# Every table command of the manifest.
+# Every table command of the cases.
 
 
-@pytest.mark.parametrize("entry", TABLE_ENTRIES, ids=[entry.id for entry in TABLE_ENTRIES])
-def test_every_table_command_has_its_summary(monkeypatch, capsys, entry):
-    rendered = _summary(monkeypatch, capsys, *entry.argv)
+def test_every_case_is_well_formed():
+    ids = [case.id for case in CASES]
+    assert len(ids) == len(set(ids)), "two cases run the same command"
+    for case in CASES:
+        assert "--detail" not in case.argv, case.id
+        assert case.covers and case.shows, f"{case.id}: say what it covers and shows"
+
+
+@pytest.mark.parametrize("case", CASES, ids=[case.id for case in CASES])
+def test_each_case_still_reaches_its_state(monkeypatch, capsys, case):
+    full = "\n".join(_summary(monkeypatch, capsys, *case.argv).full)
+    missing = [text for text in case.shows if text not in full]
+    assert not missing, f"filter-calc {case.id} no longer reaches {case.covers}: {missing}"
+
+
+@pytest.mark.parametrize("case", CASES, ids=[case.id for case in CASES])
+def test_every_table_command_has_its_summary(monkeypatch, capsys, case):
+    rendered = _summary(monkeypatch, capsys, *case.argv)
     outcome, lines = rendered.outcome, rendered.lines
     verdict = buildability_verdict(outcome, rendered.options)
     headline = f"Verdict: {verdict.headline_text}"
@@ -236,9 +251,9 @@ def test_every_table_command_has_its_summary(monkeypatch, capsys, entry):
             assert line == line.rstrip(), repr(line)
 
 
-@pytest.mark.parametrize("entry", TABLE_ENTRIES, ids=[entry.id for entry in TABLE_ENTRIES])
-def test_the_summary_reuses_the_full_reports_blocks_unchanged(monkeypatch, capsys, entry):
-    rendered = _summary(monkeypatch, capsys, *entry.argv)
+@pytest.mark.parametrize("case", CASES, ids=[case.id for case in CASES])
+def test_the_summary_reuses_the_full_reports_blocks_unchanged(monkeypatch, capsys, case):
+    rendered = _summary(monkeypatch, capsys, *case.argv)
     outcome, lines, full = rendered.outcome, rendered.lines, rendered.full
 
     assert _section(lines, "Topology:") == _section(full, "Topology:")

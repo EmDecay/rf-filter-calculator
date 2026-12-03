@@ -106,9 +106,9 @@ stability or select parts. For a real loss model:
 - use `--inductor-q` / `--capacitor-q` with the build simulation for part losses (Q), or
   `--inductor-q stated` (wizard and web: **Inductor Q from**, each part's stated minimum Q) to
   give each suggested chip inductor or air-core coil its maker's stated minimum Q;
-- read the **Resonator Qu needed** line before choosing coils: it is the uniform resonator Q
-  for 1, 2 and 3 dB of added loss at f₀, and each stated-Q row below it shows a suggested
-  coil's loss at its maker's minimum Q;
+- read the full report's **Resonator Qu needed** line (`--detail full`) before choosing coils:
+  it is the uniform resonator Q for 1, 2 and 3 dB of added loss at f₀, and each stated-Q row
+  below it shows a suggested coil's loss at its maker's minimum Q;
 - remember that each Q becomes a fixed series resistance at one frequency (the frequency at
   which the Q values apply), and that a stated Q is the maker's minimum at its own test
   frequency, not a measured Q at yours;
@@ -159,8 +159,9 @@ stability or select parts. For a real loss model:
 With `--coupler-parts adjustable-tee` (**Adjustable capacitor T**) each coupler between
 resonators has a trimmer to ground (`Cs12 trimmer`, …), and with `--end-coupling
 adjustable-tapped` (**Adjustable tapped capacitors**) each end's part to ground has one
-(`Ce_in trimmer`, `Ce_out trimmer`), beside the tanks' own trimmers. The table's
-**Adjustable Coupling** and **Tank Trimmers** sections name each trimmer and its range. The
+(`Ce_in trimmer`, `Ce_out trimmer`), beside the tanks' own trimmers. The summary's parts list
+names each trimmer, and the full report's (`--detail full`) **Adjustable Coupling** and **Tank
+Trimmers** sections give each one's range and what it must supply. The
 procedure below is the one recorded, with quotations, on the evidence page
 ([DISHAL-1951 and HAGENSEN-MWJ](component-data-sources-band-edges.md#design-citations)); read
 it there before you start.
@@ -175,7 +176,8 @@ it there before you start.
 3. **Each end's loading** [DISHAL-1951]. Treat the end resonator as a single-tuned circuit,
    every other resonator completely detuned, and set its 3 dB bandwidth to the required value
    with the end's trimmer. By Hagensen's Qext = f0/Δf3dB, which assumes the unloaded Q is much
-   larger than the loaded Q, that value is f0 divided by the **External Q** the table prints.
+   larger than the loaded Q, that value is f0 divided by the **External Q** the full report
+   (`--detail full`) prints.
 
 **On a sweep** [HAGENSEN-MWJ], with a loosely coupled "sniffer" port: an end's external Q is
 f0 over the 3 dB bandwidth of its resonance curve, and the sniffer's influence can be neglected

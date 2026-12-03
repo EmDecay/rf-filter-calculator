@@ -236,9 +236,71 @@ negative frequencies and impedances are refused.
 
 ## Output Formats
 
-The default **table** has the [buildability verdict](user-guide-presets-and-verdict.md#buildability-verdict), ASCII diagrams,
-component tables, standard capacitor values, and inductor suggestions.
-[Sample Output](sample-output.md) shows every format.
+The default **table** is a short summary of the design; `--detail full` prints the full report
+instead. [Sample Output](sample-output.md) shows every format.
+
+### Summary and Full Report
+
+The table comes at two levels, rendered from the same design, so their numbers agree. The
+command line, the wizard and the web UI show the same text at each level (the wizard adds one
+line before a build simulation: `Above: the ideal design. Below: a simulation of building it
+with the chosen parts.`).
+
+The **summary** (the default; `--detail summary`) always has:
+
+- the title and the header: a [band preset](user-guide-presets-and-verdict.md#band-presets)'s
+  band, any allocation row and its mask check; the cutoff (a Chebyshev's ripple-band edge),
+  impedance and order, or for a band-pass f₀, the −3 dB edges, the bandwidth and fractional
+  bandwidth, the resonators, impedance, ripple and any tapped ends; and a band-pass's
+  Response Check or Shape Check row, word for word;
+- the [buildability verdict](user-guide-presets-and-verdict.md#buildability-verdict)'s headline
+  and every `Because` and `Missed limit` line word for word, with the `Not checked` and
+  `Assumes` lines counted, for example `(2 not checked, 3 assumptions: see the full report)`;
+- every band-pass design warning;
+- the topology diagram;
+- the parts list: one row per part with its calculated value and the part to use (a single
+  capacitor or a parallel pair with its nominal error against the calculated value, a tank's fixed part and trimmer, a
+  capacitor T, a tapped pair, an adjustable T or end, a toroid winding, air-core coil or chip
+  inductor), one row for a band-pass's equal resonator inductors (`L1–L3`), a note when
+  `--build-inductors` builds a different inductor from the one the tank trimmers are sized
+  for, and the alignment order of adjustable couplers and ends. With a build simulation an
+  inductor row names what the build used. With `--no-match` or `--raw` the capacitor rows give
+  the calculated values only, and the inductor rows still name their suggestion (`--raw`
+  prints every calculated value in farads and henries);
+- for a band-pass, the loss at f₀ for resonator Qu 100 and 250 (and any `--qu` you give), the
+  rejection at 2×f₀ and 3×f₀ with ideal parts, and, when the
+  [coupling advice](user-guide-bandpass.md#coupling-advice) runs, its result in a short note;
+- with `--inductor-suggestions full` or `compact`, the
+  [Inductor Suggestions](user-guide-parts.md#inductor-suggestions) section at that detail;
+- with `--plot`, the text plot;
+- with `--sim-build`, the build simulation's ideal-value and chosen-parts rows, a note when a
+  calculated value stands in for a part, and the range of the cutoff or bandwidth over the
+  tolerance cases (after retuning the trimmers, when there are any), or why no case gave a
+  usable value;
+- last, `More detail: "Full report" (--detail full)`.
+
+The **full report** (`--detail full`, the table 3.0.0 printed by default) adds every
+`Not checked` and `Assumes` line, the component value tables, the standard-value rule and each
+capacitor's `Use:` line (with `Nearest single:` beside a pair), the band-pass loss analysis (the
+Cohn estimates, the Qu needed for 1, 2 and 3 dB, the loss with each suggested coil's stated Q)
+and external Q, the Tank Trimmers, Adjustable Coupling, coupler and end-coupling details, the
+Inductor Suggestions section (one suggestion per inductor by default; `--inductor-suggestions
+full` lists up to three of each kind and why a kind has none), and the build simulation's
+settings, the parts it used, the kinds and count of tolerance cases with the spread of each
+figure over them, and its model limits. JSON (`--sim-build --format json`) holds every
+tolerance case's own record.
+
+To see the full report:
+
+- **Command line:** add `--detail full`. It applies to the table only (JSON, CSV, values only,
+  SPICE and response data have one level each), so it is refused with `--format
+  json|csv|spice`, `--quiet`, `--plot-data` and `--explain`; `--detail summary` is never
+  refused. A script or a saved file that needs every detail adds it: `filter-calc …
+  --detail full > design.txt`.
+- **Web UI:** open the **Full report** section under the result and its graph; see
+  [What the page shows](user-guide-wizard-and-web.md#what-the-page-shows).
+- **Wizard:** press `F` or select **Full report** on the results screen; see
+  [Results](user-guide-wizard-and-web.md#4-results).
 
 ### JSON
 

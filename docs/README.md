@@ -5,7 +5,7 @@ Calculates LC filter component values for RF engineers and amateur radio operato
 ## Documentation Index
 
 - [Quick Start Guide](quick-start.md) - Get up and running quickly
-- [User Guide](user-guide.md) - Complete usage reference: commands, low-pass and high-pass options, input and output formats, and migrating from 2.x
+- [User Guide](user-guide.md) - Complete usage reference: commands, low-pass and high-pass options, input and output formats (the table's summary and full report), and migrating from 2.x
   - [Bandpass Command](user-guide-bandpass.md) - Band-pass options, loss and resonator Q, couplers between resonators, end coupling, coupling advice, tank trimmers, and adjustable coupling
   - [Band Presets and Buildability Verdict](user-guide-presets-and-verdict.md) - U.S. amateur band presets, the buildability verdict, and the build simulation lines
   - [Interactive Wizard and Web UI](user-guide-wizard-and-web.md) - Wizard screens, and the web page with its downloads and form-field to CLI-flag table
@@ -39,7 +39,7 @@ Calculates LC filter component values for RF engineers and amateur radio operato
 - **Build Simulation**: The chosen parts (standard capacitors and inductor suggestions, or the calculated value where no part was chosen), optional part losses (Q), fixed tolerance cases, and optional repeatable extra random cases
 - **Checked Band-Pass Results**: Top-coupled designs with a per-design response check rather than a blanket support claim
 - **Inductor Suggestions**: One record for every inductor kind (toroid winding, air-core coil, chip inductor) with an error budget, and the reason a kind has no part; primary-sourced HF toroid windings, sourced catalog air-core coils (1.65–538 nH) and chip inductors (1.3 nH–8.2 µH), the catalog parts checked for SRF drift and worst case up to about 450 MHz, are offered, with what is and is not checked stated explicitly
-- **Outputs**: Table, strict JSON, rectangular CSV, response data, ASCII plots, and generic SPICE decks (calculated values or chosen parts)
+- **Outputs**: Table (a short summary by default, the full report with `--detail full`), strict JSON, rectangular CSV, response data, ASCII plots, and generic SPICE decks (calculated values or chosen parts)
 - **Interactive Wizard**: Guided design and build-simulation controls with safe export behavior
 - **Web UI**: Local browser page with the CLI's output text, an SVG response graph, and byte-identical downloads (optional `web` dependencies)
 

@@ -22,7 +22,8 @@ Calculates LC filter component values for RF engineers and amateur radio operato
 - **Buildability Verdict**: Every table, JSON and CSV result carries one headline saying whether the filter can be built from catalogued (sourced) parts, then each cause and missed limit, and each check that did not run (with how to run it) and assumption (the table's summary counts these two; its full report lists them): the table right after its header, JSON as its last key (`buildability`), CSV in three trailing columns. For example `Verdict: Cannot be built with catalogued parts` with `Because: no catalogued part for Cs12, Cs23: no part is chosen below 1 pF` ([Buildability Verdict](docs/user-guide-presets-and-verdict.md#buildability-verdict)). "Catalogued" is not a statement of availability, and the limits are advisory
 - **Build Simulation**: `--sim-build` simulates the filter with the chosen parts (standard capacitor values and inductor suggestions), optional part losses (Q), and tolerance cases plus repeatable extra random cases. Measurements include the exact requested band edges and say when a value did not converge or the response is above −3 dB in separate ranges
 - **Generic SPICE Export**: decks with the calculated values (`exact`, or `calculated`) or the chosen parts (`nominal-build`, or `chosen-parts`) use the same named circuit as the build simulation; band-pass decks map SPICE names to table names in a `* names:` comment
-- **Inductor Suggestions**: Each inductor lists a buildable part of each kind, in the order toroid winding, air-core coil, chip inductor, with an error budget; a kind with no part says why. Toroid windings are limited to cores with primary-source data (currently T25-6, T50-2, and T68-2) that are rated for the frequency, reach the inductance within the A_L tolerance using whole turns, and fit the winding; RF Q, SRF, core loss, saturation, heating, and power handling are not checked. Chip inductors (Coilcraft 0603CS and 1008CS, Murata LQW18AN/LQW15AN, 1.3 nH to 8.2 µH) and catalog air-core coils (Coilcraft Micro, Mini, Midi and Maxi Spring, 1.65–538 nH) come from a sourced catalog: each is checked, from its guaranteed tolerance (in percent or, for the smallest chips, in nH) and minimum SRF, for SRF drift within ±5% and a worst case within ±10% of the target over the design's frequencies, and the build simulation and SPICE deck include its self-capacitance. VHF toroids and hand-wound air coils are not offered, because no published data lets their self-resonance be checked ([docs/component-data-sources.md](docs/component-data-sources.md))
+- **Inductor Suggestions**: Each inductor lists a buildable part of each kind, in the order toroid winding, air-core coil, chip inductor, with an error budget; a kind with no part says why (JSON lists every kind; the table shows the part the build uses, and every kind with `--inductor-suggestions full`). Toroid windings are limited to cores with primary-source data (currently T25-6, T50-2, and T68-2) that are rated for the frequency, reach the inductance within the A_L tolerance using whole turns, and fit the winding; RF Q, SRF, core loss, saturation, heating, and power handling are not checked. Chip inductors (Coilcraft 0603CS and 1008CS, Murata LQW18AN/LQW15AN, 1.3 nH to 8.2 µH) and catalog air-core coils (Coilcraft Micro, Mini, Midi and Maxi Spring, 1.65–538 nH) come from a sourced catalog: each is checked, from its guaranteed tolerance (in percent or, for the smallest chips, in nH) and minimum SRF, for SRF drift within ±5% and a worst case within ±10% of the target over the design's frequencies, and the build simulation and SPICE deck include its self-capacitance. VHF toroids and hand-wound air coils are not offered, because no published data lets their self-resonance be checked ([docs/component-data-sources.md](docs/component-data-sources.md))
+- **Summary and Full Report**: The table prints a short summary by default: the design, its verdict, the circuit, and one row per part with its calculated value and the part to use. `--detail full` (a closed **Full report** section on the web page, `F` in the wizard) prints the full report, with every check, assumption, selection rule and part detail ([Summary and Full Report](docs/user-guide.md#summary-and-full-report))
 - **ASCII Plots**: Visualize the frequency response (LP/HP ideal transfer function, BP simulated circuit)
 - **Multiple Outputs**: Table, JSON, CSV, generic SPICE, and standalone response-data exports
 - **Interactive Wizard**: Guided terminal (TUI) design mode with the same options, labels, defaults, and order as the web UI
@@ -89,7 +90,15 @@ uv run filter-calc bandpass butterworth top -f 14.175MHz -b 350kHz
 uv run filter-calc lp ch pi --band 2m -n 5 -r 0.1
 uv run filter-calc hp bw t --band 40m
 uv run filter-calc bp ch top --band 80m -n 3 -r 0.1
+
+# The full report instead of the summary
+uv run filter-calc bp bw top --band 40m --detail full
 ```
+
+A table command (the default format) prints a short summary: the design, its buildability
+verdict, the circuit, and a parts list naming each part to use. `--detail full`, as in the last
+example, prints the full report, with every check, assumption, selection rule and part detail;
+see [Summary and Full Report](docs/user-guide.md#summary-and-full-report).
 
 ### Interactive wizard
 
@@ -229,7 +238,7 @@ Running with no arguments starts a Textual TUI wizard with screen-based navigati
 1. **Welcome Screen** - Choose a filter (low-pass, high-pass, band-pass)
 2. **Filter Configuration** - Set response, topology or coupling, frequency (or a **Band preset**), impedance, and order (low-pass, high-pass) or number of resonators (band-pass). Band-pass takes the center and width or the two −3 dB band edges, the **End coupling**, plus optional resonator size and resonator Q (Qu, or resonator inductor Q and capacitor Q)
 3. **Output options** - Format (Table, Values only, JSON, CSV), standard capacitor values (and **Allow capacitors below 1 pF**), inductor suggestions (Best, detailed; Up to 3 per kind, detailed; Best, one line; None), text plot and raw units, a response data file, and the optional build simulation (including **Inductors in the build**). An option that cannot apply to the chosen format is disabled with the reason under it
-4. **Results** - View the calculation and save it; the component file and an optional response-data file are chosen separately
+4. **Results** - View the calculation (a table opens on its summary; `F` or **Full report** shows the full report) and save it; the component file and an optional response-data file are chosen separately
 
 **Keyboard shortcuts:**
 - `Tab` / `Shift+Tab` - Navigate between fields

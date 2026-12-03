@@ -218,7 +218,7 @@ Where:
 
 The calculator shows estimates at Qu = 100 and Qu = 250 and adds the resonator Qu you give (`--qu`, or `--ql`/`--qc` combined). This is a low-loss approximation, not a substitute for the named-circuit loss simulation or a measurement.
 
-The **Insertion loss at f₀** block prints each Cohn estimate next to a circuit simulation of the calculated values, which makes the approximation's breakdown visible. For
+The full report's **Insertion loss at f₀** block prints each Cohn estimate next to a circuit simulation of the calculated values, which makes the approximation's breakdown visible. For
 a 3-resonator Butterworth design at 10 MHz with 10 kHz bandwidth and Qu=100, Cohn gives about
 174 dB while the equivalent-loss circuit gives about 62 dB of center loss. A finite answer
 does not establish an approximation's applicability. See the [reporting policy](user-guide.md#interpreting-response-measurements)
@@ -302,7 +302,7 @@ Rp = Z₀·(1 + q²)   where  q = 1/(ω₀·Z₀·Ce)
 
 The designer solves for Ce such that the tank sees the target Rp. A series-equivalent capacitance correction is included in the tank. Because finite coupling reactance perturbs the complete multi-resonator network, the implementation subsequently calibrates tank frequency and prototype fractional bandwidth against both requested −3 dB skirts.
 
-The calculator displays the external Q set by the end-coupling capacitors, e.g. `External Q (input):  40.55 (set by Ce_in)`.
+The full report (`--detail full`) displays the external Q set by the end-coupling capacitors, e.g. `External Q (input):  40.55 (set by Ce_in)`.
 
 **Effective shunt of an end capacitor.** Seen from its tank, Ce in series with the port
 resistance R is a shunt of admittance `jωCe/(1 + jωRCe)`, whose susceptance is that of a

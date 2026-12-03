@@ -2,6 +2,12 @@
 
 Part of the [User Guide](user-guide.md), which lists every page.
 
+The table sections this page describes (the insertion-loss block, External Q, each coupler's
+and end's `Use:` lines, **Tank Trimmers** and **Adjustable Coupling**) are in the full report
+(`--detail full`). The default summary keeps one row per part with the part to use, the loss at
+f₀ for two resonator Qu values, the rejection at the harmonics and the coupling advice; see
+[Summary and Full Report](user-guide.md#summary-and-full-report).
+
 ## Bandpass Command
 
 Designs coupled-resonator band-pass filters; each resonator is an L–C tank.

@@ -1,6 +1,6 @@
 # Codebase Summary
 
-**Last updated:** November 30, 2026
+**Last updated:** December 3, 2026
 **Version:** 3.0.0
 
 RF Filter Calculator is a Python 3.11+ command-line, Textual TUI, and local web application for
@@ -10,7 +10,7 @@ and simulated build behavior.
 
 ## Current status
 
-- More than 4,500 collected pytest cases
+- More than 10,000 collected pytest cases
 - 90% minimum coverage enforced in CI
 - Ruff lint and format gates
 - Full suite on the oldest and newest supported Python (3.11 and 3.14)
@@ -104,7 +104,10 @@ filter_lib/
 - `render_options.py`, `render.py` — `RenderOptions` and `render_lines` for table, quiet,
   JSON, and CSV (each with its verdict, values only without one); shared surface messages such
   as `BUILD_NEEDS_ESERIES_MESSAGE` and the control labels other texts name
-  (`ESERIES_OPTION_LABEL`, `RAW_UNITS_LABEL`, `BUILD_OPTION_LABEL`)
+  (`ESERIES_OPTION_LABEL`, `RAW_UNITS_LABEL`, `BUILD_OPTION_LABEL`). `RenderOptions.detail`
+  (last field) picks the table's level, the summary or the full report, and `full_report()`
+  gives a table's full-report options; `render.MORE_DETAIL_LINE` ends the summary, and
+  `render.BUILD_TARGET_NOTE` is the wizard's line before a build at both levels
 - `export.py` — `export_spice`, `export_response_data`, and `response_series`
 - `option_applicability.py` — the one rule for which output and build options apply to a set of
   choices (`inapplicable_options`, `option_reason`, `require_applicable`) and which a
@@ -129,7 +132,8 @@ The CLI maps its flags in `cli/design_output_args.py`; the wizard maps `FilterSt
 - `execution.py` — bounded pool with timeout and cancellation
 - `request_guard.py` — same-origin and Host check applied to every request
 - `routes_pages.py`, `routes_design.py`, `routes_export.py` — page, design, and download
-  routes
+  routes; a table result renders both levels from one outcome (`full_report` beside
+  `output`, shown in a closed **Full report** section)
 - `svg_plot.py` — SVG response chart
 - `templates/`, `static/` — Jinja2 partials, tokens and stylesheet, vendored HTMX with its
   license
@@ -169,6 +173,13 @@ needed for 1, 2 and 3 dB of added loss (`qu_needed`, a checked bisection), the s
 rows and the Qu for the loss limit (`loss_figures`, from the parts, stored on
 `DesignResult.loss`). `bandpass/loss_display.py` renders the table lines and JSON
 `stated_q_loss`.
+
+`bandpass/display.py::format_table_lines` renders the band-pass full report and
+`bandpass/summary_display.py::format_summary_lines` its summary: the same header rows,
+verdict, warnings and topology, then one parts-list row per capacitor and one for the
+resonator inductors, each capacitor's use text from `display.capacitor_use` (shared with the
+full report's `Use:` lines), then the loss at f₀ (`loss_summary_text`), the rejection at the
+harmonics (`rejection_summary_text`) and the coupling advice (`advice_summary_text`).
 
 Each end is a series capacitor or a tapped divider (`--end-coupling`;
 `shared/end_coupling.py` holds the choices, the 1 pF `auto` threshold and the one reader of a
@@ -334,17 +345,17 @@ provide independent circuit evidence.
 
 | Surface | Notes |
 |---|---|
-| Table | Human-oriented circuit, values, standard-value choices, warnings, plots, optional build-simulation block |
+| Table | Two levels (`--detail`): the summary (default; header, verdict with counts, warnings, circuit, one row per part, optional plot and build summary) or the full report (every verdict line, component tables, standard-value choices and rules, part details, the whole build simulation) |
 | JSON | Strict finite JSON with explicit requested/calculated/nominal/simulated semantics |
 | CSV | Quoted rectangular component rows; each inductor's best suggestion (`InductorKind`, part, SRF basis, `InductorBudget*` and the `Toroid*` columns) |
 | SPICE | Generic deck (`exact` calculated values or `nominal-build` chosen parts) from the shared named circuit; BP decks add a `* names:` map |
 | Plot data | Shared JSON/CSV response schema; analytic LP/HP, nodal BP |
 | Wizard save | Component export plus independent optional response-data sidecar |
-| Web UI | The CLI's text in the page, optional SVG response graph, and downloads byte-identical to the CLI |
+| Web UI | The CLI's text in the page (a table's summary, then its full report in a closed section), optional SVG response graph, and downloads byte-identical to the CLI |
 
 Unsupported option/output combinations are rejected by the CLI rather than silently ignored.
 Examples include E-series flags (and `--allow-sub-pf`, `--coupler-parts`) with
-raw/quiet/plot-data/exact-SPICE output, `--inductor-suggestions full`/`compact` outside table mode, and `--build-inductors`
+raw/quiet/plot-data/exact-SPICE output, `--inductor-suggestions full`/`compact` and `--detail full` outside table mode, and `--build-inductors`
 without a build or chosen-parts deck. The wizard and web disable the matching
 controls, with the reason, from `design/option_applicability.py`. `--end-coupling` changes the
 calculated design, so every output accepts it; only `--explain` refuses it.
@@ -357,7 +368,16 @@ calculated design, so every output accepts it; only `--explain` refuses it.
 - `cli_argument_parsers.py`, `cli_*_validation.py` — reusable CLI contracts
 - `formatting.py` — finite SI/scientific rendering
 - `strict_json.py` — non-finite-tree rejection and JSON serialization
-- `display_common.py`, `lp_hp_display.py` — common table/JSON/CSV presentation
+- `display_common.py`, `lp_hp_display.py` — common table/JSON/CSV presentation; the LP/HP
+  full report (`render_results_lines`) and summary (`render_summary_lines`)
+- `report_detail.py` — the table's levels: `DETAILS`, `DEFAULT_DETAIL` (`summary`),
+  `DETAIL_FLAG`, the labels `FULL_REPORT_LABEL` and `SUMMARY_LABEL`, and the `--detail` help
+- `summary_display.py` — the summary's parts list shared by every category: `PartRow`, the
+  heading, the calculated-value column, and each inductor's use text (the part the build used,
+  or the calculated value)
+- `build_output_formatting.py` — the build simulation block at each level:
+  `format_build_analysis_block` (full report) and `format_build_summary_block` (the ideal and
+  chosen-parts rows, the calculated-value fallback note and the tolerance spread)
 - `buildability_display.py` — the buildability verdict as the table block after the header
   (`Verdict:`), the JSON `buildability` object and the three trailing CSV columns
   (`VERDICT_CSV_HEADER`)
@@ -448,6 +468,9 @@ only its title, Bessel and topology labels, and default topology.
 each saved file use. Calculation workers publish through revisioned outcomes so an
 older/cancelled worker cannot replace a newer result. Results are not exportable while pending
 or after failure. Component format selection and response-data sidecar selection are separate.
+A table result carries both levels (`output_text`, `full_output_text`); the Results screen
+opens on the summary, and `F` or its detail button switches level (`screens/results.py`).
+
 
 ## Package and repository files
 

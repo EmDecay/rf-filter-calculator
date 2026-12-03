@@ -106,6 +106,32 @@ Messages shared by surfaces outside those classes are module constants (see
 The CLI keeps a few things outside the service on purpose: argparse usage errors for
 contradictory flags and `--explain`.
 
+### Summary and full report
+
+A table has two levels, chosen by `RenderOptions.detail` (`summary` or `full`; the default is
+`shared/report_detail.py::DEFAULT_DETAIL`, `summary`, which the CLI's `--detail` also reads).
+`render_lines` picks one renderer per category and level: the full report is
+`bandpass/display.py::format_table_lines` and `shared/lp_hp_display.py::render_results_lines`
+with `shared/build_output_formatting.py::format_build_analysis_block`; the summary is
+`bandpass/summary_display.py::format_summary_lines` and `lp_hp_display.render_summary_lines`
+with `format_build_summary_block`, and ends with `render.MORE_DETAIL_LINE`. The summary
+renderers reuse the full report's blocks (title, header check rows, verdict findings, design
+warnings, topology, plot, the Inductor Suggestions section) and its text decisions: each part's
+use text is one decision per category returning a `PartUse` whose `text` is the summary's row
+and `full_text` the full report's `Use:` line (see
+[code standards](code-standards.md#user-facing-text)). The verdict keeps its findings; the
+summary prints the `because` and `missed_limit` lines and counts the rest
+(`buildability_display.verdict_summary_lines`). `--inductor-suggestions full` or `compact` add
+the Inductor Suggestions section to the summary at that detail; `best` and `none` give each
+inductor one row, so no output option is refused for the summary.
+
+Only the table has levels: `RenderOptions.full_report()` gives a table's full-report options
+(`None` for every other format), and the web and the wizard render both levels from one
+`design()` outcome, since rendering is cheap beside the design. The wizard adds
+`render.BUILD_TARGET_NOTE` before a build simulation at both levels
+(`RenderOptions.build_target_note`); that one line is the only difference from the CLI's
+text.
+
 ### Option applicability
 
 The wizard and the web offer the same options with the same labels, defaults, and order, and
@@ -446,8 +472,9 @@ calibration retains its independently tested array-based helpers and acceptance 
 This separation repairs reporting without retuning synthesis to satisfy its own measurement.
 The CLI, wizard, and web UI all render tables through `filter_lib.design.render_lines`, which
 builds the whole BP table, threshold table included, from `bandpass.display.format_table_lines`
-and LP/HP tables from `shared/lp_hp_display.py`. A second renderer previously let the wizard
-drift from the CLI.
+(the full report) or `bandpass.summary_display.format_summary_lines` (the summary), and LP/HP
+tables from `shared/lp_hp_display.py` (see [Summary and full report](#summary-and-full-report)).
+A wizard-side renderer previously let the wizard drift from the CLI.
 See [measurement semantics and numerical policy](user-guide.md#interpreting-response-measurements).
 
 ## Output contracts
@@ -456,7 +483,7 @@ The output mode is selected before formatting:
 
 | Mode | Contract |
 |---|---|
-| Table | Human-readable calculated values, the buildability verdict after the header, standard-value choices, warnings, and optional plots/build simulation |
+| Table | Human-readable text at two levels (`--detail`): the summary (the default: the header, the verdict with its causes and missed limits, warnings, the topology, one row per part, optional plot and build summary) or the full report (also every verdict line, the component tables, standard-value choices and rules, part details, and the whole build simulation) |
 | JSON | Strict JSON; non-finite values are rejected rather than emitted as `NaN`/`Infinity`; the verdict is the last key, `buildability` |
 | CSV | RFC-style quoted rows produced by `csv.writer`; warnings containing commas remain rectangular; three verdict columns come last |
 | SPICE | Generic passive deck, `exact` (calculated values) or `nominal-build` (chosen parts); prints load-node voltage and documents the transducer-gain formula |
@@ -484,7 +511,12 @@ the latest calculation outcome. Output options disables controls from the shared
 applicability rule as choices change; the result uses only the options that apply, and saved
 files use `document_options` like the web downloads. Results calculations run in a worker.
 Each run receives a revision; stale, cancelled, or post-pop workers cannot overwrite a newer
-state. A failure clears previous exportable results.
+state. A failure clears previous exportable results. A table's worker publishes both levels
+from one design (`CalculationOutcome.full_output_text` beside `output_text`, stored on
+`FilterState` under the same revision); the Results screen opens each new result on the
+summary, and `F` or its detail button switches level only while the result shown is current
+(the same state object and revision). **Text (as shown)** saves the text on screen when Save
+is pressed.
 
 Component export selection is independent of the optional response-data sidecar, which
 leaves out resonator Q. The Results screen cannot save while calculation is pending, and the
@@ -500,7 +532,10 @@ the core install never needs the `web` extra.
 - **Request flow.** Form fields (named after the CLI flags) are parsed with the CLI's
   parsers and defaults into a `DesignRequest` and `RenderOptions`; the result panel shows
   `render_lines` text, downloads come from the same export functions, and the SVG plot is
-  drawn from `response_series`, the sweep behind `--plot-data`.
+  drawn from `response_series`, the sweep behind `--plot-data`. A table result renders both
+  levels from the one outcome: the summary in the output frame, then the plot, then a closed
+  `<details>` **Full report** section with its own Copy button, before the downloads; it needs
+  no form field or script.
 - **Options and downloads.** `web/option_states.py` evaluates the shared applicability
   rule for all 64 combinations of the page's five deciding choices and embeds the table in
   the page, so `static/app.js` only looks answers up and disables controls with their

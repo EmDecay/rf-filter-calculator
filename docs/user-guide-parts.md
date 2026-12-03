@@ -2,6 +2,12 @@
 
 Part of the [User Guide](user-guide.md), which lists every page.
 
+The table lines this page quotes (each capacitor's `Use:` and `Nearest single:` lines, the
+selection rule and the **Inductor Suggestions** section) are in the full report
+(`--detail full`). The default summary gives each part's choice as one row of its parts list,
+and adds the Inductor Suggestions section with `--inductor-suggestions full` or `compact`; see
+[Summary and Full Report](user-guide.md#summary-and-full-report).
+
 ## Standard Capacitor Values (E-Series)
 
 The calculator chooses a standard value for each calculated capacitor from E12, E24 (default),
@@ -162,14 +168,17 @@ Spring 1812SMS-56NGLC; `--inductor-suggestions full` lists the chip 0603CS-56NXG
 ### How much is shown
 
 `--inductor-suggestions` (wizard and web **Inductor suggestions (table detail)**) sets how
-much of the suggestions the table shows:
+much of the suggestions the table shows. The Inductor Suggestions section below is the full
+report's; the summary names each inductor's part in one row of its parts list (or the
+calculated value, when the build simulation uses it) and adds the section only for `full` and
+`compact`:
 
-| Value | Wizard and web | Table shows |
-|---|---|---|
-| `best` (default) | Best, detailed | The part the build uses, else the first suggestion in kind order |
-| `full` | Up to 3 per kind, detailed | Up to three of every kind, and why each kind without a part has none |
-| `compact` | Best, one line | The best suggestion on one line |
-| `none` | None | Nothing; suggestions are left out of every output, and the build simulation and the chosen-parts SPICE deck use the calculated inductances |
+| Value | Wizard and web | Inductor Suggestions section shows | In the summary |
+|---|---|---|---|
+| `best` (default) | Best, detailed | The part the build uses, else the first suggestion in kind order | The parts-list row only |
+| `full` | Up to 3 per kind, detailed | Up to three of every kind, and why each kind without a part has none | The row and the section |
+| `compact` | Best, one line | The best suggestion on one line | The row and the section |
+| `none` | None | Nothing; suggestions are left out of every output, and the build simulation and the chosen-parts SPICE deck use the calculated inductances | The calculated value only |
 
 `full` and `compact` change only the table, so they are refused with `--quiet`, JSON, CSV,
 SPICE, and `--plot-data` (`--inductor-suggestions full cannot be used with --format json`).
