@@ -5,10 +5,13 @@ import multiprocessing
 import os
 import random
 import sys
+import threading
 from collections.abc import Callable, Collection, Iterator
 from concurrent.futures import FIRST_EXCEPTION, Future, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
+from itertools import islice
 
 from .build_loss_models import derive_series_resistance
 from .build_response import measure_circuit, measure_mask
@@ -239,19 +242,27 @@ def run_screening_cases(
         for element in circuit.elements
         if element.name in hold or (element.logical_name or element.name) in hold
     }
-    items = [
-        (case_id, tuple((name, 1.0 if name in held else value) for name, value in factors))
-        if held
-        else (case_id, factors)
-        for case_id, factors in iter_case_factors(screened_elements(circuit), config)
-    ]
-    workers = case_workers(len(items))
+    physical_elements = screened_elements(circuit)
+
+    def case_items() -> Iterator[tuple[str, tuple[tuple[str, float], ...]]]:
+        for case_id, factors in iter_case_factors(physical_elements, config):
+            yield (
+                (
+                    case_id,
+                    tuple((name, 1.0 if name in held else value) for name, value in factors),
+                )
+                if held
+                else (case_id, factors)
+            )
+
+    case_count = 3 + 2 * len(physical_elements) + config.sample_count
+    workers = case_workers(case_count)
     if workers > 1:
-        cases = _screen_in_workers(inputs, items, workers, should_cancel)
+        cases = _screen_in_workers(inputs, case_items(), workers, should_cancel)
         if cases is not None:
             return tuple(cases)
     return tuple(
-        _screen_case(inputs, case_id, factors, should_cancel) for case_id, factors in items
+        _screen_case(inputs, case_id, factors, should_cancel) for case_id, factors in case_items()
     )
 
 
@@ -319,9 +330,17 @@ PARALLEL_MIN_CASES = 24
 MAX_CASE_WORKERS: int | None = None
 # How often (seconds) the build checks for a cancel while workers measure its cases.
 _CANCEL_POLL_S = 0.05
+# At most this many unstarted cases per worker are retained as futures. Case factors are
+# produced one batch at a time, so cancellation does not materialize the remaining samples.
+_PENDING_CASES_PER_WORKER = 2
 # Workers start from a fresh server process, never by forking this one: the web and the
 # wizard run threads, which a fork could copy mid-lock.
 _START_METHOD = "forkserver" if "forkserver" in multiprocessing.get_all_start_methods() else "spawn"
+# Every calculation thread in this process shares this child-process budget. Claims are
+# atomic: two calculations cannot each reserve part of the budget and deadlock waiting for
+# the remainder.
+_CASE_WORKER_BUDGET = threading.Condition()
+_active_case_workers = 0
 
 
 def _available_cpus() -> int:
@@ -351,6 +370,23 @@ def case_workers(cases: int) -> int:
     return min(limit, cases)
 
 
+@contextmanager
+def _reserve_case_workers(workers: int, should_cancel: CancellationCheck | None) -> Iterator[None]:
+    """Reserve ``workers`` from one process-wide child-worker budget."""
+    global _active_case_workers
+    with _CASE_WORKER_BUDGET:
+        while _active_case_workers + workers > _available_cpus():
+            raise_if_cancelled(should_cancel)
+            _CASE_WORKER_BUDGET.wait(_CANCEL_POLL_S)
+        _active_case_workers += workers
+    try:
+        yield
+    finally:
+        with _CASE_WORKER_BUDGET:
+            _active_case_workers -= workers
+            _CASE_WORKER_BUDGET.notify_all()
+
+
 _WORKER_INPUTS: _CaseInputs | None = None
 
 
@@ -367,7 +403,7 @@ def _screen_in_worker(item: tuple[str, tuple[tuple[str, float], ...]]) -> Screen
 
 def _screen_in_workers(
     inputs: _CaseInputs,
-    items: list[tuple[str, tuple[tuple[str, float], ...]]],
+    items: Iterator[tuple[str, tuple[tuple[str, float], ...]]],
     workers: int,
     should_cancel: CancellationCheck | None,
 ) -> list[ScreeningCase] | None:
@@ -379,20 +415,25 @@ def _screen_in_workers(
     (``BrokenProcessPool``) returns ``None``, and this process measures the cases instead.
     """
     raise_if_cancelled(should_cancel)
-    executor = ProcessPoolExecutor(
-        workers,
-        mp_context=multiprocessing.get_context(_START_METHOD),
-        initializer=_set_worker_inputs,
-        initargs=(inputs,),
-    )
-    try:
-        futures = [executor.submit(_screen_in_worker, item) for item in items]
-        _wait_in_order(futures, should_cancel)
-        return [future.result() for future in futures]
-    except BrokenProcessPool:
-        return None
-    finally:
-        _stop_workers(executor)
+    with _reserve_case_workers(workers, should_cancel):
+        executor = ProcessPoolExecutor(
+            workers,
+            mp_context=multiprocessing.get_context(_START_METHOD),
+            initializer=_set_worker_inputs,
+            initargs=(inputs,),
+        )
+        try:
+            measured = []
+            batch_size = workers * _PENDING_CASES_PER_WORKER
+            while batch := list(islice(items, batch_size)):
+                futures = [executor.submit(_screen_in_worker, item) for item in batch]
+                _wait_in_order(futures, should_cancel)
+                measured.extend(future.result() for future in futures)
+            return measured
+        except BrokenProcessPool:
+            return None
+        finally:
+            _stop_workers(executor)
 
 
 def _wait_in_order(futures: list[Future], should_cancel: CancellationCheck | None) -> None:

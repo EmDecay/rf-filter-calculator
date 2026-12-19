@@ -128,13 +128,22 @@ uses the chosen parts: the standard capacitor values and the inductor suggestion
 | `--format spice --spice-realization exact` (or `calculated`) | SPICE deck with the calculated values, without losses |
 | `--format spice --spice-realization nominal-build` (or `chosen-parts`) | SPICE deck with the chosen parts and any Q losses (the default) |
 
+The 10,000-case and 5,001-point maxima are the offline limits used by the command line, the
+wizard, and direct Python `BuildConfig` calls. The unauthenticated web form has smaller
+[web-only build limits](user-guide-wizard-and-web.md#long-calculations), including a combined
+cases × points limit; its default remains 601 points.
+
 The build simulation is a simulation, not a measurement, and the tolerance cases do not
 guarantee the true worst case.
 
-A build with 24 or more tolerance cases, on a machine with more than one CPU, measures its
-cases in worker processes, one per CPU. Each case is measured exactly as it would be in one
-process, so the output is the same; only the time changes (a nine-resonator band-pass with 100
-extra random cases took 83 s in one process and 7 s with 14 workers).
+A build with 24 or more tolerance cases, when more than one CPU is available to the
+application process, can use up to one child worker per available CPU. Concurrent calculations
+reserve those workers from one process-wide budget instead of each starting a CPU-wide pool.
+Cases are produced and submitted in ordered batches of at most two per reserved worker, so a
+cancellation stops production before the remaining cases are materialized. Each case is
+measured exactly as it would be in one process, so the output is the same; only the time changes
+(a nine-resonator band-pass with 100 extra random cases took 83 s in one process and 7 s with
+14 workers).
 
 ### Stated inductor Q
 

@@ -6,10 +6,12 @@ import json
 import math
 import re
 import sys
+from argparse import ArgumentParser
 
 import pytest
 
-from filter_lib.cli import main
+from filter_lib.cli import lowpass_cmd, main
+from filter_lib.shared.cli_helpers import make_build_config
 from filter_lib.shared.q_labels import RESONATOR_AND_COMPONENT_Q_MESSAGE
 
 _LOWPASS = ("lp", "bw", "pi", "10MHz")
@@ -33,6 +35,27 @@ def _deck_values(deck: str) -> dict[str, float]:
         for line in deck.splitlines()
         if line[:1].isalpha() and line.split()[0] != "VINPUT"
     }
+
+
+def test_cli_parser_keeps_offline_build_maxima():
+    parser = ArgumentParser()
+    lowpass_cmd.setup_parser(parser)
+    args = parser.parse_args(
+        [
+            "butterworth",
+            "pi",
+            "10MHz",
+            "--sim-build",
+            "--sample-count",
+            "10000",
+            "--analysis-points",
+            "5001",
+        ]
+    )
+
+    config = make_build_config(args)
+
+    assert (config.sample_count, config.grid_points) == (10_000, 5001)
 
 
 @pytest.fixture(scope="module")

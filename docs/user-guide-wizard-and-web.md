@@ -63,6 +63,10 @@ load resistance, extra random tolerance cases, random seed, frequency points, an
 in the build** (`--build-inductors`): Auto (default), Toroid windings, Air-core coils, Chip
 inductors, or Calculated values.
 
+Extra random cases default to 0 and frequency points default to 601. The wizard retains the
+command line's offline ranges: 0–10,000 extra random cases and 51–5,001 frequency points. The
+web page uses the smaller limits in [Long calculations](#long-calculations).
+
 An option that cannot apply is disabled, with a one-line reason under it, and treated as not
 set, like leaving out the CLI flag (the rule is the one the CLI enforces): Values only disables
 the standard capacitor values, the text plot, the two table-only inductor suggestion choices,
@@ -188,7 +192,7 @@ Field names mirror the CLI flags, so a design can move between the two.
 | Raw units (F, H) (`raw`) | `--raw` | Table or Values only |
 | Response graph (`svg_plot`) | none | Web only |
 | Simulate the built filter (`sim_build`) | `--sim-build` | Needs table or JSON output and an E-series |
-| Build fields (`build_inductor_tolerance_pct`, `build_inductor_q`, `build_capacitor_q`, `build_reference_frequency`, `build_source_resistance`, `build_load_resistance`, `build_sample_count`, `build_seed`, `build_grid_points`) | `--inductor-tolerance`, `--inductor-q`, `--capacitor-q`, `--loss-reference-frequency`, `--source-resistance`, `--load-resistance`, `--sample-count`, `--seed`, `--analysis-points` | Labeled Inductor tolerance (±%), Inductor/Capacitor Q, Frequency at which the Q values apply, Simulation source/load resistance (Ω), Extra random tolerance cases, Random seed, Frequency points. Pre-filled with the CLI defaults (the inductor tolerance is blank: each chip inductor's or air-core coil's own tolerance, and 10% for toroid windings and calculated values); a blank takes the default. The page reads them only when the build box is ticked; the SPICE – chosen parts download reads the part Q, Q frequency and source/load fields (and **Inductors in the build**) whether or not it is, so those stay shown; the inductor tolerance, extra random cases, seed and frequency points show and apply only with the build. A nonzero seed needs extra random cases |
+| Build fields (`build_inductor_tolerance_pct`, `build_inductor_q`, `build_capacitor_q`, `build_reference_frequency`, `build_source_resistance`, `build_load_resistance`, `build_sample_count`, `build_seed`, `build_grid_points`) | `--inductor-tolerance`, `--inductor-q`, `--capacitor-q`, `--loss-reference-frequency`, `--source-resistance`, `--load-resistance`, `--sample-count`, `--seed`, `--analysis-points` | Labeled Inductor tolerance (±%), Inductor/Capacitor Q, Frequency at which the Q values apply, Simulation source/load resistance (Ω), Extra random tolerance cases, Random seed, Frequency points. Pre-filled with the CLI defaults (the inductor tolerance is blank: each chip inductor's or air-core coil's own tolerance, and 10% for toroid windings and calculated values; extra random cases are 0, and frequency points are 601); a blank takes the default. The page reads them only when the build box is ticked; the SPICE – chosen parts download reads the part Q, Q frequency and source/load fields (and **Inductors in the build**) whether or not it is, so those stay shown; the inductor tolerance, extra random cases, seed and frequency points show and apply only with the build. A nonzero seed needs extra random cases. Web builds allow 0–1,000 extra random cases, 51–2,001 frequency points, and at most 500,000 cases × points; the CLI and wizard retain their larger offline ranges |
 | Inductor Q from (`build_inductor_q_mode`: entered, stated) | `--inductor-q stated` | The "Inductor Q" field (`entered`, default) / Each part's stated minimum Q (`stated`, which needs the Inductor Q field blank and no resonator Q). A build field, like the other inductor Q; a hand-made request that sends `stated` with a number is refused |
 | Inductors in the build (`build_inductors`: auto, toroid, air-coil, chip, calculated) | `--build-inductors` | Auto (default) / Toroid windings / Air-core coils / Chip inductors / Calculated values. A build field: read only when the build box is ticked. With Inductor suggestions None, the three forced kinds are disabled; the SPICE – calculated values and response-data downloads leave it out |
 
@@ -203,10 +207,18 @@ data** downloads leave out every standard-capacitor field, as if disabled.
 
 ### Long calculations
 
-A request waits up to 180 seconds. When that runs out, the page reports "Calculation stopped
-after 180 s. Try fewer resonators, or with the build simulation, fewer extra random tolerance
-cases or frequency points." and the calculation
-stops at its next check: a band-pass calibration or response check before its next circuit
-evaluation, part resolution before its next part, and the build simulation before its next
-case. A low-pass or high-pass synthesis is one closed-form step and is checked before it
-starts. At most two calculations run at once; further requests wait their turn.
+Before a calculation enters the execution pool, a web build is accepted only with 0–1,000
+extra random tolerance cases, 51–2,001 frequency points (default 601), and a cases × points
+product no greater than 500,000. Thus 1,000 × 500 is accepted and 1,000 × 501 is refused even
+though each value is individually in range. Reduce the cases, the points, or both; for a
+larger offline calculation, use the command line or wizard, whose limits remain 10,000 cases
+and 5,001 points.
+
+An accepted request waits up to 180 seconds. When that runs out, the page reports
+"Calculation stopped after 180 s. Try fewer resonators, or with the build simulation, fewer
+extra random tolerance cases or frequency points." and the calculation stops at its next
+check: a band-pass calibration or response check before its next circuit evaluation, part
+resolution before its next part, and the build simulation before its next case. A low-pass or
+high-pass synthesis is one closed-form step and is checked before it starts. At most two outer
+calculations run at once; further requests wait their turn, and their build simulations share
+one process-wide child-worker budget.

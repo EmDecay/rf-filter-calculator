@@ -463,6 +463,16 @@ requested. It is not a Monte
 Carlo yield estimate, a proof of the mathematical worst case, or a replacement for
 measurement.
 
+For at least 24 cases, `tolerance_screening.py` may measure cases in child processes. A
+calculation first atomically reserves its worker count from one process-wide budget equal to
+the CPUs available to that application process. Concurrent calculation threads therefore
+cannot each create a CPU-wide pool; an over-budget calculation waits while polling its
+cancellation check. This reservation is process-wide, not host-wide across separate
+application processes. Case factors are generated lazily and submitted in ordered batches of
+at most two cases per reserved worker. Cancellation while waiting abandons the reservation;
+cancellation while measuring terminates the current workers and leaves later batches
+ungenerated.
+
 Measurements are category-aware: LP/HP report one cutoff; BP reports lower/upper edges,
 center, and bandwidth. A one-sided LP/HP response is not mislabeled as a bandpass-style
 center/bandwidth result.
@@ -535,7 +545,9 @@ the core install never needs the `web` extra.
   drawn from `response_series`, the sweep behind `--plot-data`. A table result renders both
   levels from the one outcome: the summary in the output frame, then the plot, then a closed
   `<details>` **Full report** section with its own Copy button, before the downloads; it needs
-  no form field or script.
+  no form field or script. Build-form parsing also applies the web-only limits—1,000 extra
+  random cases, 2,001 frequency points, and 500,000 cases × points—before work is submitted
+  to the calculation pool; the shared offline `BuildConfig` maxima remain 10,000 and 5,001.
 - **Options and downloads.** `web/option_states.py` evaluates the shared applicability
   rule for all 64 combinations of the page's five deciding choices and embeds the table in
   the page, so `static/app.js` only looks answers up and disables controls with their
@@ -545,12 +557,15 @@ the core install never needs the `web` extra.
   shown; the page shows a stale notice when the form no longer matches it.
   `download_fields` applies each visible value to the downloads that can use it. The server
   still refuses a hand-made request that sets an option the rule disables.
-- **Execution.** Calculations run on a bounded thread pool (two workers by default) so
-  the event loop stays free. Each request waits up to 180 seconds (`DEFAULT_CALCULATION_TIMEOUT_S`); on expiry its
+- **Execution.** Calculations run on a bounded outer thread pool (two threads by default) so
+  the event loop stays free. That pool limits concurrent design calls; child processes used
+  for tolerance cases are separately governed by the process-wide reservation described
+  above. Each request waits up to 180 seconds (`DEFAULT_CALCULATION_TIMEOUT_S`); on expiry its
   cancellation flag is set and the request returns 503. `design()` polls that flag, so a
-  band-pass calibration, part resolution, or build simulation stops at its next check
-  and its result is dropped; a ladder synthesis is one closed-form step, checked before it
-  starts. Shutdown flags running work and joins the pool threads.
+  band-pass calibration, part resolution, or build simulation stops at its next check and its
+  result is dropped; a build waiting for child workers is cancellable, and a running worker
+  batch is terminated without producing later batches. A ladder synthesis is one closed-form
+  step, checked before it starts. Shutdown flags running work and joins the pool threads.
 - **Exposure.** The server binds to loopback by default, has no authentication, stores
   nothing, and writes no files. `request_guard.py` accepts submissions only from the
   page's own origin (`Sec-Fetch-Site`, else `Origin` against `Host`), which blocks

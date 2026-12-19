@@ -9,13 +9,16 @@ worker at once, and a case's error is raised here as it would be in this process
 from __future__ import annotations
 
 import multiprocessing
+import threading
 import time
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 
 import pytest
 
 from filter_lib.design import DesignCancelled, DesignRequest, design
 from filter_lib.shared import tolerance_screening
-from filter_lib.shared.build_types import BuildConfig
+from filter_lib.shared.build_types import BuildAnalysisCancelled, BuildConfig
 
 pytestmark = pytest.mark.case_workers
 
@@ -114,6 +117,159 @@ def test_how_many_workers_measure_the_cases(monkeypatch):
     assert tolerance_screening.case_workers(10_000) == 1
 
 
+def test_case_worker_reservations_share_one_cpu_budget(monkeypatch):
+    monkeypatch.setattr(tolerance_screening, "_available_cpus", lambda: 4)
+
+    with tolerance_screening._reserve_case_workers(3, None):
+        with tolerance_screening._reserve_case_workers(1, None):
+            assert tolerance_screening._active_case_workers == 4
+        with pytest.raises(BuildAnalysisCancelled):
+            with tolerance_screening._reserve_case_workers(2, lambda: True):
+                raise AssertionError("an over-budget reservation must not be admitted")
+
+    assert tolerance_screening._active_case_workers == 0
+
+
+def test_concurrent_builds_handoff_one_process_worker_budget(monkeypatch):
+    monkeypatch.setattr(tolerance_screening, "_available_cpus", lambda: 2)
+    monkeypatch.setattr(tolerance_screening, "MAX_CASE_WORKERS", 2)
+    first_pool_started = threading.Event()
+    release_first_pool = threading.Event()
+    second_reservation_attempted = threading.Event()
+    second_admitted = threading.Event()
+    labels: dict[int, str] = {}
+    admissions = []
+    lock = threading.Lock()
+    real_reserve = tolerance_screening._reserve_case_workers
+
+    @contextmanager
+    def observed_reserve(workers, should_cancel):
+        label = labels[threading.get_ident()]
+        if label == "second":
+            second_reservation_attempted.set()
+        with real_reserve(workers, should_cancel):
+            admissions.append(label)
+            if label == "second":
+                second_admitted.set()
+            yield
+
+    class Executor:
+        def __init__(self, *_args, initargs, **_kwargs):
+            self.inputs = initargs[0]
+            self.label = labels[threading.get_ident()]
+            self._processes = {}
+
+        def submit(self, _work, item):
+            if self.label == "first" and not first_pool_started.is_set():
+                first_pool_started.set()
+                assert release_first_pool.wait(5), "the first calculation was not released"
+            future = Future()
+            try:
+                future.set_result(
+                    tolerance_screening._screen_case(self.inputs, item[0], item[1], None)
+                )
+            except Exception as exc:
+                future.set_exception(exc)
+            return future
+
+        def shutdown(self, **_kwargs):
+            pass
+
+    def calculate(label):
+        with lock:
+            labels[threading.get_ident()] = label
+        return design(DESIGNS["lowpass-random-cases"]).build_analysis
+
+    monkeypatch.setattr(tolerance_screening, "_reserve_case_workers", observed_reserve)
+    monkeypatch.setattr(tolerance_screening, "ProcessPoolExecutor", Executor)
+    with ThreadPoolExecutor(2, thread_name_prefix="budget-test") as pool:
+        first = pool.submit(calculate, "first")
+        assert first_pool_started.wait(5), "the first calculation did not reserve workers"
+        second = pool.submit(calculate, "second")
+        assert second_reservation_attempted.wait(5), "the second calculation did not contend"
+        assert not second_admitted.is_set()
+        assert tolerance_screening._active_case_workers == 2
+        release_first_pool.set()
+        first_result = first.result(timeout=30)
+        second_result = second.result(timeout=30)
+
+    assert admissions == ["first", "second"]
+    assert first_result == second_result
+    assert tolerance_screening._active_case_workers == 0
+
+
+def test_worker_submission_is_bounded_and_ordered(monkeypatch):
+    submitted_batches = []
+
+    class Completed:
+        def __init__(self, result):
+            self._result = result
+
+        def result(self):
+            return self._result
+
+    class Executor:
+        def __init__(self, *_args, **_kwargs):
+            self._processes = {}
+
+        def submit(self, _work, item):
+            return Completed(item)
+
+        def shutdown(self, **_kwargs):
+            pass
+
+    def record_batch(futures, _should_cancel):
+        submitted_batches.append(len(futures))
+
+    monkeypatch.setattr(tolerance_screening, "_available_cpus", lambda: 2)
+    monkeypatch.setattr(tolerance_screening, "ProcessPoolExecutor", Executor)
+    monkeypatch.setattr(tolerance_screening, "_wait_in_order", record_batch)
+    items = [(str(index), ()) for index in range(11)]
+
+    measured = tolerance_screening._screen_in_workers(None, iter(items), 2, None)
+
+    assert submitted_batches == [4, 4, 3]
+    assert measured == items
+
+    produced = []
+
+    def many_items():
+        for index in range(10_000):
+            produced.append(index)
+            yield str(index), ()
+
+    def cancel_batch(_futures, _should_cancel):
+        raise BuildAnalysisCancelled()
+
+    monkeypatch.setattr(tolerance_screening, "_wait_in_order", cancel_batch)
+    with pytest.raises(BuildAnalysisCancelled):
+        tolerance_screening._screen_in_workers(None, many_items(), 2, None)
+
+    assert produced == list(range(4))
+    assert tolerance_screening._active_case_workers == 0
+    monkeypatch.setattr(tolerance_screening, "_wait_in_order", record_batch)
+    assert tolerance_screening._screen_in_workers(None, iter(items), 2, None) == items
+    assert tolerance_screening._active_case_workers == 0
+
+
+def test_seeded_results_and_case_order_do_not_depend_on_batch_size(monkeypatch):
+    monkeypatch.setattr(tolerance_screening, "_available_cpus", lambda: 2)
+    monkeypatch.setattr(tolerance_screening, "MAX_CASE_WORKERS", 2)
+    request = DESIGNS["lowpass-random-cases"]
+    worker_results = []
+
+    for pending_per_worker in (1, 5):
+        monkeypatch.setattr(tolerance_screening, "_PENDING_CASES_PER_WORKER", pending_per_worker)
+        worker_results.append(design(request).build_analysis.cases)
+
+    monkeypatch.setattr(tolerance_screening, "MAX_CASE_WORKERS", 1)
+    serial = design(request).build_analysis.cases
+
+    case_orders = [[case.case_id for case in cases] for cases in (*worker_results, serial)]
+    assert case_orders[0] == case_orders[1] == case_orders[2]
+    assert worker_results[0] == worker_results[1] == serial
+
+
 def test_a_cancel_stops_every_worker_at_once(monkeypatch):
     """Cancelled half a second after the workers start, the build stops within a few polls
     and leaves no worker running."""
@@ -137,6 +293,10 @@ def test_a_cancel_stops_every_worker_at_once(monkeypatch):
 
     assert stopped < 1.0
     assert multiprocessing.active_children() == []
+    assert tolerance_screening._active_case_workers == 0
+    with tolerance_screening._reserve_case_workers(2, None):
+        assert tolerance_screening._active_case_workers == 2
+    assert tolerance_screening._active_case_workers == 0
 
 
 def test_a_case_error_is_raised_as_in_this_process(monkeypatch):
@@ -162,6 +322,10 @@ def test_a_case_error_is_raised_as_in_this_process(monkeypatch):
     assert used == [2]
     assert str(in_workers.value) == str(here.value)
     assert multiprocessing.active_children() == []
+    assert tolerance_screening._active_case_workers == 0
+    with tolerance_screening._reserve_case_workers(2, None):
+        assert tolerance_screening._active_case_workers == 2
+    assert tolerance_screening._active_case_workers == 0
 
 
 def _fail_in_a_worker():

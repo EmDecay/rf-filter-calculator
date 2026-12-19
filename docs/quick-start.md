@@ -201,6 +201,11 @@ Open the printed address (default `http://127.0.0.1:8765/`), pick a tab, and sel
 response graph and download buttons; downloads use the inputs of the result shown. See the
 [user guide](user-guide-wizard-and-web.md#web-ui) for how each field maps to a CLI flag.
 
+For a web build simulation, use 0–1,000 extra random tolerance cases and 51–2,001 frequency
+points (default 601), with cases × points no greater than 500,000. The server validates those
+limits before starting the calculation. Reduce either value when a web build is refused, or
+use the command line or wizard for the larger offline limits.
+
 ## Common Options
 
 | Option | Description |
