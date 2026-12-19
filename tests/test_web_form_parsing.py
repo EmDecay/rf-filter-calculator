@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from filter_lib.design import design
@@ -14,7 +16,15 @@ from filter_lib.shared.cli_aliases import (
     DEFAULT_RIPPLE_DB,
 )
 from filter_lib.shared.inductor_suggestion import INDUCTOR_DETAILS, SUGGESTIONS_NOT_USED
+from filter_lib.web.build_form_parsing import (
+    WEB_BUILD_GRID_POINTS_LIMIT,
+    WEB_BUILD_RANDOM_CASE_POINTS_LIMIT,
+    WEB_BUILD_SAMPLE_COUNT_LIMIT,
+    WEB_BUILD_WORK_LIMIT_MESSAGE,
+)
 from filter_lib.web.form_parsing import form_defaults, parse_design_form
+
+ROOT = Path(__file__).parents[1]
 
 
 def test_blank_fields_take_the_cli_defaults():
@@ -115,6 +125,73 @@ def test_build_fields_follow_make_build_config():
         seed=9,
         grid_points=201,
     )
+
+
+@pytest.mark.parametrize(
+    "sample_count, grid_points",
+    [("1001", "51"), ("0", "2002"), ("1000", "501")],
+    ids=["random-cases", "frequency-points", "combined-work"],
+)
+def test_web_builds_reject_excessive_work(sample_count, grid_points):
+    with pytest.raises(ValueError, match=f"^{WEB_BUILD_WORK_LIMIT_MESSAGE}$"):
+        parse_design_form(
+            "lowpass",
+            {
+                "frequency": "10MHz",
+                "sim_build": "on",
+                "build_sample_count": sample_count,
+                "build_grid_points": grid_points,
+            },
+        )
+
+
+@pytest.mark.parametrize(
+    "sample_count, grid_points", [(1000, 500), (0, 2001)], ids=["combined-limit", "grid-limit"]
+)
+def test_web_build_work_boundaries_remain_accepted(sample_count, grid_points):
+    request = parse_design_form(
+        "lowpass",
+        {
+            "frequency": "10MHz",
+            "sim_build": "on",
+            "build_sample_count": str(sample_count),
+            "build_grid_points": str(grid_points),
+        },
+    ).request
+
+    assert request.realization.sample_count == sample_count
+    assert request.realization.grid_points == grid_points
+
+
+def test_offline_build_config_keeps_its_larger_bounds():
+    config = BuildConfig(sample_count=10_000, grid_points=5001)
+
+    assert (config.sample_count, config.grid_points) == (10_000, 5001)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "README.md",
+        "docs/caveats-and-known-issues.md",
+        "docs/project-changelog.md",
+        "docs/project-overview-pdr.md",
+        "docs/quick-start.md",
+        "docs/system-architecture.md",
+        "docs/testing.md",
+        "docs/user-guide-wizard-and-web.md",
+        "filter_lib/web/templates/partials/build_options.html",
+    ],
+)
+def test_documented_web_build_limits_match_implementation_constants(path):
+    text = (ROOT / path).read_text(encoding="utf-8")
+
+    for limit in (
+        WEB_BUILD_SAMPLE_COUNT_LIMIT,
+        WEB_BUILD_GRID_POINTS_LIMIT,
+        WEB_BUILD_RANDOM_CASE_POINTS_LIMIT,
+    ):
+        assert f"{limit:,}" in text
 
 
 def test_no_inductor_suggestions_also_leave_them_out_of_the_build():

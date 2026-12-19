@@ -14,6 +14,17 @@ The changelog has three pages:
 Changes made after the newest release go under an unnumbered `## Unreleased` heading above it;
 [Versions and Releases](release-process.md) says how versions are numbered and released.
 
+## Unreleased
+
+### Security
+
+- **Bounded web build work:** the unauthenticated web form now validates build work before
+  execution, allowing at most 1,000 extra random tolerance cases, 2,001 frequency points, and
+  500,000 cases × points. Concurrent calculations reserve child workers from one process-wide
+  CPU budget, and tolerance cases are generated and submitted in batches of at most two per
+  worker so cancellation does not queue the full case set. The command line, wizard, and
+  direct Python use retain the existing offline limits of 10,000 cases and 5,001 points.
+
 ## 3.1.0 — 2026-12-03 — Summary by Default
 
 ### Release summary

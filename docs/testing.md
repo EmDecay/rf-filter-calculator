@@ -221,8 +221,11 @@ measured field of `synthesis_validation`.
   design ([test_output_value_agreement.py](../tests/test_output_value_agreement.py))
 - a build's tolerance cases measured in worker processes equal the cases measured in one
   process (a ladder with random cases, capacitor Ts, tapped ends, both adjustable options, a
-  preset's measured band, stated Q), the worker count follows its threshold, a cancel stops
-  every worker at once, and a case's error is raised unchanged
+  preset's measured band, stated Q), seeded numerical results and case order stay identical
+  across serial execution and different batch sizes, the worker count follows its threshold,
+  actual concurrent builds contend for one CPU-sized process budget and hand it off, submissions
+  stay ordered in batches of at most two cases per worker, cancellation stops further case
+  production and every worker, and the budget is reusable after cancellation or a case error
   ([test_parallel_build_cases.py](../tests/test_parallel_build_cases.py)). Every other test
   measures cases in one process (an autouse fixture in `tests/conftest.py`): the suite already
   runs on every core, and a test that patches a function a case calls must see the patch
@@ -350,8 +353,17 @@ Numerical comparisons are simulations, not measured hardware or an external-SPIC
   ([test_web_full_report.py](../tests/test_web_full_report.py))
 - invalid web input returns 400 with the CLI's message, escaped in HTML
   ([test_web_errors.py](../tests/test_web_errors.py))
-- timeouts return 503, stop the build simulation, queue excess requests, and leave no pool
-  threads; exports write no files ([test_web_execution.py](../tests/test_web_execution.py))
+- web build parsing and HTTP integration refuse more than 1,000 random cases, more than 2,001
+  frequency points, or more than 500,000 cases × points before calculation submission; they
+  accept 1,000 × 500 and 0 × 2,001, and the documented web limits are checked against the
+  implementation constants ([test_web_form_parsing.py](../tests/test_web_form_parsing.py),
+  [test_web_errors.py](../tests/test_web_errors.py))
+- the CLI and wizard parsers retain their offline maxima of 10,000 cases and 5,001 points
+  ([test_cli_build_analysis.py](../tests/test_cli_build_analysis.py),
+  [test_wizard_output_options.py](../tests/test_wizard_output_options.py))
+- timeouts return 503, stop the build simulation, release the reusable child-worker budget,
+  queue excess requests, and leave no pool threads; exports write no files
+  ([test_web_execution.py](../tests/test_web_execution.py))
 - cross-site submissions and foreign `Host` names are refused before any work runs
   ([test_web_request_guard.py](../tests/test_web_request_guard.py))
 - the SVG plot draws exactly the response-data samples

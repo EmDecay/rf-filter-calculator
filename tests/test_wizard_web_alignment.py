@@ -305,10 +305,46 @@ def _template_label(label: str) -> str:
 def test_build_fields_have_the_web_labels_help_and_order():
     template = _template("build_options.html")
     web = re.findall(r'text_field\("(build_\w+)", ([^,]+), help="([^"]*)"', template)
-
-    assert [(_template_label(label), help_text) for _name, label, help_text in web] == [
-        (field.label, field.help) for field in BUILD_FIELDS
+    web_names = [name for name, _label, _help_text in web]
+    web_labels = [_template_label(label) for _name, label, _help_text in web]
+    web_help = {name: help_text for name, _label, help_text in web}
+    expected_web_names = [
+        "build_inductor_tolerance_pct",
+        *(field.input_id.replace("-", "_") for field in BUILD_FIELDS[1:]),
     ]
+    wizard_help = {
+        name: field.help for name, field in zip(expected_web_names, BUILD_FIELDS, strict=True)
+    }
+
+    assert web_names == expected_web_names
+    assert web_labels == [field.label for field in BUILD_FIELDS]
+    assert {
+        name: help_text
+        for name, help_text in web_help.items()
+        if name not in {"build_sample_count", "build_grid_points"}
+    } == {
+        name: help_text
+        for name, help_text in wizard_help.items()
+        if name not in {"build_sample_count", "build_grid_points"}
+    }
+
+    sample_intro = "Random part values within tolerance, added to the fixed tolerance cases."
+    assert sample_intro in wizard_help["build_sample_count"]
+    assert sample_intro in web_help["build_sample_count"]
+    assert "0 to 10000; blank = 0." in wizard_help["build_sample_count"]
+    assert "0 to 1,000; blank = 0." in web_help["build_sample_count"]
+
+    grid_intro = "Points in the simulated frequency sweep"
+    grid_detail = "refined automatically between points. Blank = 601."
+    assert grid_intro in wizard_help["build_grid_points"]
+    assert grid_intro in web_help["build_grid_points"]
+    assert "51 to 5001" in wizard_help["build_grid_points"]
+    assert "51 to 2,001" in web_help["build_grid_points"]
+    assert grid_detail in wizard_help["build_grid_points"]
+    assert grid_detail in web_help["build_grid_points"]
+
+    assert "times the frequency points cannot exceed 500,000" in web_help["build_sample_count"]
+    assert "times these points cannot exceed 500,000" in web_help["build_grid_points"]
     assert BUILD_OPTION_LABEL in template
 
 

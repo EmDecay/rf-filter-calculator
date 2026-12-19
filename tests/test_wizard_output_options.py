@@ -1382,6 +1382,11 @@ class TestParseBuildConfig:
     def test_default_values_are_the_cli_defaults(self):
         assert parse_build_config(BuildOptionValues()) == BuildConfig()
 
+    def test_wizard_parser_keeps_offline_build_maxima(self):
+        config = parse_build_config(BuildOptionValues(sample_count="10000", grid_points="5001"))
+
+        assert (config.sample_count, config.grid_points) == (10_000, 5001)
+
     def test_valid_values_build_the_shared_config(self):
         config = parse_build_config(
             BuildOptionValues(

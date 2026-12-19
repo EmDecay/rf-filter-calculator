@@ -17,6 +17,7 @@ from filter_lib.shared.build_types import (  # noqa: E402
     SEED_NEEDS_SAMPLES_MESSAGE,
 )
 from filter_lib.shared.cli_aliases import RIPPLE_RANGE_MESSAGE  # noqa: E402
+from filter_lib.web.build_form_parsing import WEB_BUILD_WORK_LIMIT_MESSAGE  # noqa: E402
 from tests.cli_parity_helpers import cli_error_message, cli_stderr, cli_stdout  # noqa: E402
 from tests.web_helpers import BASE_URL, HTMX, web_client  # noqa: E402
 
@@ -178,6 +179,36 @@ def test_web_only_rules_are_reported_as_bad_requests(client, form, message):
 
     assert response.status_code == 400
     assert response.json() == {"error": message}
+
+
+@pytest.mark.parametrize(
+    "sample_count, grid_points",
+    [("1001", "51"), ("0", "2002"), ("1000", "501")],
+    ids=["random-cases", "frequency-points", "combined-work"],
+)
+def test_web_build_work_is_rejected_before_calculation_submission(
+    monkeypatch, client, sample_count, grid_points
+):
+    submitted = []
+
+    async def record_submission(work):
+        submitted.append(work)
+        return "unreachable"
+
+    monkeypatch.setattr(client.app.state.runner, "run", record_submission)
+    response = client.post(
+        "/api/design/lowpass",
+        data={
+            **LP,
+            "sim_build": "on",
+            "build_sample_count": sample_count,
+            "build_grid_points": grid_points,
+        },
+    )
+
+    assert response.status_code == 400
+    assert response.json() == {"error": WEB_BUILD_WORK_LIMIT_MESSAGE}
+    assert submitted == []
 
 
 def test_markup_in_an_error_message_is_escaped(client):

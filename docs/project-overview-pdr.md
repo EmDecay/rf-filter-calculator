@@ -192,7 +192,7 @@ Provide RF engineers and amateur radio operators with a fast, accurate tool to c
 - Inductor suggestions (table detail): Best, detailed (default), Up to 3 per kind, detailed, Best, one line, or None (`--inductor-suggestions`)
 - Text plot in the table (off by default) and raw units
 - Response data file option (leaves out resonator Q)
-- Optional build simulation controls for tolerances, part Q, the frequency at which the Q values apply, simulation source/load resistance, extra random tolerance cases and seed, frequency points, and Inductors in the build (Auto by default; `--build-inductors`); fields pre-filled with the CLI defaults; refined measurements report convergence and separate −3 dB ranges
+- Optional build simulation controls for tolerances, part Q, the frequency at which the Q values apply, simulation source/load resistance, extra random tolerance cases and seed, frequency points, and Inductors in the build (Auto by default; `--build-inductors`); fields pre-filled with the CLI defaults; the wizard retains the CLI's offline maxima of 10,000 cases and 5,001 points; refined measurements report convergence and separate −3 dB ranges
 - Options that cannot apply to the chosen format are disabled with a one-line reason from the shared rule (`filter_lib.design.option_applicability`); saved files use each disabled option's visible value where it applies
 - Async calculation with loading indicator
 
@@ -215,11 +215,16 @@ Provide RF engineers and amateur radio operators with a fast, accurate tool to c
   bytes as the Design JSON download for the same fields
 - Same options, labels, defaults, and order as the wizard; options that cannot apply are disabled with a reason, and the server refuses them in hand-made requests
 - Downloads use the inputs of the result shown (plus visible values of disabled controls where they apply); a notice appears when the form has changed since
+- Before execution, a build is limited to 0–1,000 extra random tolerance cases, 51–2,001
+  frequency points (default 601), and at most 500,000 cases × points; larger offline work uses
+  the command line or wizard
 
 **FR-1.7.2: Safe Local Defaults**
 - Loopback bind by default, with a warning for any other address
 - Only the page's own origin may submit work; requests must be addressed to this server
-- Calculations are bounded (two workers, 180 s timeout that stops the build simulation)
+- Calculations use two outer threads and a 180 s timeout that stops the build simulation;
+  tolerance-case child workers share one process-wide CPU budget and receive at most two
+  cases per worker in each batch
 - Without the extra, `filter-calc web` exits 1 with an install hint
 
 ---

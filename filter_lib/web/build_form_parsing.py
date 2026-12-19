@@ -35,11 +35,26 @@ from .form_values import FormData, choice, int_or, optional_float, text
 __all__ = [
     "BUILD_FIELD_DEFAULTS",
     "Q_FREQUENCY_LABEL",
+    "WEB_BUILD_GRID_POINTS_LIMIT",
+    "WEB_BUILD_RANDOM_CASE_POINTS_LIMIT",
+    "WEB_BUILD_SAMPLE_COUNT_LIMIT",
+    "WEB_BUILD_WORK_LIMIT_MESSAGE",
     "parse_build_config",
 ]
 
 # The CLI's build defaults (``BuildConfig``'s), shown in the fields of a fresh form.
 _DEFAULTS = BuildConfig()
+# The web is an unauthenticated surface, so its accepted build is deliberately smaller
+# than the offline CLI's ``BuildConfig`` range. The product limit prevents individually
+# valid case and grid counts from combining into an excessive response-evaluation count.
+WEB_BUILD_SAMPLE_COUNT_LIMIT = 1_000
+WEB_BUILD_GRID_POINTS_LIMIT = 2_001
+WEB_BUILD_RANDOM_CASE_POINTS_LIMIT = 500_000
+WEB_BUILD_WORK_LIMIT_MESSAGE = (
+    f"Web build simulation allows at most {WEB_BUILD_SAMPLE_COUNT_LIMIT:,} extra random "
+    f"tolerance cases, {WEB_BUILD_GRID_POINTS_LIMIT:,} frequency points, and "
+    f"{WEB_BUILD_RANDOM_CASE_POINTS_LIMIT:,} random case-points"
+)
 BUILD_FIELD_DEFAULTS = {
     "build_sample_count": str(_DEFAULTS.sample_count),
     "build_seed": str(_DEFAULTS.seed),
@@ -112,4 +127,10 @@ def parse_build_config(
     )
     # After each field is checked, as in the wizard (the CLI's --seed rule, in labels).
     require_seed_with_samples(config.seed, config.sample_count)
+    if (
+        config.sample_count > WEB_BUILD_SAMPLE_COUNT_LIMIT
+        or config.grid_points > WEB_BUILD_GRID_POINTS_LIMIT
+        or config.sample_count * config.grid_points > WEB_BUILD_RANDOM_CASE_POINTS_LIMIT
+    ):
+        raise ValueError(WEB_BUILD_WORK_LIMIT_MESSAGE)
     return config

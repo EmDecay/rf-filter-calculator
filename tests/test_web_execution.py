@@ -16,6 +16,7 @@ import pytest
 
 pytest.importorskip("fastapi")
 
+from filter_lib.shared import tolerance_screening  # noqa: E402
 from filter_lib.shared.build_types import BuildAnalysisCancelled  # noqa: E402
 from filter_lib.web.execution import (  # noqa: E402
     CalculationRunner,
@@ -79,6 +80,39 @@ def test_timeout_returns_503_and_cancels_the_analysis(cancellable_analysis):
         assert cancellable_analysis["cancelled"].wait(5)
 
     assert _wait_until(lambda: len(pool_threads()) == baseline)
+
+
+def test_web_timeout_releases_and_reuses_the_case_worker_budget(monkeypatch):
+    started = threading.Event()
+    cancelled = threading.Event()
+    released = threading.Event()
+    monkeypatch.setattr(tolerance_screening, "_available_cpus", lambda: 2)
+
+    def analysis(_result, _category, _config, *, should_cancel=None, **_policy):
+        try:
+            with tolerance_screening._reserve_case_workers(2, should_cancel):
+                started.set()
+                if not _wait_until(should_cancel, timeout=5.0):
+                    raise AssertionError("the web timeout did not cancel the reserved work")
+                cancelled.set()
+                raise BuildAnalysisCancelled()
+        finally:
+            released.set()
+
+    monkeypatch.setattr("filter_lib.shared.build_simulation.analyze_build", analysis)
+    with web_client(calculation_timeout_s=0.2, max_workers=1) as client:
+        response = client.post("/api/design/lowpass", data=BUILD)
+
+        assert response.status_code == 503
+        assert response.json() == {"error": TIMEOUT_MESSAGE}
+        assert started.is_set()
+        assert released.wait(5)
+        assert cancelled.is_set()
+
+    assert tolerance_screening._active_case_workers == 0
+    with tolerance_screening._reserve_case_workers(2, None):
+        assert tolerance_screening._active_case_workers == 2
+    assert tolerance_screening._active_case_workers == 0
 
 
 def test_timeout_stops_a_band_pass_calibration_without_a_build(monkeypatch):
